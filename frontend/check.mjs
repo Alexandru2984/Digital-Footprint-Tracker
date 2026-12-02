@@ -29,9 +29,13 @@ for (const page of pages) {
     const linkTag = /<link\b([^>]*)>/gi;
     let linkMatch;
     while ((linkMatch = linkTag.exec(html))) {
-        if (/\brel=["']stylesheet["']/i.test(linkMatch[1])
-            && /\bhref=["']https?:\/\//i.test(linkMatch[1])) {
-            fail(`${page}: stylesheets must be served first-party`);
+        if (/\brel=["']stylesheet["']/i.test(linkMatch[1])) {
+            if (/\bhref=["']https?:\/\//i.test(linkMatch[1])) {
+                fail(`${page}: stylesheets must be served first-party`);
+            }
+            if (!/\bintegrity=["']sha384-[^"']+["']/i.test(linkMatch[1])) {
+                fail(`${page}: stylesheet must carry a sha384 integrity attribute`);
+            }
         }
     }
 
@@ -150,4 +154,64 @@ if (expected.size !== configured.size || [...expected].some(hash => !configured.
     fail(`CSP hash drift: expected ${[...expected].join(' ')}, found ${[...configured].join(' ')}`);
 }
 
-console.log(`Frontend integrity checks passed (${pages.length} pages, ${inlineHashes.length} inline scripts).`);
+// Verify RFC 9116 security.txt copies match and have a valid future Expires date.
+{
+    const rootSec = readFileSync(join(frontendDir, 'security.txt'), 'utf8');
+    const wellKnownSec = readFileSync(join(frontendDir, '.well-known/security.txt'), 'utf8');
+    if (rootSec !== wellKnownSec) {
+        fail('frontend/security.txt and frontend/.well-known/security.txt must be identical');
+    }
+    if (!/^Contact:\s+\S+/m.test(rootSec) || !/^Canonical:\s+https:\/\//m.test(rootSec)) {
+        fail('security.txt must include Contact and HTTPS Canonical fields');
+    }
+    const expMatch = /^Expires:\s+(\S+)/m.exec(rootSec);
+    if (!expMatch || Number.isNaN(Date.parse(expMatch[1])) || Date.parse(expMatch[1]) <= Date.now()) {
+        fail('security.txt Expires must be a valid future ISO-8601 timestamp');
+    }
+}
+
+// Verify every live backend route in APIKeyRoutePolicy.swift is documented in openapi.yaml.
+{
+    const policySource = readFileSync(join(repositoryDir, 'Sources/App/Middleware/APIKeyRoutePolicy.swift'), 'utf8');
+    const openapiSource = readFileSync(join(frontendDir, 'openapi.yaml'), 'utf8');
+    const normalizePath = raw => {
+        const parts = raw.split('/').filter(Boolean).map(seg => (seg.startsWith(':') || /^\{[^}]+\}$/.test(seg)) ? '{}' : seg);
+        return '/' + parts.join('/');
+    };
+
+    const backendRoutes = new Set();
+    for (const m of policySource.matchAll(/Rule\(\.([A-Z]+),\s*"([^"]+)"/g)) {
+        backendRoutes.add(`${m[1]} ${normalizePath(m[2])}`);
+    }
+    if (backendRoutes.size < 80) fail('Failed to parse APIKeyRoutePolicy.swift routes');
+
+    const openapiRoutes = new Set();
+    let inPaths = false;
+    let currentPath = null;
+    const httpMethods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options']);
+    for (const rawLine of openapiSource.split(/\r?\n/)) {
+        if (/^paths:\s*$/.test(rawLine)) { inPaths = true; continue; }
+        if (!inPaths) continue;
+        if (/^[A-Za-z0-9_-]+:\s*$/.test(rawLine)) { inPaths = false; continue; }
+        const pathMatch = /^  (\/\S*):\s*$/.exec(rawLine);
+        if (pathMatch) {
+            currentPath = normalizePath(pathMatch[1]);
+            continue;
+        }
+        const methodMatch = /^    ([a-z]+):\s*$/.exec(rawLine);
+        if (methodMatch && currentPath && httpMethods.has(methodMatch[1])) {
+            openapiRoutes.add(`${methodMatch[1].toUpperCase()} ${currentPath}`);
+        }
+    }
+
+    const undocumented = [...backendRoutes].filter(r => !openapiRoutes.has(r));
+    if (undocumented.length) {
+        fail(`openapi.yaml is missing ${undocumented.length} live backend route(s): ${undocumented.join(', ')}`);
+    }
+    const staleDoc = [...openapiRoutes].filter(r => !backendRoutes.has(r));
+    if (staleDoc.length) {
+        fail(`openapi.yaml documents ${staleDoc.length} unknown route(s) not in APIKeyRoutePolicy.swift: ${staleDoc.join(', ')}`);
+    }
+}
+
+console.log(`Frontend integrity checks passed (${pages.length} pages, ${inlineHashes.length} inline scripts, OpenAPI 100% route parity).`);

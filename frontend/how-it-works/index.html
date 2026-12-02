@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="How It Works — Attribution Scoring for OSINT Results">
 <meta name="twitter:description" content="How the scanner turns raw OSINT hits into a profile: candidate derivation, pivots, verified, declared, observed and inferred links, attribution scores and a risk score that weighs what leaked.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=50310c5e17dd" integrity="sha384-YuFociNCuICNIfJNM+L8DaESDafyr9UTpArXP6BxmsRAlW94OKTb/Lt9Njs9BkvJ" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-14"
+      "dateModified": "2026-12-02"
     },
     {
       "@type": "BreadcrumbList",
@@ -84,7 +84,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › How it works</nav>
 <h1>How it works</h1>
 <p class="lead">An OSINT tool that lists every account with the same name is easy to build and hard to trust. This one keeps track of why each finding is connected to the target, and how strongly.</p>
-<div class="cta"><a class="button" href="/">Run a free scan</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="email, username, domain, IP or +phone" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
 <h2>1. From one input to several</h2>
 <p>An email address is also searched by its local part as a username, a username with separators by its variants, and an address on a domain of its own by that domain. Each derived identifier remembers how it was reached.</p>
 <h2>2. Following the leads</h2>
@@ -109,7 +114,7 @@
 <h2>Privacy</h2>
 <p>Scan inputs and results are encrypted at rest, anonymous scans expire after 30 days, and there are no third-party scripts or analytics on this site. See the <a href="/privacy.html">privacy notice</a>.</p>
 
-<div class="cta"><a class="button" href="/">Run a free scan</a></div>
+<div class="cta"><a class="button" href="/">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">

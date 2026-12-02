@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Verificare număr de telefon — operator, țară, tip de linie">
 <meta name="twitter:description" content="OSINT pentru numere de telefon: validitate, operator, țară, tipul liniei și, unde există, numele titularului — plus numerele găsite pe site-ul sau în înregistrarea domeniului unei ținte.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=50310c5e17dd" integrity="sha384-YuFociNCuICNIfJNM+L8DaESDafyr9UTpArXP6BxmsRAlW94OKTb/Lt9Njs9BkvJ" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-14"
+      "dateModified": "2026-12-02"
     },
     {
       "@type": "BreadcrumbList",
@@ -106,7 +106,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/ro/">Acasă</a> › Verificare număr de telefon</nav>
 <h1>Verificare număr de telefon</h1>
 <p class="lead">Verifică un număr de telefon în format internațional: dacă e valid, ce operator și ce țară are și ce tip de linie e.</p>
-<div class="cta"><a class="button" href="/?q=%2B40721000000">Scanează gratuit</a><a class="button secondary" href="/ro/cum-functioneaza/">Cum funcționează</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Email, username, domeniu, IP sau telefon de verificat</label>
+<input id="guide-target-input" name="q" type="text" placeholder="+40721000000" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Verifică acum →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=%2B40721000000">Deschide scanerul</a><a class="button secondary" href="/ro/cum-functioneaza/">Cum funcționează</a></div>
 <h2>Ce afli</h2>
 <ul>
 <li><strong>Validitatea</strong> și dacă numărul e alocat.</li>
@@ -119,7 +124,7 @@
 <h2>Întrebări</h2>
 <details><summary>Ce format folosesc?</summary><p>Formatul internațional, cu prefixul țării, de exemplu +40 721 234 567. Un număr național, ca 0721 234 567, nu spune țara, așa că scanarea cere prefixul.</p></details>
 <details><summary>Pot afla al cui e un număr?</summary><p>Uneori: verificarea întoarce numele titularului când furnizorul îl are. Numărul e comparat și cu ce au găsit celelalte surse despre o țintă.</p></details>
-<div class="cta"><a class="button" href="/?q=%2B40721000000">Scanează gratuit</a></div>
+<div class="cta"><a class="button" href="/?q=%2B40721000000">Deschide scanerul</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">

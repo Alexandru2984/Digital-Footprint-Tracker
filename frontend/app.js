@@ -750,7 +750,7 @@
             for (const c of cards) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'text-left bg-dark-800 hover:bg-dark-700 border border-dark-700 rounded-xl p-3 transition-colors';
+                btn.className = 'js-scorecard text-left bg-dark-800 hover:bg-dark-700 border border-dark-700 rounded-xl p-3 transition-colors';
                 const top = document.createElement('p');
                 top.className = 'text-[10px] text-slate-400 uppercase tracking-wider font-bold';
                 top.textContent = c.label;

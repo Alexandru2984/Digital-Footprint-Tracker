@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Free Data Breach Check — Has Your Email Been Leaked?">
 <meta name="twitter:description" content="Check for free which data breaches an email appears in: when each happened, how many accounts it exposed and what leaked — passwords, card details, identity documents — weighed in a risk score.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=50310c5e17dd" integrity="sha384-YuFociNCuICNIfJNM+L8DaESDafyr9UTpArXP6BxmsRAlW94OKTb/Lt9Njs9BkvJ" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-14"
+      "dateModified": "2026-12-02"
     },
     {
       "@type": "BreadcrumbList",
@@ -114,7 +114,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Data breach check</nav>
 <h1>Data breach check</h1>
 <p class="lead">See which breaches an email address has leaked in, what each one exposed and how serious it is.</p>
-<div class="cta"><a class="button" href="/?q=name%40example.com">Run a free scan</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="name@example.com" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=name%40example.com">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
 <h2>What you get</h2>
 <ul>
 <li><strong>Every breach</strong> the address appears in, newest first, with the year and how many accounts it exposed.</li>
@@ -134,7 +139,7 @@
 <details><summary>Is the breach check free?</summary><p>Yes. It needs no account and no key.</p></details>
 <details><summary>Is my email stored?</summary><p>Scans are encrypted at rest and anonymous scans are deleted after 30 days. See the privacy notice.</p></details>
 <details><summary>Why does my score rise with breaches that leaked passwords?</summary><p>Because a leaked password is directly usable against you, while a leaked address mostly means more spam.</p></details>
-<div class="cta"><a class="button" href="/?q=name%40example.com">Run a free scan</a></div>
+<div class="cta"><a class="button" href="/?q=name%40example.com">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">

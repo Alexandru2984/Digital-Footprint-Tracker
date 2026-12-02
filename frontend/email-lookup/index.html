@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Email OSINT Lookup — Accounts, Breaches &amp; Owner of an Email">
 <meta name="twitter:description" content="Free email OSINT lookup: find the accounts registered to an address, the person behind it, its PGP keys and the data breaches it appears in — each link scored by how certain it is.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=50310c5e17dd" integrity="sha384-YuFociNCuICNIfJNM+L8DaESDafyr9UTpArXP6BxmsRAlW94OKTb/Lt9Njs9BkvJ" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-14"
+      "dateModified": "2026-12-02"
     },
     {
       "@type": "BreadcrumbList",
@@ -114,7 +114,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Email OSINT lookup</nav>
 <h1>Email OSINT lookup</h1>
 <p class="lead">Find out what an email address leads to: the accounts registered with it, the name of the person behind it, the keys and profiles tied to it and the breaches it has leaked in.</p>
-<div class="cta"><a class="button" href="/?q=name%40example.com">Run a free scan</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="name@example.com" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=name%40example.com">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
 <h2>What an email address reveals</h2>
 <p>An address is the strongest starting point in open-source intelligence, because platforms verify it. The scanner asks the sources that can tie an address to an account and keeps the reason each one gives:</p>
 <ul>
@@ -134,7 +139,7 @@
 <details><summary>Can I find who owns an email address?</summary><p>Often. When a platform has verified the address — a GitHub commit, a Gravatar profile, an OpenPGP key — the account and the name on it are attributed with high confidence. Addresses that were never used publicly reveal little.</p></details>
 <details><summary>Does the lookup alert the owner?</summary><p>No. Every source is queried passively; nothing is sent to the address. Account-recovery checks never complete a reset.</p></details>
 <details><summary>Is the email lookup free?</summary><p>Yes. The 480-site username sweep needs a free, verified account, and account registration checks run only on an address you have proven is yours; everything else runs anonymously.</p></details>
-<div class="cta"><a class="button" href="/?q=name%40example.com">Run a free scan</a></div>
+<div class="cta"><a class="button" href="/?q=name%40example.com">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">

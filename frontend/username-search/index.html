@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Username Search Across 480+ Sites — With False Positives Removed">
 <meta name="twitter:description" content="Search a username across 480+ websites and dedicated profile lookups. Every hit is checked against a name nobody has, and accounts are tied together by SSH keys and Keybase proofs.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=50310c5e17dd" integrity="sha384-YuFociNCuICNIfJNM+L8DaESDafyr9UTpArXP6BxmsRAlW94OKTb/Lt9Njs9BkvJ" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-14"
+      "dateModified": "2026-12-02"
     },
     {
       "@type": "BreadcrumbList",
@@ -114,7 +114,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Username search across 480+ sites</nav>
 <h1>Username search across 480+ sites</h1>
 <p class="lead">See where a username is registered — and which of those accounts actually belong to the same person.</p>
-<div class="cta"><a class="button" href="/?q=username">Run a free scan</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="username" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=username">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
 <h2>Hundreds of sites, without the noise</h2>
 <p>Most username checkers ask each site for a profile URL and report every page that loads. Many sites answer “200 OK” for any name at all — a login wall, a catch-all page — so the result is a long list of accounts that do not exist.</p>
 <p>This scanner asks every site that reports a hit about a random name nobody owns as well. A site that “finds” that one too cannot tell real accounts from missing ones, and its hit is dropped. On a typical scan this removes more than half of the raw hits.</p>
@@ -134,7 +139,7 @@
 <details><summary>How many sites are checked?</summary><p>Around 480 through the Sherlock project’s site data, plus about twenty platforms read through their own profile APIs.</p></details>
 <details><summary>Why are some accounts marked unconfirmed?</summary><p>A matching username proves only that the name is taken. Unless something ties the account to the others — a shared SSH key, a signed proof, a published link, the same profile picture — it stays unconfirmed.</p></details>
 <details><summary>Do I need an account?</summary><p>The 480-site sweep needs a free, verified account. The dedicated profile lookups run anonymously.</p></details>
-<div class="cta"><a class="button" href="/?q=username">Run a free scan</a></div>
+<div class="cta"><a class="button" href="/?q=username">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">

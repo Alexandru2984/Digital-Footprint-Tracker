@@ -214,6 +214,9 @@ export async function mockAPI(page, options = {}) {
                     isRecentAuth: false,
                 },
             ];
+        } else if (pathname.startsWith('/api/auth/sessions/') && route.request().method() === 'DELETE') {
+            status = 204;
+            body = null;
         } else if (pathname === '/api/geolocate') {
             body = [
                 {
@@ -255,8 +258,8 @@ export async function mockAPI(page, options = {}) {
 
         await route.fulfill({
             status,
-            contentType: 'application/json; charset=utf-8',
-            body: JSON.stringify(body),
+            contentType: status === 204 ? undefined : 'application/json; charset=utf-8',
+            body: status === 204 ? '' : JSON.stringify(body),
         });
     });
 

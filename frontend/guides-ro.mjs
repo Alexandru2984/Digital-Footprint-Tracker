@@ -43,13 +43,14 @@ export const roSourceGroups = [
         ['Mixcloud', 'Numele, orașul, țara și data înscrierii unui DJ sau ale unei emisiuni'],
         ['Wikipedia (Wikimedia)', 'Wiki-ul de bază al contului global (limba lui sugerează limba editorului), data înregistrării și editările'],
         ['Telegram, Hacker News, Steam', 'Profiluri publice'],
-        ['npm, PyPI, crates.io, Docker Hub', 'Pachete și imagini publicate'],
+        ['Stack Exchange', 'Reputația de dezvoltator, profilul Stack Overflow, locația, site-ul și vechimea contului'],
+        ['npm, PyPI, crates.io, RubyGems, Docker Hub', 'Pachete, gem-uri, crate-uri și imagini publicate'],
     ]],
     ['Domeniu', [
         ['RDAP / WHOIS', 'Registrarul, datele și, unde nu sunt ascunse, numele, organizația, emailul și telefonul deținătorului'],
         ['DNS', 'Înregistrările A, MX și TXT și serviciile folosite de deținător (Microsoft 365, Google Workspace, Atlassian, Stripe…)'],
         ['Certificate Transparency', 'Subdomenii din certificatele emise și celelalte domenii numite pe aceleași certificate (crt.sh, cu CertSpotter ca rezervă)'],
-        ['DNS pasiv', 'Rezoluții istorice și alte subdomenii'],
+        ['DNS pasiv și urlscan.io', 'Rezoluții istorice, subdomenii live observate, servere HTTP, ASN și emitenți TLS'],
         ['Pagina principală', 'Conturile marcate rel=me, link-urile spre profiluri, emailul de contact, telefonul și autorul'],
         ['Tenant Microsoft 365', 'Numele organizației, tenantul și furnizorul de identitate, plus celelalte domenii verificate de Microsoft pentru același proprietar'],
         ['ID-uri de tracking', 'ID-urile Google Analytics, Tag Manager, AdSense și Meta Pixel din site și celelalte site-uri care le folosesc pe aceleași (HackerTarget)'],
@@ -250,8 +251,8 @@ export const roPages = [
     },
     {
         key: 'sources', slug: 'surse',
-        title: 'Surse OSINT — peste 45 de surse de date pentru fiecare scanare',
-        description: 'Cele peste 45 de surse OSINT pe care scanerul le interoghează pentru emailuri, username-uri, domenii, adrese IP și numere de telefon, și ce dezvăluie fiecare.',
+        title: 'Surse OSINT — peste 65 de surse de date pentru fiecare scanare',
+        description: 'Cele peste 65 de surse OSINT pe care scanerul le interoghează pentru emailuri, username-uri, domenii, adrese IP și numere de telefon, și ce dezvăluie fiecare.',
         h1: 'Surse OSINT',
         lead: 'Fiecare scanare interoghează sursele potrivite inputului. Majoritatea sunt gratuite și nu cer cheie; câteva acceptă o cheie API opțională.',
         body: 'SOURCES',
@@ -312,7 +313,7 @@ export const roPages = [
 
 export const roHome = {
     title: 'Instrument OSINT gratuit: căutare după email, username, domeniu și IP',
-    description: 'Instrument OSINT gratuit: află conturile, breșele și persoana din spatele unui email, username, domeniu, IP sau număr de telefon, din peste 45 de surse — fiecare legătură cu scor de încredere.',
+    description: 'Instrument OSINT gratuit: află conturile, breșele și persoana din spatele unui email, username, domeniu, IP sau număr de telefon, din peste 65 de surse — fiecare legătură cu scor de încredere.',
     h1: 'Instrument OSINT gratuit',
     lead: 'Introdu un email, un username, un domeniu, o adresă IP sau un număr de telefon și vezi ce e public despre el: conturi, breșe, infrastructură și cine se află în spate — fiecare legătură cu un scor care spune cât de sigură e.',
 };

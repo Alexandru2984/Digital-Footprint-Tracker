@@ -538,3 +538,59 @@ test('admin dead-letter queue renders untrusted errors as text and replays faile
     await row.locator('.js-dlq-retry').click();
     await expect.poll(() => retried).toBe(true);
 });
+
+test('scan preflight, posture scorecards, one-click pivots, session revocation, and bilingual guide lookup forms work safely', async ({ page }) => {
+    const fixture = await mockAPI(page, { authenticated: true });
+    let revokedSessionPath = null;
+    page.on('request', req => {
+        if (req.method() === 'DELETE' && new URL(req.url()).pathname.startsWith('/api/auth/sessions/')) {
+            revokedSessionPath = new URL(req.url()).pathname;
+        }
+    });
+
+    // Bilingual guide lookup form submits cleanly to /?q=... and pre-fills scanner
+    await page.goto('/ro/', { waitUntil: 'networkidle' });
+    await page.locator('#guide-target-input').fill('nume@exemplu.ro');
+    await page.locator('.lookup-form button[type="submit"]').click();
+    await page.waitForURL('**/?q=nume%40exemplu.ro');
+    await expect(page.locator('#target-input')).toHaveValue('nume@exemplu.ro');
+    await expect(page.locator('#input-type-label')).toHaveText('EMAIL');
+
+    // Command palette dynamic target preview + ArrowDown + Enter navigation
+    await page.locator('#cmd-palette-open-btn').click();
+    await expect(page.locator('#cmd-palette-modal')).toBeVisible();
+    await page.locator('#cmd-palette-input').fill('example.org');
+    await expect(page.locator('#cmd-palette-list .js-cmd-option').nth(0)).toContainText('Scan "example.org" now');
+    await expect(page.locator('#cmd-palette-list .js-cmd-option').nth(1)).toContainText('Preview scope for "example.org"');
+    await page.locator('#cmd-palette-input').press('ArrowDown');
+    await page.locator('#cmd-palette-input').press('Enter');
+    await expect(page.locator('#cmd-palette-modal')).toBeHidden();
+
+    // Preflight scope preview renders untrusted plugin names only as text and opens cached scan
+    const preflight = page.locator('#preflight-card');
+    await expect(preflight).toBeVisible();
+    await expect(preflight).toContainText('example.org');
+    await expect(preflight).toContainText('18 modules');
+    await expect(preflight).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
+
+    await preflight.getByRole('button', { name: 'Open Fresh Cached Scan' }).click();
+    await expect(page.locator('#results-panel')).toBeVisible();
+    await expect(page.locator('#posture-scorecards .js-scorecard')).toHaveCount(4);
+
+    // One-click Pivot button loads discovered subdomain into scanner
+    await page.locator('.js-pivot-bar button', { hasText: 'Pivot: old.example.com' }).first().click();
+    await expect(page.locator('#target-input')).toHaveValue('old.example.com');
+    await expect(page.locator('#input-type-label')).toHaveText('DOMAIN');
+
+    // Active sessions inventory renders current + revocable session in Settings
+    const menu = page.locator('#hamburger-btn');
+    if (await menu.isVisible()) await menu.click();
+    await page.locator('#settings-toggle-btn').click();
+    const sessions = page.locator('#active-sessions-list .js-session-row');
+    await expect(sessions).toHaveCount(2);
+    await expect(sessions.nth(0)).toContainText('This device');
+    await sessions.nth(1).getByRole('button', { name: /Revoke session/i }).click();
+    await expect.poll(() => revokedSessionPath).toBe('/api/auth/sessions/00000000-0000-4000-8000-0000000000f2');
+});
