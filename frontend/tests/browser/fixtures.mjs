@@ -2,6 +2,18 @@ export async function mockAPI(page, options = {}) {
     const authenticated = Boolean(options.authenticated);
     const admin = Boolean(options.admin);
     const malicious = '<img data-browser-xss src=x onerror="window.__browserXSS=true">';
+    const blankTile = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        'base64'
+    );
+
+    await page.route('https://*.tile.openstreetmap.org/**', async route => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'image/png',
+            body: blankTile,
+        });
+    });
 
     await page.route('**/api/**', async route => {
         const pathname = new URL(route.request().url()).pathname;
@@ -161,7 +173,7 @@ export async function mockAPI(page, options = {}) {
                 status: 'dead_letter',
                 attemptCount: 3,
                 maxAttempts: 5,
-                lastFailureCode: malicious,
+                lastFailureCode: 'HTTP 502 ' + malicious,
                 nextAttemptAt: '2026-08-24T00:05:00Z',
                 completedAt: null,
                 createdAt: '2026-08-24T00:00:00Z',
@@ -185,6 +197,57 @@ export async function mockAPI(page, options = {}) {
             };
         } else if (pathname === '/api/auth/2fa/status') {
             body = { enabled: false };
+        } else if (pathname === '/api/auth/sessions') {
+            body = [
+                {
+                    id: '00000000-0000-4000-8000-0000000000f1',
+                    isCurrent: true,
+                    startedAt: 1787000000,
+                    lastSeenAt: 1787000300,
+                    isRecentAuth: true,
+                },
+                {
+                    id: '00000000-0000-4000-8000-0000000000f2',
+                    isCurrent: false,
+                    startedAt: 1786990000,
+                    lastSeenAt: 1786995000,
+                    isRecentAuth: false,
+                },
+            ];
+        } else if (pathname === '/api/geolocate') {
+            body = [
+                {
+                    status: 'success',
+                    query: '203.0.113.9',
+                    lat: 44.4268,
+                    lon: 26.1025,
+                    city: 'Bucharest',
+                    regionName: 'Bucharest',
+                    country: 'Romania',
+                    isp: malicious,
+                },
+            ];
+        } else if (pathname === '/api/scan/preflight') {
+            let inputTarget = 'example.com';
+            try {
+                const posted = JSON.parse(route.request().postData() || '{}');
+                if (posted.input) inputTarget = String(posted.input);
+            } catch {}
+            body = {
+                normalizedTarget: inputTarget,
+                targetKind: inputTarget.includes('@') ? 'email' : inputTarget.includes('.') ? 'domain' : 'username',
+                shapes: ['domain'],
+                eligiblePluginCount: 18,
+                eligiblePlugins: ['RDAP', 'SecurityHeaders', 'URLScan', malicious],
+                withheldPlugins: ['ExposedFiles', malicious],
+                skipReason: 'ownership',
+                targetVerified: false,
+                heavyIncluded: false,
+                cachedScanAvailable: true,
+                cachedScanID: '00000000-0000-4000-8000-0000000000bb',
+                estimatedDurationSeconds: 8,
+                privacyNotice: 'Passive OSINT checks only; ownership-gated probes are withheld until verified.',
+            };
         } else {
             status = 404;
             body = { error: 'browser_fixture_not_mocked' };

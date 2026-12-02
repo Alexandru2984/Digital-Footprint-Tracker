@@ -213,10 +213,11 @@
         const width = Math.max(240, container.getBoundingClientRect().width || 700);
         const barH = 24;
         const gap = 6;
-        const labelW = Math.min(150, Math.max(92, Math.floor(width * 0.36)));
-        const maxChars = width < 380 ? 12 : 20;
-        const margin = { top: 4, right: 38, bottom: 4, left: labelW };
-        const innerW = Math.max(60, width - margin.left - margin.right);
+        const labelW = Math.min(150, Math.max(118, Math.floor(width * 0.48)));
+        const maxChars = width < 380 ? 19 : 22;
+        const labelFont = width < 380 ? '9px' : '11px';
+        const margin = { top: 4, right: 32, bottom: 4, left: labelW };
+        const innerW = Math.max(50, width - margin.left - margin.right);
         const height = plugins.length * (barH + gap) + margin.top + margin.bottom;
 
         const svg = d3.select(container).append('svg')
@@ -240,12 +241,12 @@
             .attr('transform', (d, i) => 'translate(0,' + (i * (barH + gap)) + ')');
 
         rows.append('text')
-            .attr('x', -8)
+            .attr('x', -6)
             .attr('y', barH / 2)
             .attr('dy', '0.35em')
             .attr('text-anchor', 'end')
             .attr('fill', '#94a3b8')
-            .attr('font-size', '11px')
+            .attr('font-size', labelFont)
             .attr('font-family', 'monospace')
             .text(d => d.plugin.length > maxChars ? d.plugin.slice(0, maxChars - 1) + '…' : d.plugin);
 

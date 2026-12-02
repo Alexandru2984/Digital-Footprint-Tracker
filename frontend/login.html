@@ -10,7 +10,7 @@
     <meta name="color-scheme" content="dark light">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/favicon.svg">
-    <link rel="stylesheet" href="/tailwind.css?v=fddd344fe206">
+    <link rel="stylesheet" href="/tailwind.css?v=bd3755de5fea">
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
     </style>
@@ -38,7 +38,7 @@
 
         <!-- Form Card -->
         <div class="bg-dark-800 border border-dark-700 rounded-xl p-5 sm:p-6 shadow-2xl">
-            <div id="error-msg" class="hidden mb-4 p-3 bg-red-900/30 border border-red-700 rounded-sm text-red-400 text-xs"></div>
+            <div id="error-msg" role="alert" aria-live="polite" class="hidden mb-4 p-3 bg-red-900/30 border border-red-700 rounded-sm text-red-400 text-xs"></div>
 
             <form id="login-form" method="POST" class="flex flex-col gap-4">
                 <div>
@@ -91,6 +91,14 @@
     <script>
         const errEl = document.getElementById('error-msg');
         function showErr(msg) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
+        function safeNextPath() {
+            const raw = new URLSearchParams(window.location.search).get('next') || '/';
+            if (!/^\/(?!\/|\\)[A-Za-z0-9._\-/?=&%]*$/.test(raw)) return '/';
+            try {
+                const parsed = new URL(raw, window.location.origin);
+                return parsed.origin === window.location.origin ? (parsed.pathname + parsed.search) : '/';
+            } catch (_) { return '/'; }
+        }
 
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -118,7 +126,7 @@
                         t.classList.remove('hidden'); t.classList.add('flex');
                         document.getElementById('twofa-code').focus();
                     } else {
-                        window.location.href = '/';
+                        window.location.href = safeNextPath();
                     }
                 } else {
                     const data = await res.json().catch(() => ({}));
@@ -147,7 +155,7 @@
                     body: JSON.stringify({ code: document.getElementById('twofa-code').value })
                 });
                 if (res.ok) {
-                    window.location.href = '/';
+                    window.location.href = safeNextPath();
                 } else {
                     const data = await res.json().catch(() => ({}));
                     showErr(data.reason || 'Invalid code.');

@@ -79,13 +79,18 @@
         document.getElementById('type-filter-btn').addEventListener('click', (e) => {
             e.stopPropagation();
             buildTypeFilterDropdown();
-            document.getElementById('type-filter-dropdown').classList.toggle('hidden');
+            const dd = document.getElementById('type-filter-dropdown');
+            dd.classList.toggle('hidden');
+            document.getElementById('type-filter-btn').setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
 
         document.addEventListener('click', () => {
             document.getElementById('type-filter-dropdown').classList.add('hidden');
+            document.getElementById('type-filter-btn')?.setAttribute('aria-expanded', 'false');
             document.getElementById('sort-dropdown').classList.add('hidden');
+            document.getElementById('sort-btn')?.setAttribute('aria-expanded', 'false');
             document.getElementById('async-export-dropdown')?.classList.add('hidden');
+            document.getElementById('async-export-btn')?.setAttribute('aria-expanded', 'false');
         });
 
         // Sort logic
@@ -110,7 +115,9 @@
 
         document.getElementById('sort-btn').addEventListener('click', (e) => {
             e.stopPropagation();
-            document.getElementById('sort-dropdown').classList.toggle('hidden');
+            const dd = document.getElementById('sort-dropdown');
+            dd.classList.toggle('hidden');
+            document.getElementById('sort-btn').setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
 
         document.querySelectorAll('.sort-opt').forEach(btn => {
@@ -127,6 +134,7 @@
                     sortBtn.classList.add('text-slate-400');
                 }
                 document.getElementById('sort-dropdown').classList.add('hidden');
+                sortBtn.setAttribute('aria-expanded', 'false');
                 reRenderGrid();
             });
         });
@@ -227,8 +235,19 @@
 
         copyScanIdBtn.addEventListener('click', () => copyToClipboard(scanIdDisplay.textContent, copyScanIdBtn));
 
+        let scanElapsedTimer = null;
+        let scanStartedEpoch = 0;
+
         function setScanningState(isScanning) {
+            clearInterval(scanElapsedTimer);
+            scanElapsedTimer = null;
+            const elapsedEl = document.getElementById('scan-elapsed-label');
             if (isScanning) {
+                scanStartedEpoch = Date.now();
+                if (elapsedEl) elapsedEl.textContent = '0s';
+                scanElapsedTimer = setInterval(() => {
+                    if (elapsedEl) elapsedEl.textContent = Math.max(0, Math.floor((Date.now() - scanStartedEpoch) / 1000)) + 's';
+                }, 1000);
                 scanBtn.disabled = true;
                 input.disabled = true;
                 btnText.textContent = 'SCANNING...';
@@ -245,6 +264,16 @@
                 document.getElementById('scan-progress').classList.add('hidden');
             }
         }
+
+        document.getElementById('stop-scan-btn')?.addEventListener('click', () => {
+            activeScanToken = Symbol();
+            if (activeEventSource) {
+                activeEventSource.close();
+                activeEventSource = null;
+            }
+            setScanningState(false);
+            logStatus('Live stream stopped by user. Partial findings remain below.', 'text-yellow-400');
+        });
 
         function resetResultsView() {
             if (activeEventSource) {
@@ -273,6 +302,10 @@
             if (diffBanner) { diffBanner.classList.add('hidden'); diffBanner.replaceChildren(); }
             const identityPanel = document.getElementById('identity-panel');
             if (identityPanel) { identityPanel.classList.add('hidden'); identityPanel.replaceChildren(); }
+            const scorecards = document.getElementById('posture-scorecards');
+            if (scorecards) { scorecards.classList.add('hidden'); scorecards.replaceChildren(); }
+            const preflightCard = document.getElementById('preflight-card');
+            if (preflightCard) preflightCard.classList.add('hidden');
             const filterSummary = document.getElementById('results-filter-summary');
             if (filterSummary) filterSummary.classList.add('hidden');
             renderUnavailableSources([]);
@@ -354,34 +387,39 @@
             card.className = 'bg-dark-800 border border-dark-700 rounded-xl overflow-hidden shadow-lg transition-transform hover:scale-[1.01] hover:border-brand-500/50';
 
             card.innerHTML = `
-                <div class="px-4 py-3 bg-dark-900 border-b border-dark-700 flex justify-between items-center">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span>
-                        <span class="js-source font-bold text-slate-200"></span>
+                <div class="px-4 py-3 bg-dark-900 border-b border-dark-700 flex justify-between items-center gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
+                        <span class="js-source font-bold text-slate-200 truncate"></span>
                     </div>
-                    <span class="js-type text-xs px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 border border-dark-600"></span>
+                    <span class="js-type text-xs px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 border border-dark-600 shrink-0"></span>
                 </div>
                 <div class="p-4">
-                    <div class="flex justify-between items-end mb-4">
-                        <div>
-                            <p class="text-xs text-slate-500 mb-1">CONFIDENCE SCORE</p>
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-3">
+                        <div class="shrink-0">
+                            <p class="text-[10px] text-slate-500 mb-0.5 uppercase tracking-wide">CONFIDENCE</p>
                             <p class="js-score text-xl font-bold"></p>
                         </div>
-                        <div class="text-right">
-                            <p class="text-xs text-slate-500 mb-1">MATCH DATA</p>
+                        <div class="sm:text-right min-w-0">
+                            <p class="text-[10px] text-slate-500 mb-0.5 uppercase tracking-wide">MATCH DATA</p>
                             <p class="js-raw-data text-sm text-white break-all"></p>
                         </div>
                     </div>
-                    <div class="mt-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <p class="text-xs text-slate-500">RAW JSON OUTPUT</p>
-                            <button class="js-copy-json text-xs text-slate-500 hover:text-brand-500 transition-colors" title="Copy JSON">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <div class="js-pivot-bar hidden flex-wrap items-center gap-1.5 mb-2"></div>
+                    <div class="mt-3 border-t border-dark-700 pt-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] text-slate-500 uppercase tracking-wide">Structured Finding</span>
+                            <button type="button" class="js-copy-json min-h-6 px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 hover:text-brand-400 text-xs transition-colors inline-flex items-center gap-1" title="Copy JSON" aria-label="Copy finding JSON">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                                <span>Copy</span>
                             </button>
                         </div>
-                        <div class="bg-[#0b1120] rounded-sm p-3 text-xs text-brand-500 border border-dark-900">
-                            <pre class="whitespace-pre-wrap break-all"><code class="js-json"></code></pre>
-                        </div>
+                        <details class="mt-1">
+                            <summary class="min-h-6 cursor-pointer select-none text-xs text-slate-400 hover:text-slate-200 py-0.5">Raw JSON payload</summary>
+                            <div class="mt-2 bg-dark-900 rounded-sm p-3 text-xs text-brand-400 border border-dark-700">
+                                <pre class="whitespace-pre-wrap break-all"><code class="js-json"></code></pre>
+                            </div>
+                        </details>
                     </div>
                 </div>
             `;
@@ -395,10 +433,12 @@
             scoreEl.textContent = (score * 100).toFixed(0) + '%';
             scoreEl.classList.add(score < 0.5 ? 'text-red-500' : score < 0.8 ? 'text-yellow-500' : 'text-green-500');
 
-            renderRawData(card.querySelector('.js-raw-data'), result.rawData);
+            renderRawData(card.querySelector('.js-raw-data'), String(result.rawData || ''));
             const jsonStr = JSON.stringify(result, null, 2);
             card.querySelector('.js-json').textContent = jsonStr;
-            card.querySelector('.js-copy-json').addEventListener('click', function() {
+            card.querySelector('.js-copy-json').addEventListener('click', function(ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
                 copyToClipboard(jsonStr, this);
             });
 
@@ -408,32 +448,28 @@
             if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (e) { meta = null; } }
             meta = (meta && typeof meta === 'object') ? meta : {};
 
-            // "Inferred" badge: a derived candidate (e.g. a username pivoted from
-            // an email local-part) carries a provenance marker.
+            // "Inferred" badge: a derived candidate carries a provenance marker.
             const derived = !!meta.derivedFrom || /^\[via /.test(result.rawData || '');
             if (derived) {
                 const badge = document.createElement('span');
-                // Inline styles: the compiled tailwind.css is purged, so new
-                // utility classes (amber, arbitrary sizes) would not exist.
-                badge.style.cssText = 'margin-left:8px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35);';
+                badge.className = 'ml-1 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-dark-700 border border-dark-600 text-amber-400 shrink-0';
                 badge.textContent = 'inferred';
                 badge.title = (typeof meta.derivedFrom === 'string') ? meta.derivedFrom : 'Derived from another identifier';
                 card.querySelector('.js-source').insertAdjacentElement('afterend', badge);
             }
 
-            // Metadata chips for the salient structured fields (XSS-safe: values
-            // set via text nodes only).
+            // Metadata chips (theme-aware classes for both Dark and Light WCAG AA contrast).
             const chipKeys = Object.keys(meta).filter(k => k !== 'derivedFrom');
             if (chipKeys.length) {
                 const chips = document.createElement('div');
-                chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;';
+                chips.className = 'flex flex-wrap gap-1.5 mb-3';
                 chipKeys.slice(0, 8).forEach(k => {
                     const v = meta[k];
                     if (v === null || v === undefined || v === '') return;
                     const chip = document.createElement('span');
-                    chip.style.cssText = 'font-size:11px;padding:1px 8px;border-radius:4px;background:#1f2937;border:1px solid #374151;color:#cbd5e1;';
+                    chip.className = 'text-[11px] px-2 py-0.5 rounded-sm bg-dark-900 border border-dark-700 text-slate-200 break-all';
                     const key = document.createElement('span');
-                    key.style.color = '#8492a6';
+                    key.className = 'text-slate-400';
                     key.textContent = k + ': ';
                     chip.appendChild(key);
                     chip.appendChild(document.createTextNode(String(v).slice(0, 60)));
@@ -441,6 +477,38 @@
                 });
                 const body = card.querySelector('.p-4');
                 if (body && chips.childNodes.length) body.insertBefore(chips, body.firstChild);
+            }
+
+            // One-click Pivot buttons for discovered identifiers different from the current scan target.
+            const currentTarget = String((lastScanData && lastScanData.input) || input.value || '').trim().toLowerCase();
+            const pivotCandidates = [];
+            for (const key of ['email', 'subdomain', 'domain', 'ip', 'username']) {
+                const rawVal = meta[key];
+                if (!rawVal || typeof rawVal !== 'string') continue;
+                const clean = rawVal.trim();
+                if (!clean || clean.length > 120 || clean.toLowerCase() === currentTarget) continue;
+                if (!/^[A-Za-z0-9@._+\-]+$/.test(clean)) continue;
+                if (!pivotCandidates.includes(clean)) pivotCandidates.push(clean);
+            }
+            const pivotBar = card.querySelector('.js-pivot-bar');
+            if (pivotBar && pivotCandidates.length) {
+                pivotBar.classList.remove('hidden');
+                pivotBar.classList.add('flex');
+                pivotCandidates.slice(0, 3).forEach(targetVal => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'min-h-6 px-2 py-0.5 rounded-sm bg-dark-900 hover:bg-dark-700 border border-dark-600 text-[10px] text-brand-400 font-mono transition-colors';
+                    btn.textContent = 'Pivot: ' + (targetVal.length > 28 ? targetVal.slice(0, 27) + '…' : targetVal) + ' →';
+                    btn.title = 'Load ' + targetVal + ' into the scanner';
+                    btn.addEventListener('click', () => {
+                        input.value = targetVal;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        input.focus();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        showToast('Target loaded: ' + targetVal + ' — press Enter or Initiate Scan');
+                    });
+                    pivotBar.appendChild(btn);
+                });
             }
 
             return card;
@@ -557,13 +625,12 @@
             const removals = (delta.closedPorts || []).reduce((n, h) => n + (h.ports || []).length, 0)
                 + (delta.resolvedCVEs || []).length + (delta.removedSubdomains || []).length + better.length;
 
-            banner.innerHTML = '';
-            // Worsening = red/amber accent; only improvements/none = green.
-            const accent = additions > 0 ? '#f59e0b' : '#10b981';
-            banner.style.cssText = 'background:' + accent + '14;border:1px solid ' + accent + '55;border-radius:12px;padding:12px 14px;';
+            banner.replaceChildren();
+            banner.style.cssText = '';
+            banner.className = 'bg-dark-800 border rounded-xl p-3.5 ' + (additions > 0 ? 'border-amber-700/60' : 'border-brand-500/40');
 
             const head = document.createElement('div');
-            head.style.cssText = 'font-weight:700;color:#e2e8f0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+            head.className = 'font-bold text-sm text-white flex items-center gap-2 flex-wrap';
             const when = d.previous && d.previous.scannedAt ? formatRelativeDate(new Date(d.previous.scannedAt * 1000)) : 'previous scan';
             head.textContent = additions > 0
                 ? '⚠ Attack-surface changes since ' + when
@@ -571,22 +638,133 @@
             banner.appendChild(head);
 
             const list = document.createElement('div');
-            list.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin-top:8px;font-size:13px;';
-            const line = (text, color) => {
-                const el = document.createElement('div'); el.style.cssText = 'color:' + (color || '#cbd5e1') + ';word-break:break-word;'; el.textContent = text; list.appendChild(el);
+            list.className = 'flex flex-col gap-1 mt-2 text-xs';
+            const line = (text, cls) => {
+                const el = document.createElement('div');
+                el.className = 'break-words ' + (cls || 'text-slate-300');
+                el.textContent = text;
+                list.appendChild(el);
             };
-            (delta.newPorts || []).forEach(h => line('🔓 New ports — ' + h.ip + ': ' + (h.ports || []).join(', '), '#fca5a5'));
-            if ((delta.newCVEs || []).length) line('🐛 New CVEs — ' + delta.newCVEs.slice(0, 6).join(', ') + (delta.newCVEs.length > 6 ? ' +' + (delta.newCVEs.length - 6) : ''), '#fca5a5');
-            if ((delta.newSubdomains || []).length) line('🌐 New subdomains — ' + delta.newSubdomains.slice(0, 8).join(', ') + (delta.newSubdomains.length > 8 ? ' +' + (delta.newSubdomains.length - 8) : ''), '#fcd34d');
-            worse.forEach(g => line('📉 ' + g.domain + ' posture ' + g.from + '→' + g.to, '#fca5a5'));
-            // Improvements, secondary.
-            (delta.closedPorts || []).forEach(h => line('✓ Closed ports — ' + h.ip + ': ' + (h.ports || []).join(', '), '#86efac'));
-            if ((delta.resolvedCVEs || []).length) line('✓ Resolved CVEs — ' + delta.resolvedCVEs.slice(0, 6).join(', '), '#86efac');
-            if ((delta.removedSubdomains || []).length) line('✓ Removed subdomains — ' + delta.removedSubdomains.slice(0, 8).join(', '), '#86efac');
-            better.forEach(g => line('📈 ' + g.domain + ' posture ' + (g.from || '?') + '→' + g.to, '#86efac'));
+            (delta.newPorts || []).forEach(h => line('🔓 New ports — ' + h.ip + ': ' + (h.ports || []).join(', '), 'text-red-400'));
+            if ((delta.newCVEs || []).length) line('🐛 New CVEs — ' + delta.newCVEs.slice(0, 6).join(', ') + (delta.newCVEs.length > 6 ? ' +' + (delta.newCVEs.length - 6) : ''), 'text-red-400');
+            if ((delta.newSubdomains || []).length) line('🌐 New subdomains — ' + delta.newSubdomains.slice(0, 8).join(', ') + (delta.newSubdomains.length > 8 ? ' +' + (delta.newSubdomains.length - 8) : ''), 'text-amber-400');
+            worse.forEach(g => line('📉 ' + g.domain + ' posture ' + g.from + '→' + g.to, 'text-red-400'));
+            (delta.closedPorts || []).forEach(h => line('✓ Closed ports — ' + h.ip + ': ' + (h.ports || []).join(', '), 'text-green-400'));
+            if ((delta.resolvedCVEs || []).length) line('✓ Resolved CVEs — ' + delta.resolvedCVEs.slice(0, 6).join(', '), 'text-green-400');
+            if ((delta.removedSubdomains || []).length) line('✓ Removed subdomains — ' + delta.removedSubdomains.slice(0, 8).join(', '), 'text-green-400');
+            better.forEach(g => line('📈 ' + g.domain + ' posture ' + (g.from || '?') + '→' + g.to, 'text-green-400'));
 
             if (list.children.length) banner.appendChild(list);
             banner.classList.remove('hidden');
+        }
+
+        function renderPostureScorecards(scanData) {
+            const container = document.getElementById('posture-scorecards');
+            if (!container) return;
+            const results = (scanData && scanData.results) || [];
+            if (!results.length) {
+                container.classList.add('hidden');
+                container.replaceChildren();
+                return;
+            }
+            const parseMeta = r => {
+                if (!r || !r.metadata) return {};
+                if (typeof r.metadata === 'object') return r.metadata;
+                try { return JSON.parse(r.metadata) || {}; } catch (_) { return {}; }
+            };
+
+            let mailGrade = null;
+            let webGrade = null;
+            let breachCount = 0;
+            let accountCount = 0;
+            let infraSignals = 0;
+
+            for (const r of results) {
+                const t = String(r.type || '').toLowerCase();
+                const m = parseMeta(r);
+                if ((r.source === 'MailSecurity' || t === 'email_spoofable' || t === 'email_auth_ok') && m.grade) {
+                    mailGrade = String(m.grade);
+                }
+                if (r.source === 'WebPosture' && t === 'security_headers' && m.grade) {
+                    webGrade = String(m.grade);
+                }
+                if ((t.includes('breach') && t !== 'breach_check') || t.includes('leak') || t.includes('credential') || t.includes('paste')) {
+                    breachCount++;
+                }
+                if (t.includes('account') || t.includes('profile') || t.includes('social')) {
+                    accountCount++;
+                }
+                if (t.includes('subdomain') || t.includes('port') || t.includes('cve') || t === 'exposed_file' || t.includes('certificate')) {
+                    infraSignals++;
+                }
+            }
+
+            const gradeTone = g => {
+                if (!g) return 'text-slate-400';
+                if (g === 'A' || g === 'B') return 'text-green-400';
+                if (g === 'C') return 'text-yellow-400';
+                return 'text-red-400';
+            };
+
+            const cards = [
+                {
+                    label: 'MAIL SECURITY',
+                    value: mailGrade ? ('Grade ' + mailGrade) : '—',
+                    sub: mailGrade ? 'SPF / DMARC / DKIM' : 'No custom domain graded',
+                    tone: gradeTone(mailGrade),
+                    onClick: () => {
+                        const s = document.getElementById('results-search-input');
+                        if (s) { s.value = mailGrade ? 'MailSecurity' : ''; reRenderGrid(); }
+                    }
+                },
+                {
+                    label: 'WEB HEADERS',
+                    value: webGrade ? ('Grade ' + webGrade) : '—',
+                    sub: webGrade ? 'HSTS / CSP / Frame' : 'Domain check only',
+                    tone: gradeTone(webGrade),
+                    onClick: () => {
+                        const s = document.getElementById('results-search-input');
+                        if (s) { s.value = webGrade ? 'WebPosture' : ''; reRenderGrid(); }
+                    }
+                },
+                {
+                    label: 'BREACHES & LEAKS',
+                    value: String(breachCount),
+                    sub: breachCount > 0 ? 'Click to filter exposures' : 'Zero known breaches',
+                    tone: breachCount > 0 ? 'text-red-400' : 'text-green-400',
+                    onClick: () => {
+                        const s = document.getElementById('results-search-input');
+                        if (s) { s.value = breachCount > 0 ? 'breach' : ''; reRenderGrid(); }
+                    }
+                },
+                {
+                    label: 'FOOTPRINT & SURFACE',
+                    value: `${accountCount} accts · ${infraSignals} infra`,
+                    sub: infraSignals > 0 ? 'Open Attack Surface →' : 'Open Identity Graph →',
+                    tone: 'text-brand-400',
+                    onClick: () => switchResultsTab(infraSignals > 0 ? 'surface' : 'graph')
+                },
+            ];
+
+            container.replaceChildren();
+            for (const c of cards) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-left bg-dark-800 hover:bg-dark-700 border border-dark-700 rounded-xl p-3 transition-colors';
+                const top = document.createElement('p');
+                top.className = 'text-[10px] text-slate-400 uppercase tracking-wider font-bold';
+                top.textContent = c.label;
+                const val = document.createElement('p');
+                val.className = 'text-base sm:text-lg font-bold mt-0.5 truncate ' + c.tone;
+                val.textContent = c.value;
+                const sub = document.createElement('p');
+                sub.className = 'text-[10px] text-slate-500 mt-0.5 truncate';
+                sub.textContent = c.sub;
+                btn.append(top, val, sub);
+                btn.addEventListener('click', c.onClick);
+                container.appendChild(btn);
+            }
+            container.classList.remove('hidden');
         }
 
         // Fetches and renders the synthesized identity profile for a scan.
@@ -1038,6 +1216,7 @@
             }
 
             reRenderGrid();
+            renderPostureScorecards(data);
             loadIdentity(data.scanID);
             loadExposureDiff(data.scanID);
             if (remember) saveToHistory(data.scanID, data.input, data.results ? data.results.length : 0);
@@ -1179,6 +1358,7 @@
                                 ageEl.classList.remove('hidden');
                             }
                             reRenderGrid();
+                            renderPostureScorecards(d);
                             if (activeResultsTab === 'graph') renderD3Graph(d);
                             if (activeResultsTab === 'surface') renderAttackSurface(d);
                             saveToHistory(d.scanID, d.input, d.results ? d.results.length : 0);
@@ -1398,6 +1578,7 @@
         const confFilterLabel = document.getElementById('conf-filter-label');
         confidenceFilterBtn.addEventListener('click', () => {
             confidenceFilterActive = !confidenceFilterActive;
+            confidenceFilterBtn.setAttribute('aria-pressed', String(confidenceFilterActive));
             if (confidenceFilterActive) {
                 confidenceFilterBtn.classList.add('border-green-500/50', 'text-green-400');
                 confidenceFilterBtn.classList.remove('text-slate-400');
@@ -1689,8 +1870,97 @@
             const panel = document.getElementById('advanced-panel');
             const chevron = document.getElementById('advanced-chevron');
             panel.classList.toggle('hidden');
-            chevron.style.transform = panel.classList.contains('hidden') ? '' : 'rotate(180deg)';
+            const open = !panel.classList.contains('hidden');
+            document.getElementById('advanced-toggle-btn').setAttribute('aria-expanded', String(open));
+            chevron.style.transform = open ? 'rotate(180deg)' : '';
         });
+
+        async function runScanPreflight() {
+            const card = document.getElementById('preflight-card');
+            if (!card) return;
+            const rawTarget = input.value.trim();
+            if (!rawTarget) {
+                card.classList.remove('hidden');
+                card.textContent = 'Enter a target above first to preview eligible OSINT checks and privacy scope.';
+                input.focus();
+                return;
+            }
+            card.classList.remove('hidden');
+            card.textContent = 'Analyzing target scope…';
+            try {
+                const payload = { input: rawTarget };
+                const selected = getSelectedPlugins();
+                if (selected) payload.plugins = selected;
+                const res = await fetch('/api/scan/preflight', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    card.textContent = 'Preflight check rejected: ' + String(data.reason || ('HTTP ' + res.status));
+                    return;
+                }
+                card.replaceChildren();
+                const header = document.createElement('div');
+                header.className = 'flex flex-wrap items-center justify-between gap-2 mb-1.5';
+                const left = document.createElement('div');
+                left.className = 'flex flex-wrap items-center gap-2';
+                const kindBadge = document.createElement('span');
+                kindBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-brand-400';
+                kindBadge.textContent = String(data.targetKind || 'target').toUpperCase();
+                const normSpan = document.createElement('span');
+                normSpan.className = 'font-mono font-bold text-white break-all';
+                normSpan.textContent = String(data.normalizedTarget || rawTarget);
+                left.append(kindBadge, normSpan);
+
+                const statsSpan = document.createElement('span');
+                statsSpan.className = 'text-[11px] text-slate-400 font-mono';
+                statsSpan.textContent = `${Number(data.eligiblePluginCount) || 0} modules · ~${Number(data.estimatedDurationSeconds) || 5}s`;
+                header.append(left, statsSpan);
+                card.appendChild(header);
+
+                const notice = document.createElement('p');
+                notice.className = 'text-[11px] text-slate-400 mb-1.5';
+                notice.textContent = String(data.privacyNotice || '');
+                card.appendChild(notice);
+
+                if (Array.isArray(data.withheldPlugins) && data.withheldPlugins.length) {
+                    const wh = document.createElement('p');
+                    wh.className = 'text-[11px] text-amber-400 mb-1.5';
+                    wh.textContent = `Withheld (${data.skipReason || 'policy'}): ${data.withheldPlugins.join(', ')}`;
+                    card.appendChild(wh);
+                }
+
+                const actions = document.createElement('div');
+                actions.className = 'flex flex-wrap items-center gap-2 mt-2';
+                if (data.cachedScanAvailable && data.cachedScanID) {
+                    const cachedBtn = document.createElement('button');
+                    cachedBtn.type = 'button';
+                    cachedBtn.className = 'min-h-6 px-2.5 py-1 rounded-sm bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold';
+                    cachedBtn.textContent = 'Open Fresh Cached Scan';
+                    cachedBtn.addEventListener('click', () => loadScanByID(String(data.cachedScanID)));
+                    actions.appendChild(cachedBtn);
+                }
+                if (Array.isArray(data.eligiblePlugins) && data.eligiblePlugins.length) {
+                    const det = document.createElement('details');
+                    det.className = 'w-full mt-1';
+                    const sum = document.createElement('summary');
+                    sum.className = 'cursor-pointer text-[11px] text-slate-400 hover:text-slate-200';
+                    sum.textContent = `Show ${data.eligiblePlugins.length} eligible modules`;
+                    const modList = document.createElement('p');
+                    modList.className = 'mt-1 text-[10px] font-mono text-slate-400 break-words';
+                    modList.textContent = data.eligiblePlugins.join(', ');
+                    det.append(sum, modList);
+                    actions.appendChild(det);
+                }
+                if (actions.childNodes.length) card.appendChild(actions);
+            } catch {
+                card.textContent = 'Network error while running scan preflight.';
+            }
+        }
+        document.getElementById('preflight-btn')?.addEventListener('click', runScanPreflight);
 
         // ─── STATS DASHBOARD ──────────────────────────────────────────────────────
         async function loadStats() {
@@ -1897,33 +2167,64 @@
             grContent.classList.add('hidden');  grContent.classList.remove('flex');
             if (mapContent) { mapContent.classList.add('hidden'); mapContent.classList.remove('flex'); }
             if (surfContent) { surfContent.classList.add('hidden'); surfContent.classList.remove('flex'); }
-            [tabRes, tabGrp, tabMap, tabSurf].forEach(t => { if(t) { t.classList.remove('border-brand-500','text-brand-400'); t.classList.add('border-transparent','text-slate-500'); }});
+            [tabRes, tabGrp, tabMap, tabSurf].forEach(t => {
+                if (t) {
+                    t.classList.remove('border-brand-500', 'text-brand-400');
+                    t.classList.add('border-transparent', 'text-slate-500');
+                    t.setAttribute('aria-selected', 'false');
+                    t.setAttribute('tabindex', '-1');
+                }
+            });
+            const activateTabEl = (el) => {
+                if (!el) return;
+                el.classList.add('border-brand-500', 'text-brand-400');
+                el.classList.remove('border-transparent', 'text-slate-500');
+                el.setAttribute('aria-selected', 'true');
+                el.setAttribute('tabindex', '0');
+            };
             if (tab === 'surface') {
                 if (surfContent) { surfContent.classList.remove('hidden'); surfContent.classList.add('flex'); }
-                if (tabSurf) { tabSurf.classList.add('border-brand-500', 'text-brand-400'); tabSurf.classList.remove('border-transparent', 'text-slate-500'); }
+                activateTabEl(tabSurf);
                 if (lastScanData) renderAttackSurface(lastScanData);
             } else if (tab === 'graph') {
                 grContent.classList.remove('hidden');
                 grContent.classList.add('flex');
-                tabGrp.classList.add('border-brand-500', 'text-brand-400');
-                tabGrp.classList.remove('border-transparent', 'text-slate-500');
+                activateTabEl(tabGrp);
                 if (lastScanData) renderD3Graph(lastScanData);
             } else if (tab === 'map') {
                 if (mapContent) { mapContent.classList.remove('hidden'); mapContent.classList.add('flex'); }
-                if (tabMap) { tabMap.classList.add('border-brand-500', 'text-brand-400'); tabMap.classList.remove('border-transparent', 'text-slate-500'); }
+                activateTabEl(tabMap);
                 initLeafletMap();
             } else {
                 resContent.classList.remove('hidden');
                 resContent.classList.add('flex');
-                tabRes.classList.add('border-brand-500', 'text-brand-400');
-                tabRes.classList.remove('border-transparent', 'text-slate-500');
+                activateTabEl(tabRes);
             }
         }
 
-        document.getElementById('tab-results').addEventListener('click', () => switchResultsTab('results'));
-        document.getElementById('tab-graph').addEventListener('click', () => switchResultsTab('graph'));
-        document.getElementById('tab-map').addEventListener('click', () => switchResultsTab('map'));
-        document.getElementById('tab-surface').addEventListener('click', () => switchResultsTab('surface'));
+        const resultsTabsOrder = [
+            ['results', document.getElementById('tab-results')],
+            ['graph', document.getElementById('tab-graph')],
+            ['map', document.getElementById('tab-map')],
+            ['surface', document.getElementById('tab-surface')],
+        ];
+        resultsTabsOrder.forEach(([tabName, el], idx) => {
+            if (!el) return;
+            el.addEventListener('click', () => switchResultsTab(tabName));
+            el.addEventListener('keydown', (ev) => {
+                let nextIdx = -1;
+                if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % resultsTabsOrder.length;
+                else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + resultsTabsOrder.length) % resultsTabsOrder.length;
+                else if (ev.key === 'Home') nextIdx = 0;
+                else if (ev.key === 'End') nextIdx = resultsTabsOrder.length - 1;
+                if (nextIdx >= 0) {
+                    ev.preventDefault();
+                    const [nextName, nextEl] = resultsTabsOrder[nextIdx];
+                    switchResultsTab(nextName);
+                    nextEl?.focus();
+                }
+            });
+        });
 
         document.getElementById('toggle-graph-btn').addEventListener('click', () => {
             if (resultsPanel.classList.contains('hidden')) return;
@@ -2546,14 +2847,31 @@
         function refreshTwoFactorUI() {
             if (!currentUser) return;
             const status = document.getElementById('twofa-status');
-            if (currentUser.twoFactorEnabled) {
-                status.innerHTML = '<span class="text-brand-400">● Enabled</span> — your account is protected by 2FA.';
-                showTwofaBlock('twofa-disable-block');
-            } else {
-                status.innerHTML = '<span class="text-slate-500">○ Disabled</span> — add a second factor for stronger protection.';
-                showTwofaBlock('twofa-enable-block');
+            if (status) {
+                status.replaceChildren();
+                const dot = document.createElement('span');
+                if (currentUser.twoFactorEnabled) {
+                    dot.className = 'text-brand-400 font-semibold';
+                    dot.textContent = '● Enabled';
+                    status.appendChild(dot);
+                    status.appendChild(document.createTextNode(' — your account is protected by 2FA.'));
+                    if (typeof currentUser.recoveryCodesRemaining === 'number') {
+                        const rem = document.createElement('span');
+                        rem.className = 'ml-1.5 font-mono ' + (currentUser.recoveryCodesRemaining <= 2 ? 'text-amber-400 font-semibold' : 'text-slate-400');
+                        rem.textContent = `(${currentUser.recoveryCodesRemaining} recovery code${currentUser.recoveryCodesRemaining === 1 ? '' : 's'} remaining)`;
+                        status.appendChild(rem);
+                    }
+                    showTwofaBlock('twofa-disable-block');
+                } else {
+                    dot.className = 'text-slate-500';
+                    dot.textContent = '○ Disabled';
+                    status.appendChild(dot);
+                    status.appendChild(document.createTextNode(' — add a second factor for stronger protection.'));
+                    showTwofaBlock('twofa-enable-block');
+                }
             }
-            document.getElementById('twofa-msg').classList.add('hidden');
+            document.getElementById('pw-totp-row')?.classList.toggle('hidden', !currentUser.twoFactorEnabled);
+            document.getElementById('twofa-msg')?.classList.add('hidden');
         }
         // ─── STEP-UP RE-AUTHENTICATION ────────────────────────────────────────────
         let pendingReauthResolver = null;
@@ -2676,18 +2994,44 @@
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) return twofaMsg(data.reason || 'Incorrect code.', false);
-                document.getElementById('twofa-recovery-codes').textContent = (data.recoveryCodes || []).join('\n');
+                const codes = Array.isArray(data.recoveryCodes) ? data.recoveryCodes : [];
+                document.getElementById('twofa-recovery-codes').textContent = codes.join('\n');
                 showTwofaBlock('twofa-recovery-block');
-                if (currentUser) currentUser.twoFactorEnabled = true;
+                if (currentUser) {
+                    currentUser.twoFactorEnabled = true;
+                    currentUser.recoveryCodesRemaining = codes.length || 10;
+                }
+                document.getElementById('pw-totp-row')?.classList.remove('hidden');
             } catch { twofaMsg('Network error.', false); }
         });
         document.getElementById('twofa-recovery-done-btn')?.addEventListener('click', refreshTwoFactorUI);
+        document.getElementById('twofa-regen-btn')?.addEventListener('click', async () => {
+            const password = document.getElementById('twofa-disable-pass')?.value || '';
+            const code = document.getElementById('twofa-disable-code')?.value.trim() || '';
+            if (!password || !code) return twofaMsg('Enter your current password and a live 6-digit authenticator code to regenerate recovery codes.', false);
+            try {
+                const res = await fetchWithStepUp('/api/auth/2fa/recovery-codes', {
+                    method: 'POST', credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password, code })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) return twofaMsg(data.reason || 'Could not regenerate recovery codes.', false);
+                document.getElementById('twofa-disable-pass').value = '';
+                document.getElementById('twofa-disable-code').value = '';
+                const codes = Array.isArray(data.recoveryCodes) ? data.recoveryCodes : [];
+                document.getElementById('twofa-recovery-codes').textContent = codes.join('\n');
+                if (currentUser) currentUser.recoveryCodesRemaining = codes.length || 10;
+                showTwofaBlock('twofa-recovery-block');
+                twofaMsg('✓ Fresh recovery codes generated — previous codes are now invalid.', true);
+            } catch { twofaMsg('Network error.', false); }
+        });
         document.getElementById('twofa-disable-btn')?.addEventListener('click', async () => {
             const password = document.getElementById('twofa-disable-pass').value;
             const code = document.getElementById('twofa-disable-code').value.trim();
             if (!password || !code) return twofaMsg('Enter your password and a current second-factor code.', false);
             try {
-                const res = await fetch('/api/auth/2fa/disable', {
+                const res = await fetchWithStepUp('/api/auth/2fa/disable', {
                     method: 'POST', credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ password, code })
@@ -2696,7 +3040,10 @@
                 if (!res.ok) return twofaMsg(data.reason || 'Failed.', false);
                 document.getElementById('twofa-disable-pass').value = '';
                 document.getElementById('twofa-disable-code').value = '';
-                if (currentUser) currentUser.twoFactorEnabled = false;
+                if (currentUser) {
+                    currentUser.twoFactorEnabled = false;
+                    currentUser.recoveryCodesRemaining = null;
+                }
                 refreshTwoFactorUI();
             } catch { twofaMsg('Network error.', false); }
         });
@@ -2747,6 +3094,7 @@
                 loadAPIKeys();
                 loadVerifiedTargets();
                 loadExportJobs();
+                loadActiveSessions();
                 const retSel = document.getElementById('retention-select');
                 if (retSel && currentUser.retentionDays) {
                     retSel.value = String(currentUser.retentionDays);
@@ -2765,6 +3113,185 @@
                     if (slackInput) slackInput.placeholder = currentUser.slackConfigured ? '(configured — enter new value to change)' : 'https://hooks.slack.com/services/...';
                     if (verboseCheck) verboseCheck.checked = Boolean(currentUser.verboseAlerts);
                 }
+            }
+        });
+
+        // ─── PASSWORD ROTATION & ACTIVE SESSIONS ─────────────────────────────────
+        function passwordChangeMsg(text, cls) {
+            const el = document.getElementById('change-password-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.classList.toggle('hidden', !text);
+        }
+
+        function evaluatePasswordHint(pw) {
+            const bytes = new TextEncoder().encode(pw || '').length;
+            if (!bytes) return { text: '', cls: 'text-slate-500' };
+            if (bytes < 8) return { text: 'Too short (min 8 characters)', cls: 'text-red-400' };
+            if (bytes > 72) return { text: 'Too long (max 72 UTF-8 bytes)', cls: 'text-red-400' };
+            let classes = 0;
+            if (/[a-z]/.test(pw)) classes++;
+            if (/[A-Z]/.test(pw)) classes++;
+            if (/[0-9]/.test(pw)) classes++;
+            if (/[^A-Za-z0-9]/.test(pw)) classes++;
+            if (bytes >= 14 && classes >= 3) return { text: 'Strong passphrase', cls: 'text-green-400' };
+            if (bytes >= 10 && classes >= 2) return { text: 'Good strength', cls: 'text-brand-400' };
+            return { text: 'Add mixed case, numbers, or symbols', cls: 'text-amber-400' };
+        }
+
+        document.getElementById('pw-new-input')?.addEventListener('input', (e) => {
+            const hintEl = document.getElementById('pw-strength-hint');
+            if (!hintEl) return;
+            const res = evaluatePasswordHint(e.target.value);
+            hintEl.textContent = res.text;
+            hintEl.className = 'text-[10px] ' + res.cls;
+        });
+
+        document.getElementById('change-password-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const currentPassword = document.getElementById('pw-current-input')?.value || '';
+            const newPassword = document.getElementById('pw-new-input')?.value || '';
+            const code = document.getElementById('pw-totp-input')?.value.trim() || '';
+            const btn = document.getElementById('change-password-btn');
+            if (!currentPassword || !newPassword) {
+                passwordChangeMsg('Enter both your current password and a new password.', 'text-red-400');
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
+            try {
+                const payload = { currentPassword, newPassword };
+                if (code) payload.code = code;
+                const res = await fetchWithStepUp('/api/auth/password', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    passwordChangeMsg(String(data.reason || ('HTTP ' + res.status)), 'text-red-400');
+                    return;
+                }
+                currentUser = data;
+                document.getElementById('pw-current-input').value = '';
+                document.getElementById('pw-new-input').value = '';
+                if (document.getElementById('pw-totp-input')) document.getElementById('pw-totp-input').value = '';
+                if (document.getElementById('pw-strength-hint')) document.getElementById('pw-strength-hint').textContent = '';
+                passwordChangeMsg('✓ Password updated, current session rotated, and other devices signed out.', 'text-green-400');
+                loadActiveSessions();
+            } catch {
+                passwordChangeMsg('Network error while updating password.', 'text-red-400');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Update Password'; }
+            }
+        });
+
+        async function loadActiveSessions() {
+            const list = document.getElementById('active-sessions-list');
+            if (!list) return;
+            if (!currentUser) {
+                list.textContent = 'Sign in to view active sessions.';
+                return;
+            }
+            list.textContent = 'Loading active sessions…';
+            try {
+                const res = await fetch('/api/auth/sessions', { credentials: 'include' });
+                if (!res.ok) {
+                    list.textContent = 'Could not load active sessions.';
+                    return;
+                }
+                const sessions = await res.json();
+                list.replaceChildren();
+                if (!Array.isArray(sessions) || !sessions.length) {
+                    list.textContent = 'No active sessions reported.';
+                    return;
+                }
+                sessions.forEach(sess => {
+                    const row = document.createElement('div');
+                    row.className = 'flex flex-wrap items-center justify-between gap-2 bg-dark-900 border border-dark-700 rounded-sm px-2.5 py-1.5 js-session-row';
+                    const left = document.createElement('div');
+                    left.className = 'min-w-0 flex flex-col';
+                    const top = document.createElement('div');
+                    top.className = 'flex flex-wrap items-center gap-1.5';
+                    const idChip = document.createElement('span');
+                    idChip.className = 'font-mono text-[11px] text-slate-200';
+                    const shortID = String(sess.id || '').slice(0, 8);
+                    idChip.textContent = 'Session ' + (shortID || '—');
+                    top.appendChild(idChip);
+                    if (sess.isCurrent) {
+                        const badge = document.createElement('span');
+                        badge.className = 'text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-brand-600 text-white';
+                        badge.textContent = 'This device';
+                        top.appendChild(badge);
+                    }
+                    if (sess.isRecentAuth) {
+                        const stepBadge = document.createElement('span');
+                        stepBadge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-green-400';
+                        stepBadge.textContent = 'step-up active';
+                        top.appendChild(stepBadge);
+                    }
+                    const meta = document.createElement('span');
+                    meta.className = 'text-[10px] text-slate-500';
+                    meta.textContent = `Started ${timeAgo(sess.startedAt) || 'recently'} · Active ${timeAgo(sess.lastSeenAt) || 'just now'}`;
+                    left.append(top, meta);
+                    row.appendChild(left);
+
+                    if (!sess.isCurrent && sess.id) {
+                        const revBtn = document.createElement('button');
+                        revBtn.type = 'button';
+                        revBtn.className = 'min-h-6 text-[10px] px-2.5 py-0.5 rounded-sm bg-red-700 hover:bg-red-600 text-white font-semibold shrink-0';
+                        revBtn.textContent = 'Revoke';
+                        revBtn.setAttribute('aria-label', 'Revoke session ' + shortID);
+                        revBtn.addEventListener('click', async () => {
+                            revBtn.disabled = true;
+                            try {
+                                const delRes = await fetchWithStepUp('/api/auth/sessions/' + encodeURIComponent(String(sess.id)), {
+                                    method: 'DELETE',
+                                    credentials: 'include'
+                                });
+                                if (!delRes.ok) {
+                                    showToast(await apiReason(delRes), 'error');
+                                    revBtn.disabled = false;
+                                    return;
+                                }
+                                showToast('✓ Session revoked.');
+                                loadActiveSessions();
+                            } catch {
+                                showToast('Network error while revoking session.', 'error');
+                                revBtn.disabled = false;
+                            }
+                        });
+                        row.appendChild(revBtn);
+                    }
+                    list.appendChild(row);
+                });
+            } catch {
+                list.textContent = 'Could not load active sessions.';
+            }
+        }
+
+        document.getElementById('refresh-sessions-btn')?.addEventListener('click', loadActiveSessions);
+        document.getElementById('revoke-other-sessions-btn')?.addEventListener('click', async () => {
+            const btn = document.getElementById('revoke-other-sessions-btn');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetchWithStepUp('/api/auth/sessions/revoke-others', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                if (!res.ok) {
+                    showToast(await apiReason(res), 'error');
+                    return;
+                }
+                const data = await res.json().catch(() => ({}));
+                const n = Number(data.revokedCount) || 0;
+                showToast(n > 0 ? `✓ Signed out ${n} other session${n === 1 ? '' : 's'}.` : '✓ No other active sessions found.');
+                loadActiveSessions();
+            } catch {
+                showToast('Network error while revoking sessions.', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
             }
         });
 
@@ -2842,7 +3369,7 @@
             btn.textContent = 'Detecting…';
             btn.disabled = true;
             try {
-                const resp = await fetch('/api/auth/notifications/telegram/detect', { method: 'POST', credentials: 'include' });
+                const resp = await fetchWithStepUp('/api/auth/notifications/telegram/detect', { method: 'POST', credentials: 'include' });
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(String(data.reason || ('HTTP ' + resp.status)));
                 const chats = Array.isArray(data.chats) ? data.chats : [];
@@ -3367,11 +3894,14 @@
         // Notification bell dropdown toggle.
         document.getElementById('notif-bell-btn').addEventListener('click', (e) => {
             e.stopPropagation();
-            document.getElementById('notif-dropdown').classList.toggle('hidden');
+            const dd = document.getElementById('notif-dropdown');
+            dd.classList.toggle('hidden');
+            document.getElementById('notif-bell-btn').setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
         document.addEventListener('click', (e) => {
             if (!document.getElementById('notif-bell-container').contains(e.target)) {
                 document.getElementById('notif-dropdown').classList.add('hidden');
+                document.getElementById('notif-bell-btn')?.setAttribute('aria-expanded', 'false');
             }
         });
         document.getElementById('mark-all-read-btn').addEventListener('click', async () => {
@@ -3908,11 +4438,15 @@
         document.getElementById('refresh-export-jobs-btn')?.addEventListener('click', loadExportJobs);
         document.getElementById('async-export-btn')?.addEventListener('click', (e) => {
             e.stopPropagation();
-            document.getElementById('async-export-dropdown')?.classList.toggle('hidden');
+            const dd = document.getElementById('async-export-dropdown');
+            if (!dd) return;
+            dd.classList.toggle('hidden');
+            document.getElementById('async-export-btn')?.setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
         document.querySelectorAll('.async-export-opt').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.getElementById('async-export-dropdown')?.classList.add('hidden');
+                document.getElementById('async-export-btn')?.setAttribute('aria-expanded', 'false');
                 queueExportJob(btn.dataset.format);
             });
         });
@@ -3998,7 +4532,7 @@
             const val = document.getElementById('retention-select').value;
             const retentionDays = val ? parseInt(val, 10) : null;
             const status = document.getElementById('retention-status');
-            const res = await fetch('/api/auth/retention', {
+            const res = await fetchWithStepUp('/api/auth/retention', {
                 method: 'POST', credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ retentionDays })
@@ -4179,13 +4713,24 @@
                 leafletLoaded = true;
             }
 
-            // Batch geo-lookup (max 100 per ip-api.com free tier)
+            // Batch geo-lookup (max 100 IPs per request)
             let geoData = [];
             try {
                 const batch = ips.slice(0, 100);
                 const res = await fetch('/api/geolocate', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(batch.map(q => ({query: q}))) });
-                geoData = await res.json();
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const parsed = await res.json();
+                if (!Array.isArray(parsed)) throw new Error('Invalid geolocation payload');
+                geoData = parsed;
             } catch(e) { loading.classList.add('hidden'); noData.classList.remove('hidden'); return; }
+
+            const valid = geoData.filter(d => d && d.status === 'success' && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lon)));
+            if (!valid.length) {
+                loading.classList.add('hidden');
+                wrapper.classList.add('hidden');
+                noData.classList.remove('hidden');
+                return;
+            }
 
             loading.classList.add('hidden');
             wrapper.classList.remove('hidden'); wrapper.classList.add('flex');
@@ -4197,19 +4742,21 @@
                     maxZoom: 18
                 }).addTo(leafletMapInstance);
             } else {
-                leafletMapInstance.eachLayer(l => { if (l instanceof window.L.Marker) leafletMapInstance.removeLayer(l); });
+                leafletMapInstance.eachLayer(l => {
+                    if (l instanceof window.L.Marker || l instanceof window.L.CircleMarker) leafletMapInstance.removeLayer(l);
+                });
             }
 
-            const valid = geoData.filter(d => d.status === 'success');
             valid.forEach(d => {
-                window.L.marker([d.lat, d.lon])
+                window.L.circleMarker([Number(d.lat), Number(d.lon)], {
+                    radius: 8,
+                    color: '#10b981',
+                    weight: 2,
+                    fillColor: '#10b981',
+                    fillOpacity: 0.55
+                })
                     .addTo(leafletMapInstance)
-                    // bindPopup takes an HTML string. These values come from the
-                    // offline GeoIP database rather than from a scanned page, so
-                    // this is not reachable today — but it is the one place in
-                    // this file where third-party text meets an HTML sink
-                    // unescaped, and createResultCard sets the standard three
-                    // thousand lines above: never innerHTML for API values.
+                    // bindPopup takes an HTML string: escape every field defensively.
                     .bindPopup(`<b>${escapeHtml(d.query)}</b><br>${escapeHtml(d.city || '')} ${escapeHtml(d.regionName || '')}, ${escapeHtml(d.country || '')}<br>ISP: ${escapeHtml(d.isp || '')}`);
             });
             if (valid.length) {
@@ -4356,6 +4903,7 @@
         // ── Command Palette (Ctrl+K / Cmd+K) ────────────────────────────────────
         const commandItems = [
             { label: 'Focus Target Scanner', hint: '/', run: () => { input?.focus(); input?.select(); } },
+            { label: 'Preview Scan Scope (Preflight)', hint: 'Scope', run: () => runScanPreflight() },
             { label: 'Open Bulk Scan Dialog (up to 10 targets)', hint: 'Bulk', run: () => document.getElementById('bulk-scan-open-btn')?.click() },
             { label: 'Open Investigation Boards', hint: 'Boards', run: () => document.getElementById('boards-toggle-btn')?.click() },
             { label: 'Open Dark-Web Investigations', hint: 'Tor / Onion', run: () => document.getElementById('dark-web-toggle-btn')?.click() },
@@ -4366,40 +4914,122 @@
             { label: 'Toggle High-Confidence Filter (≥70%)', hint: 'Filter', run: () => document.getElementById('confidence-filter-btn')?.click() },
             { label: 'Toggle Dark / Light Theme', hint: 'Theme', run: () => document.getElementById('theme-toggle-btn')?.click() },
             { label: 'Open My Scans & Cross-Scan Correlations', hint: 'Account', run: () => document.getElementById('my-scans-toggle-btn')?.click() },
-            { label: 'Open Account Settings, API Keys & GDPR Tools', hint: 'Settings', run: () => document.getElementById('settings-toggle-btn')?.click() },
+            { label: 'Open Account Settings, Sessions & API Keys', hint: 'Settings', run: () => document.getElementById('settings-toggle-btn')?.click() },
             { label: 'Export Current Scan as JSON', hint: 'Export', run: () => document.getElementById('export-json-btn')?.click() },
             { label: 'Export Current Scan as CSV', hint: 'Export', run: () => document.getElementById('export-csv-btn')?.click() },
             { label: 'Export Relationship Graph as GraphML', hint: 'Export', run: () => document.getElementById('export-graph-btn')?.click() },
             { label: 'Open Keyboard Shortcuts Reference', hint: '?', run: () => openKeyboardHelp() },
         ];
+        let activeCmdIndex = 0;
+        let currentCmdMatches = [];
+        let cmdPaletteReturnFocus = null;
+
         function closeCommandPalette() {
-            document.getElementById('cmd-palette-modal')?.classList.add('hidden');
+            const modal = document.getElementById('cmd-palette-modal');
+            if (!modal || modal.classList.contains('hidden')) return;
+            modal.classList.add('hidden');
+            if (cmdPaletteReturnFocus && document.contains(cmdPaletteReturnFocus)) {
+                cmdPaletteReturnFocus.focus();
+            }
+            cmdPaletteReturnFocus = null;
         }
+
+        function updateCmdPaletteSelection() {
+            const opts = document.querySelectorAll('#cmd-palette-list .js-cmd-option');
+            opts.forEach((btn, idx) => {
+                const selected = idx === activeCmdIndex;
+                btn.setAttribute('aria-selected', String(selected));
+                btn.classList.toggle('border-brand-500', selected);
+                btn.classList.toggle('bg-dark-700', selected);
+                btn.classList.toggle('border-dark-700', !selected);
+                btn.classList.toggle('bg-dark-900', !selected);
+                if (selected && typeof btn.scrollIntoView === 'function') {
+                    btn.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function buildCommandMatches(filterText) {
+            const trimmed = String(filterText || '').trim();
+            const q = trimmed.toLowerCase();
+            const baseMatches = commandItems.filter(item => !q || item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q));
+            const historyMatches = [];
+            try {
+                const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+                if (Array.isArray(hist)) {
+                    for (const h of hist.slice(0, 5)) {
+                        if (!h || typeof h.scanID !== 'string' || !h.target) continue;
+                        const label = `Open recent scan: ${String(h.target)}`;
+                        if (!q || label.toLowerCase().includes(q)) {
+                            historyMatches.push({
+                                label,
+                                hint: `${Number(h.resultCount) || 0} hits`,
+                                run: () => loadScanByID(h.scanID)
+                            });
+                        }
+                    }
+                }
+            } catch (_) {}
+            const looksLikeTarget = /@|\.[a-z]{2,}|^\+\d[\d\s()-]{6,}$|^(?:\d{1,3}\.){3}\d{1,3}$/i.test(trimmed);
+            const dynamic = [];
+            if (trimmed && trimmed.length <= 120 && (looksLikeTarget || (baseMatches.length === 0 && historyMatches.length === 0))) {
+                dynamic.push({
+                    label: `Scan "${trimmed}" now`,
+                    hint: 'Quick Scan',
+                    run: () => {
+                        if (!input || !form) return;
+                        input.value = trimmed;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                        else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                    }
+                });
+                dynamic.push({
+                    label: `Preview scope for "${trimmed}"`,
+                    hint: 'Preflight',
+                    run: () => {
+                        if (!input) return;
+                        input.value = trimmed;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        runScanPreflight();
+                    }
+                });
+            }
+            return [...dynamic, ...baseMatches, ...historyMatches];
+        }
+
         function renderCommandPalette(filterText) {
             const list = document.getElementById('cmd-palette-list');
             if (!list) return;
             list.replaceChildren();
-            const q = String(filterText || '').trim().toLowerCase();
-            const matches = commandItems.filter(item => !q || item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q));
-            if (!matches.length) {
+            currentCmdMatches = buildCommandMatches(filterText);
+            activeCmdIndex = 0;
+            if (!currentCmdMatches.length) {
                 const empty = document.createElement('p');
                 empty.className = 'text-xs text-slate-500 py-3 text-center';
                 empty.textContent = 'No matching commands.';
                 list.appendChild(empty);
                 return;
             }
-            matches.forEach((item, index) => {
+            currentCmdMatches.forEach((item, index) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.setAttribute('role', 'option');
-                btn.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
-                btn.className = 'w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg bg-dark-900 hover:bg-dark-700 border border-dark-700 text-slate-200 transition-colors js-cmd-option';
+                const selected = index === activeCmdIndex;
+                btn.setAttribute('aria-selected', String(selected));
+                btn.className = 'min-h-6 w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg hover:bg-dark-700 border text-slate-200 transition-colors js-cmd-option '
+                    + (selected ? 'bg-dark-700 border-brand-500' : 'bg-dark-900 border-dark-700');
                 const lbl = document.createElement('span');
+                lbl.className = 'truncate';
                 lbl.textContent = item.label;
                 const hint = document.createElement('span');
                 hint.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-slate-400 shrink-0';
                 hint.textContent = item.hint;
                 btn.append(lbl, hint);
+                btn.addEventListener('mouseenter', () => {
+                    activeCmdIndex = index;
+                    updateCmdPaletteSelection();
+                });
                 btn.addEventListener('click', () => {
                     closeCommandPalette();
                     item.run();
@@ -4411,6 +5041,7 @@
             const modal = document.getElementById('cmd-palette-modal');
             const inp = document.getElementById('cmd-palette-input');
             if (!modal || !inp) return;
+            cmdPaletteReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             modal.classList.remove('hidden');
             inp.value = '';
             renderCommandPalette('');
@@ -4421,13 +5052,41 @@
         document.getElementById('cmd-palette-modal')?.addEventListener('click', (e) => {
             if (e.target === document.getElementById('cmd-palette-modal')) closeCommandPalette();
         });
+        document.getElementById('cmd-palette-modal')?.addEventListener('keydown', (e) => {
+            if (e.key !== 'Tab') return;
+            const modal = document.getElementById('cmd-palette-modal');
+            const focusable = [...modal.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')]
+                .filter(el => !el.disabled && el.getClientRects().length > 0);
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault(); last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault(); first.focus();
+            }
+        });
         document.getElementById('cmd-palette-input')?.addEventListener('input', (e) => {
             renderCommandPalette(e.target.value);
         });
         document.getElementById('cmd-palette-input')?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                const first = document.querySelector('#cmd-palette-list .js-cmd-option');
-                if (first) { e.preventDefault(); first.click(); }
+            if (e.key === 'ArrowDown') {
+                if (!currentCmdMatches.length) return;
+                e.preventDefault();
+                activeCmdIndex = (activeCmdIndex + 1) % currentCmdMatches.length;
+                updateCmdPaletteSelection();
+            } else if (e.key === 'ArrowUp') {
+                if (!currentCmdMatches.length) return;
+                e.preventDefault();
+                activeCmdIndex = (activeCmdIndex - 1 + currentCmdMatches.length) % currentCmdMatches.length;
+                updateCmdPaletteSelection();
+            } else if (e.key === 'Enter') {
+                const chosen = currentCmdMatches[activeCmdIndex];
+                if (chosen) {
+                    e.preventDefault();
+                    closeCommandPalette();
+                    chosen.run();
+                }
             }
         });
 
@@ -4445,6 +5104,7 @@
             if (e.key === 'Escape') {
                 // Close any open modal
                 document.getElementById('diff-modal')?.classList.remove('active');
+                document.getElementById('bulk-scan-modal')?.classList.add('hidden');
                 closeCommandPalette();
                 closeReauthModal(false);
                 closeKeyboardHelp();
