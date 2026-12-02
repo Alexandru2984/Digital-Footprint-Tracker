@@ -163,24 +163,35 @@
             URL.revokeObjectURL(url);
         });
 
-        // Live input-type badge: shows EMAIL, USERNAME, DOMAIN, or PHONE as the user types.
-        input.addEventListener('input', () => {
-            const val = input.value.trim();
-            if (!val) { inputTypeBadge.classList.add('hidden'); return; }
-            inputTypeBadge.classList.remove('hidden');
+        // Live input-type badge: shows EMAIL, IP, DOMAIN, PHONE, or USERNAME as the user types.
+        function classifyTargetBadge(raw) {
+            const val = String(raw || '').trim();
+            if (!val) return null;
             if (val.includes('@')) {
-                inputTypeLabel.textContent = 'EMAIL';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-blue-900/60 text-blue-300 border border-blue-700';
-            } else if (/^\+?[0-9]{7,15}$/.test(val)) {
-                inputTypeLabel.textContent = 'PHONE';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-purple-900/60 text-purple-300 border border-purple-700';
-            } else if (/^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/.test(val) || /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(val)) {
-                inputTypeLabel.textContent = 'DOMAIN';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-yellow-900/60 text-yellow-300 border border-yellow-700';
-            } else {
-                inputTypeLabel.textContent = 'USERNAME';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-brand-900/60 text-brand-400 border border-brand-700';
+                return ['EMAIL', 'bg-blue-900/60 text-blue-300 border border-blue-700'];
             }
+            const ipv4Match = val.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+            if (ipv4Match && ipv4Match.slice(1).every(n => Number(n) <= 255)) {
+                return ['IPv4', 'bg-amber-900/60 text-amber-300 border border-amber-700'];
+            }
+            if (val.includes(':') && /^[0-9a-fA-F:]+$/.test(val)) {
+                return ['IPv6', 'bg-amber-900/60 text-amber-300 border border-amber-700'];
+            }
+            const phoneNorm = val.replace(/[\s\-().]/g, '');
+            if (/^\+?[0-9]{7,15}$/.test(phoneNorm) && (val.startsWith('+') || phoneNorm.length >= 9)) {
+                return ['PHONE', 'bg-purple-900/60 text-purple-300 border border-purple-700'];
+            }
+            if (/^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(val)) {
+                return ['DOMAIN', 'bg-yellow-900/60 text-yellow-300 border border-yellow-700'];
+            }
+            return ['USERNAME', 'bg-brand-900/60 text-brand-400 border border-brand-700'];
+        }
+        input.addEventListener('input', () => {
+            const classified = classifyTargetBadge(input.value);
+            if (!classified) { inputTypeBadge.classList.add('hidden'); return; }
+            inputTypeBadge.classList.remove('hidden');
+            inputTypeLabel.textContent = classified[0];
+            inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide ' + classified[1];
         });
 
         function logStatus(text, cssClass = null) {
@@ -256,7 +267,16 @@
             resultsPanel.classList.add('hidden');
             resultsGrid.innerHTML = '';
             emptyState.classList.add('hidden');
+            const riskBadge = document.getElementById('risk-score-badge');
+            if (riskBadge) riskBadge.classList.add('hidden');
+            const diffBanner = document.getElementById('exposure-diff-banner');
+            if (diffBanner) { diffBanner.classList.add('hidden'); diffBanner.replaceChildren(); }
+            const identityPanel = document.getElementById('identity-panel');
+            if (identityPanel) { identityPanel.classList.add('hidden'); identityPanel.replaceChildren(); }
+            const filterSummary = document.getElementById('results-filter-summary');
+            if (filterSummary) filterSummary.classList.add('hidden');
             renderUnavailableSources([]);
+            renderSkippedChecks(null);
             switchResultsTab('results');
         }
 
@@ -1147,16 +1167,26 @@
                         resultsGrid.classList.add('hidden');
                     }
                     renderUnavailableSources(info.unavailableSources);
-                    // Fetch full scan data for export/share/history.
+                    // Fetch full scan data for export/share/history and post-scan enrichments.
                     fetch('/api/results/' + encodeURIComponent(scanID))
                         .then(r => r.json())
                         .then(d => {
                             lastScanData = d;
+                            renderSkippedChecks(d);
+                            const ageEl = document.getElementById('scan-age-display');
+                            if (ageEl && d.completedAt) {
+                                ageEl.textContent = 'Scanned ' + formatRelativeDate(new Date(d.completedAt * 1000));
+                                ageEl.classList.remove('hidden');
+                            }
+                            reRenderGrid();
+                            if (activeResultsTab === 'graph') renderD3Graph(d);
+                            if (activeResultsTab === 'surface') renderAttackSurface(d);
                             saveToHistory(d.scanID, d.input, d.results ? d.results.length : 0);
                         })
                         .catch(() => {});
-                    // Synthesized identity profile (after the pivot round settles).
+                    // Synthesized identity profile & exposure diff.
                     loadIdentity(scanID);
+                    loadExposureDiff(scanID);
                 } catch (_) {}
             });
 
@@ -1604,7 +1634,7 @@
             try {
                 const body = { expiresIn: parseInt(expiresIn, 10) };
                 if (password) body.password = password;
-                const resp = await fetch('/api/scans/' + lastScanData.scanID + '/share', {
+                const resp = await fetch('/api/scans/' + encodeURIComponent(lastScanData.scanID) + '/share', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     credentials: 'include',
@@ -2237,7 +2267,7 @@
         // without it. dark-web.js reaches the boards through this too.
         function loadInvestigationBoards() {
             return loadScriptOnce('/d3.min.js?v=f2094bbf6141')
-                .then(() => loadScriptOnce('/investigation.js?v=ee31bb4c9ff9'))
+                .then(() => loadScriptOnce('/investigation.js?v=61c3a8fcaf1c'))
                 .then(() => window.InvestigationBoards);
         }
         document.getElementById('boards-toggle-btn')?.addEventListener('click', () => {
@@ -2618,7 +2648,8 @@
                 if (!res.ok) return twofaMsg(data.reason || 'Setup failed.', false);
                 document.getElementById('twofa-secret').textContent = data.secret;
                 document.getElementById('twofa-uri').textContent = data.otpauthURI;
-                document.getElementById('twofa-uri-link').href = data.otpauthURI;
+                const safeOtpUri = /^otpauth:\/\/totp\//i.test(String(data.otpauthURI || '')) ? data.otpauthURI : '#';
+                document.getElementById('twofa-uri-link').href = safeOtpUri;
                 // Render a QR from the otpauth URI using the first-party qrcode.js
                 // (fully offline — no network). White padding provides the quiet zone.
                 try {
@@ -3006,13 +3037,14 @@
                             const pdfBtn = document.createElement('a');
                             pdfBtn.className = 'text-[10px] text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
                             pdfBtn.textContent = 'PDF';
-                            pdfBtn.href = '/api/report/' + s.scanID;
+                            pdfBtn.href = '/api/report/' + encodeURIComponent(s.scanID);
                             pdfBtn.target = '_blank';
+                            pdfBtn.rel = 'noopener noreferrer';
                             div.appendChild(pdfBtn);
                             const jsonBtn = document.createElement('a');
                             jsonBtn.className = 'text-[10px] text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
                             jsonBtn.textContent = 'JSON';
-                            jsonBtn.href = '/api/export/' + s.scanID;
+                            jsonBtn.href = '/api/export/' + encodeURIComponent(s.scanID);
                             jsonBtn.download = '';
                             div.appendChild(jsonBtn);
                             if (currentUser) {
@@ -3057,8 +3089,15 @@
                                         });
                                     } else {
                                         diffSelectA = { scanID: s.scanID };
-                                        document.querySelectorAll('[data-cmp-btn]').forEach(b => updateCmpBtn());
-                                        updateCmpBtn();
+                                        document.querySelectorAll('[data-cmp-btn]').forEach(b => {
+                                            if (b.dataset.cmpBtn === String(s.scanID)) {
+                                                b.textContent = '✕ A';
+                                                b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-brand-500/60 text-brand-400';
+                                            } else {
+                                                b.textContent = 'vs B';
+                                                b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-green-600/60 text-green-400';
+                                            }
+                                        });
                                     }
                                 });
                                 cmpBtn.dataset.cmpBtn = s.scanID;
@@ -3099,6 +3138,10 @@
             } catch {}
         }
 
+        function safeTagColour(c) {
+            return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c) : '#10b981';
+        }
+
         function renderTagsList() {
             const container = document.getElementById('tags-list');
             if (!container) return;
@@ -3107,13 +3150,13 @@
             userTags.forEach(t => {
                 const chip = document.createElement('span');
                 chip.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-white';
-                chip.style.background = t.colour;
+                chip.style.background = safeTagColour(t.colour);
                 chip.textContent = t.name;
                 const del = document.createElement('button');
                 del.textContent = '×';
                 del.className = 'ml-1 opacity-70 hover:opacity-100';
                 del.addEventListener('click', async () => {
-                    await fetch('/api/tags/' + t.id, { method: 'DELETE', credentials: 'include' });
+                    await fetch('/api/tags/' + encodeURIComponent(t.id), { method: 'DELETE', credentials: 'include' });
                     loadUserTags();
                 });
                 chip.appendChild(del);
@@ -3123,7 +3166,7 @@
 
         async function loadScanTags(scanID) {
             try {
-                const res = await fetch('/api/scans/' + scanID + '/tags', { credentials: 'include' });
+                const res = await fetch('/api/scans/' + encodeURIComponent(scanID) + '/tags', { credentials: 'include' });
                 if (!res.ok) return;
                 const tags = await res.json();
                 scanTagsData[scanID] = tags;
@@ -3138,7 +3181,7 @@
             (scanTagsData[scanID] || []).forEach(t => {
                 const chip = document.createElement('span');
                 chip.className = 'px-1.5 py-0.5 rounded text-[9px] text-white';
-                chip.style.background = t.colour;
+                chip.style.background = safeTagColour(t.colour);
                 chip.textContent = t.name;
                 container.appendChild(chip);
             });
@@ -3152,7 +3195,7 @@
             dropdown.style.cssText = 'position:fixed;';
             const rect = anchor.getBoundingClientRect();
             dropdown.style.top = (rect.bottom + 4) + 'px';
-            dropdown.style.left = rect.left + 'px';
+            dropdown.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 164)) + 'px';
             const applied = new Set((scanTagsData[scanID] || []).map(t => t.id));
             if (!userTags.length) {
                 dropdown.innerHTML = '<p class="text-slate-500">No tags. Create in Settings.</p>';
@@ -3162,7 +3205,7 @@
                     row.className = 'flex items-center gap-1.5 cursor-pointer hover:bg-dark-700 rounded px-1 py-0.5 select-none';
                     const dot = document.createElement('span');
                     dot.className = 'w-2 h-2 rounded-full flex-shrink-0';
-                    dot.style.background = t.colour;
+                    dot.style.background = safeTagColour(t.colour);
                     const lbl = document.createElement('span');
                     lbl.textContent = t.name;
                     lbl.className = applied.has(t.id) ? 'text-white font-bold' : 'text-slate-300';
@@ -3176,9 +3219,9 @@
                     }
                     row.addEventListener('click', async () => {
                         if (applied.has(t.id)) {
-                            await fetch('/api/scans/' + scanID + '/tags/' + t.id, { method: 'DELETE', credentials: 'include' });
+                            await fetch('/api/scans/' + encodeURIComponent(scanID) + '/tags/' + encodeURIComponent(t.id), { method: 'DELETE', credentials: 'include' });
                         } else {
-                            await fetch('/api/scans/' + scanID + '/tags/' + t.id, { method: 'POST', credentials: 'include' });
+                            await fetch('/api/scans/' + encodeURIComponent(scanID) + '/tags/' + encodeURIComponent(t.id), { method: 'POST', credentials: 'include' });
                         }
                         await loadScanTags(scanID);
                         closeAllTagDropdowns();
@@ -3219,14 +3262,14 @@
                     toggle.className = ss.isActive ? 'text-green-400 hover:text-yellow-400' : 'text-slate-600 hover:text-green-400';
                     toggle.textContent = ss.isActive ? '● ON' : '○ OFF';
                     toggle.addEventListener('click', async () => {
-                        await fetch('/api/scheduled-scans/' + ss.id + '/toggle', { method: 'PATCH', credentials: 'include' });
+                        await fetch('/api/scheduled-scans/' + encodeURIComponent(ss.id) + '/toggle', { method: 'PATCH', credentials: 'include' });
                         loadScheduledScans();
                     });
                     const del = document.createElement('button');
                     del.className = 'text-slate-600 hover:text-red-400';
                     del.textContent = '✕';
                     del.addEventListener('click', async () => {
-                        await fetch('/api/scheduled-scans/' + ss.id, { method: 'DELETE', credentials: 'include' });
+                        await fetch('/api/scheduled-scans/' + encodeURIComponent(ss.id), { method: 'DELETE', credentials: 'include' });
                         loadScheduledScans();
                     });
                     row.appendChild(input);
@@ -3252,7 +3295,11 @@
             const prefill = params.get('q');
             if (prefill && prefill.length <= 254) {
                 const field = document.getElementById('target-input');
-                if (field) { field.value = prefill.trim(); field.focus(); }
+                if (field) {
+                    field.value = prefill.trim();
+                    field.dispatchEvent(new Event('input'));
+                    field.focus();
+                }
             }
         })();
 
@@ -3374,7 +3421,7 @@
 
         async function handleNotifClick(notifID, scanID) {
             document.getElementById('notif-dropdown').classList.add('hidden');
-            await fetch(`/api/notifications/${notifID}/read`, { method: 'POST', credentials: 'include' });
+            await fetch(`/api/notifications/${encodeURIComponent(String(notifID || ''))}/read`, { method: 'POST', credentials: 'include' });
             loadNotifications();
             if (scanID) loadScanByID(scanID);
         }
@@ -4097,12 +4144,28 @@
 
             const results = (lastScanData && lastScanData.results) || [];
             const ipRegex = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
-            const ips = [...new Set(
-                results.flatMap(r => {
-                    const text = [r.rawData, r.title, r.summary].filter(Boolean).join(' ');
-                    return text.match(ipRegex) || [];
-                }).filter(ip => !ip.startsWith('127.') && !ip.startsWith('0.') && !ip.startsWith('192.168') && !ip.startsWith('10.') && !ip.startsWith('172.'))
-            )];
+            function isPublicIPv4(ip) {
+                const parts = ip.split('.').map(Number);
+                if (parts.length !== 4 || parts.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+                const [a, b] = parts;
+                if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+                if (a === 169 && b === 254) return false;
+                if (a === 192 && b === 168) return false;
+                if (a === 172 && b >= 16 && b <= 31) return false;
+                if (a === 100 && b >= 64 && b <= 127) return false;
+                return true;
+            }
+            const rawCandidates = [];
+            if (lastScanData && lastScanData.input) rawCandidates.push(String(lastScanData.input));
+            for (const r of results) {
+                const m = r.metadata || {};
+                for (const piece of [r.rawData, m.ip, m.addresses, m.possibleOrigins]) {
+                    if (!piece) continue;
+                    const found = String(piece).match(ipRegex);
+                    if (found) rawCandidates.push(...found);
+                }
+            }
+            const ips = [...new Set(rawCandidates.filter(isPublicIPv4))];
 
             if (!ips.length) { noData.classList.remove('hidden'); wrapper.classList.add('hidden'); loading.classList.add('hidden'); return; }
             noData.classList.add('hidden'); loading.classList.remove('hidden'); wrapper.classList.add('hidden');
