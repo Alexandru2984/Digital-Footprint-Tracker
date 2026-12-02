@@ -155,6 +155,8 @@ struct AccountController: RouteCollection {
         let apiKeysPayload: [[String: Any]] = apiKeys.map { k in [
             "id":         k.id?.uuidString ?? "",
             "label":      k.label,
+            "scopes":     k.scopes.map(\.rawValue).sorted(),
+            "expiresAt":  k.expiresAt.map { $0.timeIntervalSince1970 } as Any,
             "createdAt":  k.createdAt.map { $0.timeIntervalSince1970 } as Any,
             "lastUsedAt": k.lastUsedAt.map { $0.timeIntervalSince1970 } as Any
         ] }

@@ -43,6 +43,8 @@ enum APIKeyRoutePolicy {
     static let rules: [Rule] = [
         Rule(.GET, "/", .allowPublic),
         Rule(.GET, "/openapi.yaml", .allowPublic),
+        Rule(.GET, "/security.txt", .allowPublic),
+        Rule(.GET, "/.well-known/security.txt", .allowPublic),
         Rule(.POST, "/scan", .require(.scansWrite)),
         Rule(.GET, "/results/:id", .require(.scansRead)),
         Rule(.GET, "/stream/:id", .require(.scansRead)),
@@ -55,6 +57,7 @@ enum APIKeyRoutePolicy {
         Rule(.POST, "/auth/logout", .deny),
         Rule(.GET, "/auth/me", .require(.scansRead)),
         Rule(.GET, "/auth/verify-email", .deny),
+        Rule(.POST, "/auth/verify-email", .deny),
         Rule(.POST, "/auth/resend-verification", .deny),
         Rule(.POST, "/auth/webhook", .deny),
         Rule(.POST, "/auth/retention", .deny),

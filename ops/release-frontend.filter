@@ -26,6 +26,8 @@
 + /robots.txt
 + /sitemap.xml
 + /openapi.yaml
++ /security.txt
++ /.well-known/security.txt
 # IndexNow ownership key (scripts/indexnow.sh): tells Bing, Yandex and
 # the other IndexNow engines that submissions for this host are ours.
 + /9419635d952bef7c28ba422c4da678fa.txt

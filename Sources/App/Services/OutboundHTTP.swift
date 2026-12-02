@@ -175,16 +175,28 @@ enum OutboundHTTP {
     }
 
     /// Validate `url`'s destination and return the DNS override that pins the
-    /// connection to a guard-approved IP. Empty for IP-literal hosts (no DNS
-    /// lookup, so no rebinding surface). Throws for internal/unresolvable hosts.
-    private static func pinnedDestination(_ url: URL) async throws -> [String: String] {
+    /// connection to a guard-approved IP. Empty only for canonical IP-literal
+    /// hosts; greedy numeric IPv4 spellings and hostnames map both raw and
+    /// lowercased host keys to the validated IP. Throws for internal/unresolvable hosts.
+    static func pinnedDestination(_ url: URL) async throws -> [String: String] {
         guard let host = url.host, !host.isEmpty, !SSRFGuard.isInternalURL(url) else {
             throw RequestError.blockedInternalHost
         }
-        if SSRFGuard.isIPLiteral(host) { return [:] }
+        if SSRFGuard.isIPLiteral(host) {
+            guard let literal = SSRFGuard.canonicalPublicIPLiteral(host) else {
+                throw RequestError.blockedInternalHost
+            }
+            return literal.needsDNSOverride ? dnsOverrideMap(for: host, ip: literal.canonical) : [:]
+        }
         let pinned = await Task.detached { SSRFGuard.resolveValidatedIP(host) }.value
         guard let ip = pinned else { throw RequestError.blockedInternalHost }
-        return [host: ip]
+        return dnsOverrideMap(for: host, ip: ip)
+    }
+
+    private static func dnsOverrideMap(for host: String, ip: String) -> [String: String] {
+        let lower = host.lowercased()
+        if lower == host { return [host: ip] }
+        return [host: ip, lower: ip]
     }
 
     private static func redirectTarget(from response: HTTPClientResponse, relativeTo current: URL) -> URL? {

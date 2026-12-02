@@ -11,6 +11,11 @@ server {
         default_type "text/plain";
         try_files $uri =404;
     }
+    location = /.well-known/security.txt {
+        root /srv/swift-vapor/current/frontend;
+        default_type "text/plain; charset=utf-8";
+        try_files /security.txt =404;
+    }
     # The Cloudflare real-IP trust list is deliberately not re-included at server
     # level. It is loaded once at http level from conf.d, and `set_real_ip_from` is an
     # array directive: a server block that declares its own list *replaces* the

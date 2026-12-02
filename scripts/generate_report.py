@@ -298,6 +298,12 @@ def make_report(data: dict) -> bytes:
     return bytes(pdf.output())
 
 
+MAX_STDIN_BYTES = 32 * 1024 * 1024
+
+
 if __name__ == '__main__':
-    data = json.loads(sys.stdin.buffer.read())
+    raw_input = sys.stdin.buffer.read(MAX_STDIN_BYTES + 1)
+    if len(raw_input) > MAX_STDIN_BYTES:
+        raise SystemExit('Report input exceeds 32 MB ceiling.')
+    data = json.loads(raw_input)
     sys.stdout.buffer.write(make_report(data))
