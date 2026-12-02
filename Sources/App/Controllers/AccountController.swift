@@ -149,17 +149,8 @@ struct AccountController: RouteCollection {
             "createdAt":  c.createdAt.map { $0.timeIntervalSince1970 } as Any
         ] }
 
-        // API keys — metadata only. Never include the hashed key column; an
-        // attacker with the hash can still brute-force short keys offline.
-        let apiKeys = try await APIKey.query(on: req.db).filter(\.$user.$id == userID).all()
-        let apiKeysPayload: [[String: Any]] = apiKeys.map { k in [
-            "id":         k.id?.uuidString ?? "",
-            "label":      k.label,
-            "scopes":     k.scopes.map(\.rawValue).sorted(),
-            "expiresAt":  k.expiresAt.map { $0.timeIntervalSince1970 } as Any,
-            "createdAt":  k.createdAt.map { $0.timeIntervalSince1970 } as Any,
-            "lastUsedAt": k.lastUsedAt.map { $0.timeIntervalSince1970 } as Any
-        ] }
+        // API keys — metadata only (never the hashed key column).
+        let apiKeysPayload = try await apiKeyPayloads(userID: userID, on: req.db)
 
         // Audit log entries for this user — surface their own action history.
         let auditLogs = try await AuditLog.query(on: req.db)
@@ -200,6 +191,23 @@ struct AccountController: RouteCollection {
         headers.add(name: .contentType, value: "application/json; charset=utf-8")
         headers.add(name: .contentDisposition, value: "attachment; filename=\"account-export-\(safeName)-\(stamp).json\"")
         return Response(status: .ok, headers: headers, body: .init(data: jsonData))
+    }
+
+    private func apiKeyPayloads(
+        userID: UUID,
+        on database: Database
+    ) async throws -> [[String: Any]] {
+        let apiKeys = try await APIKey.query(on: database).filter(\.$user.$id == userID).all()
+        return apiKeys.map { key in
+            [
+                "id": key.id?.uuidString ?? "",
+                "label": key.label,
+                "scopes": key.scopes.map(\.rawValue).sorted(),
+                "expiresAt": key.expiresAt.map { $0.timeIntervalSince1970 } as Any,
+                "createdAt": key.createdAt.map { $0.timeIntervalSince1970 } as Any,
+                "lastUsedAt": key.lastUsedAt.map { $0.timeIntervalSince1970 } as Any,
+            ]
+        }
     }
 
     private func notificationOutboxPayload(
