@@ -50,8 +50,12 @@ struct AuthController: RouteCollection {
         limited.post("register", use: register)
         limited.post("login", use: login)
         limited.post("reauth", use: reauthenticate)
+        limited.post("password", use: changePassword)
         auth.post("logout", use: logout)
         auth.get("me", use: me)
+        auth.get("sessions", use: listSessions)
+        auth.post("sessions", "revoke-others", use: revokeOtherSessions)
+        auth.delete("sessions", ":id", use: revokeSession)
         auth.get("verify-email", use: verifyEmail)
         limited.post("verify-email", use: confirmVerifyEmail)
         limited.post("resend-verification", use: resendVerification)
@@ -348,6 +352,117 @@ struct AuthController: RouteCollection {
     func logout(req: Request) async throws -> HTTPStatus {
         try await SessionSecurity.invalidate(on: req)
         return .noContent
+    }
+
+    struct ChangePasswordRequest: Content {
+        let currentPassword: String
+        let newPassword: String
+        let code: String?
+    }
+
+    @Sendable
+    func changePassword(req: Request) async throws -> User.Public {
+        let user = try await req.requireRecentSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+
+        let passwordKey = AccountThrottle.usernameKey(user.username)
+        if let retry = await AccountThrottle.passwords.retryAfter(passwordKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
+        let secondFactorKey = userID.uuidString
+        if user.totpEnabled, let retry = await AccountThrottle.secondFactor.retryAfter(secondFactorKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
+
+        let body = try req.content.decode(ChangePasswordRequest.self)
+        guard try await req.password.async.verify(body.currentPassword, created: user.passwordHash) else {
+            await AccountThrottle.passwords.recordFailure(passwordKey)
+            throw Abort(.unauthorized, reason: "Current password is incorrect.")
+        }
+        await AccountThrottle.passwords.recordSuccess(passwordKey)
+
+        guard body.newPassword != body.currentPassword else {
+            throw Abort(.badRequest, reason: "New password must differ from the current password.")
+        }
+        _ = try CredentialPolicy.validateNewCredential(
+            username: user.username,
+            email: user.email,
+            password: body.newPassword
+        )
+
+        if user.totpEnabled {
+            guard let code = body.code,
+                  try await TwoFactorController.verifySecondFactor(code, user: user, db: req.db) else {
+                await AccountThrottle.secondFactor.recordFailure(secondFactorKey)
+                throw Abort(.unauthorized, reason: "A valid two-factor code is required.")
+            }
+            await AccountThrottle.secondFactor.recordSuccess(secondFactorKey)
+        }
+
+        user.passwordHash = try await req.password.async.hash(body.newPassword)
+        try await user.save(on: req.db)
+
+        // Rotate the caller's session ID and terminate every other active session.
+        _ = try await SessionSecurity.revokeOtherSessions(
+            for: userID,
+            keeping: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+        try await SessionSecurity.establishAuthenticated(userID: userID, on: req)
+        await AuditLogger.log(req: req, action: "password_changed", target: user.username)
+        return try user.toPublic()
+    }
+
+    struct RevokeSessionsResponse: Content {
+        let revokedCount: Int
+    }
+
+    @Sendable
+    func listSessions(req: Request) async throws -> [SessionSecurity.ActiveSessionSummary] {
+        let user = try await req.requireSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+        return try await SessionSecurity.activeSessions(
+            for: userID,
+            currentSessionKey: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+    }
+
+    @Sendable
+    func revokeOtherSessions(req: Request) async throws -> RevokeSessionsResponse {
+        let user = try await req.requireRecentSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+        let count = try await SessionSecurity.revokeOtherSessions(
+            for: userID,
+            keeping: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+        await AuditLogger.log(req: req, action: "revoke_other_sessions", target: "\(user.username) (\(count))")
+        return RevokeSessionsResponse(revokedCount: count)
+    }
+
+    @Sendable
+    func revokeSession(req: Request) async throws -> HTTPStatus {
+        let user = try await req.requireRecentSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+        guard let recordID = req.parameters.get("id", as: UUID.self) else {
+            throw Abort(.notFound)
+        }
+        let outcome = try await SessionSecurity.revokeSingleSession(
+            recordID: recordID,
+            for: userID,
+            currentSessionKey: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+        switch outcome {
+        case .notFound:
+            throw Abort(.notFound)
+        case .cannotRevokeCurrent:
+            throw Abort(.badRequest, reason: "Use /auth/logout to end the current session.")
+        case .revoked:
+            await AuditLogger.log(req: req, action: "revoke_session", target: recordID.uuidString.lowercased())
+            return .noContent
+        }
     }
 
     @Sendable
