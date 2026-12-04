@@ -3923,12 +3923,16 @@
             const list = document.getElementById('notif-list');
             const empty = document.getElementById('notif-empty');
             const badge = document.getElementById('notif-badge');
+            const bellBtn = document.getElementById('notif-bell-btn');
             const unread = notifs.filter(n => !n.isRead).length;
             if (unread > 0) {
-                badge.textContent = unread > 99 ? '99+' : unread;
+                const countText = unread > 99 ? '99+' : String(unread);
+                badge.textContent = countText;
                 badge.classList.remove('hidden');
+                if (bellBtn) bellBtn.setAttribute('aria-label', `Notifications (${countText} unread)`);
             } else {
                 badge.classList.add('hidden');
+                if (bellBtn) bellBtn.setAttribute('aria-label', 'Notifications');
             }
             if (!notifs.length) {
                 list.innerHTML = '';
