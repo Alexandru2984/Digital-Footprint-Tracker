@@ -156,7 +156,7 @@ enum SessionSecurity {
     fileprivate static func validateAndTouch(_ req: Request, now: Date = Date()) async throws {
         guard req.hasSession else { return }
         let canEstablishSession = req.method == .POST
-            && ["/auth/login", "/auth/register"].contains(req.url.path)
+            && ["/auth/login", "/auth/register", "/auth/passkeys/login/options"].contains(req.url.path)
 
         // Vapor materializes an empty, id-less Session when an attacker sends
         // an unknown cookie. Destroy it so arbitrary cookie values cannot force

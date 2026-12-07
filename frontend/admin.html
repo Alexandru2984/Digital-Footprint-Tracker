@@ -8,8 +8,8 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="color-scheme" content="dark light">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/tailwind.css?v=bd3755de5fea"
-          integrity="sha384-Hbz/MwcAyPbIfH/4Es9JrAUcrbbqH82wffNlJZNrFVVarJAkpdYN+lmT0N0mmHe8"
+    <link rel="stylesheet" href="/tailwind.css?v=2e58e61f11c4"
+          integrity="sha384-XD95JD+gJPRLHlSJQPffur2ptJBPci33gmr+GjZnDdGxjF5dQ7wzytuVxHR/Ez/a"
           crossorigin="anonymous">
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
@@ -186,7 +186,8 @@
                     <input id="admin-reauth-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" class="w-full bg-dark-900 border border-dark-700 rounded-sm px-3 py-2 text-sm text-white focus:outline-hidden focus:border-brand-500">
                 </div>
                 <p id="admin-reauth-error" role="alert" class="hidden text-xs text-red-400"></p>
-                <div class="flex justify-end gap-2 pt-2">
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+                    <button id="admin-reauth-passkey" type="button" class="hidden mr-auto px-3 py-1.5 text-xs bg-dark-700 hover:bg-dark-600 border border-brand-500/40 text-brand-400 font-semibold rounded-sm">Use Passkey</button>
                     <button id="admin-reauth-cancel" type="button" class="px-3 py-1.5 text-xs bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm">Cancel</button>
                     <button id="admin-reauth-submit" type="submit" class="px-4 py-1.5 text-xs bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-sm">Confirm</button>
                 </div>
@@ -194,6 +195,6 @@
         </div>
     </div>
 
-    <script src="/admin.js?v=2a2bd2383688" integrity="sha384-YIF5h2vPMagvIf33+DXXPMjspRemY7jyUmPBliMJO0v7eXpfXVFpnVogv/NtvSgZ" crossorigin="anonymous"></script>
+    <script src="/admin.js?v=eb741e5d87d2" integrity="sha384-Iwau8vqHwGNbfZlHh8cke34FIEwhRVuOE9lpZYd07mBrK41TuYE4iXljxAFik1fx" crossorigin="anonymous"></script>
 </body>
 </html>

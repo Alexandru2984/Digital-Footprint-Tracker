@@ -883,6 +883,174 @@ paths:
         '401': { description: Invalid password or second factor }
         '409': { description: Two-factor authentication is not enabled }
 
+  /auth/passkeys:
+    get:
+      summary: List registered WebAuthn / FIDO2 passkeys
+      description: Returns public passkey metadata (label, transports, signCount, timestamps) for the signed-in session user.
+      tags: [Auth]
+      responses:
+        '200':
+          description: Registered passkeys
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [label, transports, signCount]
+                  properties:
+                    id: { type: string, format: uuid }
+                    label: { type: string, maxLength: 64 }
+                    transports:
+                      type: array
+                      items: { type: string }
+                    signCount: { type: integer, format: int64, minimum: 0 }
+                    createdAt: { type: string, format: date-time, nullable: true }
+                    lastUsedAt: { type: string, format: date-time, nullable: true }
+        '401': { description: Authentication required }
+
+  /auth/passkeys/register/options:
+    post:
+      summary: Issue a WebAuthn passkey registration challenge
+      description: Requires a recently re-authenticated browser session. Stores a single-use 32-byte challenge in the session (5-minute TTL).
+      tags: [Auth]
+      responses:
+        '200':
+          description: PublicKeyCredentialCreationOptions payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': { description: Passkey quota reached or invalid RP origin }
+        '401': { description: Recent browser authentication required }
+
+  /auth/passkeys/register/verify:
+    post:
+      summary: Verify and store a WebAuthn ES256 passkey registration
+      description: Validates attestationObject, clientDataJSON, origin, RP ID hash, UP flag, and P-256 COSE public key, consuming the session challenge immediately.
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attestationObject, clientDataJSON]
+              properties:
+                label: { type: string, maxLength: 64 }
+                attestationObject: { type: string }
+                clientDataJSON: { type: string }
+                transports:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Newly registered passkey metadata
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': { description: Invalid attestation payload }
+        '401': { description: Challenge missing/expired or recent authentication required }
+        '409': { description: Credential ID already registered }
+
+  /auth/passkeys/{id}:
+    delete:
+      summary: Revoke a registered WebAuthn passkey
+      description: Requires a recently re-authenticated browser session and ownership of the passkey.
+      tags: [Auth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Passkey deleted }
+        '401': { description: Recent browser authentication required }
+        '404': { description: Passkey not found }
+
+  /auth/passkeys/login/options:
+    post:
+      summary: Issue a WebAuthn assertion challenge for passwordless or 2FA sign-in
+      description: Supports usernameless resident passkeys, username-scoped passkeys, and pending 2FA completion.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: PublicKeyCredentialRequestOptions payload
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /auth/passkeys/login/verify:
+    post:
+      summary: Verify a WebAuthn assertion to complete passwordless or 2FA login
+      description: Validates ES256 signature, monotonic signCount, origin, RP ID hash, and requires authenticator UV when signing in passwordlessly to a 2FA-enabled account.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credentialID, authenticatorData, clientDataJSON, signature]
+              properties:
+                credentialID: { type: string }
+                authenticatorData: { type: string }
+                clientDataJSON: { type: string }
+                signature: { type: string }
+      responses:
+        '200':
+          description: Authenticated user profile (session rotated)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { description: Assertion verification failed or cloned counter detected }
+
+  /auth/passkeys/reauth/options:
+    post:
+      summary: Issue a WebAuthn assertion challenge for step-up re-authentication
+      tags: [Auth]
+      responses:
+        '200':
+          description: PublicKeyCredentialRequestOptions payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '401': { description: Authentication required }
+        '404': { description: No passkeys registered on account }
+
+  /auth/passkeys/reauth/verify:
+    post:
+      summary: Complete step-up re-authentication using a WebAuthn passkey
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credentialID, authenticatorData, clientDataJSON, signature]
+              properties:
+                credentialID: { type: string }
+                authenticatorData: { type: string }
+                clientDataJSON: { type: string }
+                signature: { type: string }
+      responses:
+        '204': { description: Session marked as recently re-authenticated }
+        '401': { description: Assertion verification failed }
+
   /my-scans:
     get:
       summary: List scans for the authenticated user

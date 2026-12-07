@@ -47,6 +47,9 @@ func routes(_ app: Application) throws {
     let twoFactorController = TwoFactorController()
     try app.register(collection: twoFactorController)
 
+    let webAuthnController = WebAuthnController()
+    try app.register(collection: webAuthnController)
+
     let userController = UserController()
     try app.register(collection: userController)
 

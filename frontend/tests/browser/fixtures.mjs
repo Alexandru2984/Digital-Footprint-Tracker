@@ -197,6 +197,28 @@ export async function mockAPI(page, options = {}) {
             };
         } else if (pathname === '/api/auth/2fa/status') {
             body = { enabled: false };
+        } else if (pathname === '/api/auth/passkeys') {
+            body = [
+                {
+                    id: '00000000-0000-4000-8000-0000000000a1',
+                    label: 'YubiKey 5C',
+                    transports: ['usb', 'nfc'],
+                    signCount: 4,
+                    createdAt: '2026-08-20T00:00:00Z',
+                    lastUsedAt: '2026-08-24T00:00:00Z',
+                },
+                {
+                    id: '00000000-0000-4000-8000-0000000000a2',
+                    label: malicious,
+                    transports: ['internal'],
+                    signCount: 0,
+                    createdAt: '2026-08-21T00:00:00Z',
+                    lastUsedAt: null,
+                },
+            ];
+        } else if (pathname.startsWith('/api/auth/passkeys/') && route.request().method() === 'DELETE') {
+            status = 204;
+            body = null;
         } else if (pathname === '/api/auth/sessions') {
             body = [
                 {

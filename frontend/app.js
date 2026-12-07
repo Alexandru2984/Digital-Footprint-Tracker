@@ -2897,6 +2897,10 @@
             if (totpGroup) {
                 totpGroup.classList.toggle('hidden', !(currentUser && currentUser.twoFactorEnabled));
             }
+            const passkeyBtn = document.getElementById('reauth-passkey-btn');
+            if (passkeyBtn) {
+                passkeyBtn.classList.toggle('hidden', typeof window.PublicKeyCredential !== 'function');
+            }
             modal.classList.remove('hidden');
             setTimeout(() => document.getElementById('reauth-password-input')?.focus(), 20);
             return new Promise(resolve => {
@@ -2945,6 +2949,71 @@
                 }
             } finally {
                 if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'CONFIRM & CONTINUE'; }
+            }
+        });
+        document.getElementById('reauth-passkey-btn')?.addEventListener('click', async () => {
+            const btn = document.getElementById('reauth-passkey-btn');
+            const errEl = document.getElementById('reauth-error-msg');
+            if (!btn || typeof window.PublicKeyCredential !== 'function') return;
+            btn.disabled = true;
+            btn.textContent = 'Verifying…';
+            if (errEl) errEl.classList.add('hidden');
+            try {
+                const optRes = await fetch('/api/auth/passkeys/reauth/options', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const opts = await optRes.json().catch(() => ({}));
+                if (!optRes.ok) {
+                    if (errEl) {
+                        errEl.textContent = opts.reason || 'No passkeys available on this account.';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                const publicKey = {
+                    challenge: webauthnB64urlToBytes(opts.challenge),
+                    rpId: opts.rpId,
+                    timeout: opts.timeout || 60000,
+                    userVerification: opts.userVerification || 'preferred',
+                    allowCredentials: (opts.allowCredentials || []).map(d => {
+                        const item = { type: 'public-key', id: webauthnB64urlToBytes(d.id) };
+                        if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                        return item;
+                    })
+                };
+                const cred = await navigator.credentials.get({ publicKey });
+                if (!cred || !cred.response) return;
+                const verRes = await fetch('/api/auth/passkeys/reauth/verify', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        credentialID: webauthnBytesToB64url(cred.rawId),
+                        authenticatorData: webauthnBytesToB64url(cred.response.authenticatorData),
+                        clientDataJSON: webauthnBytesToB64url(cred.response.clientDataJSON),
+                        signature: webauthnBytesToB64url(cred.response.signature)
+                    })
+                });
+                if (verRes.ok) {
+                    closeReauthModal(true);
+                    return;
+                }
+                const verErr = await verRes.json().catch(() => ({}));
+                if (errEl) {
+                    errEl.textContent = verErr.reason || 'Passkey verification failed.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = (err && err.name === 'NotAllowedError')
+                        ? 'Passkey prompt cancelled.'
+                        : 'Passkey verification failed.';
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Use Passkey';
             }
         });
 
@@ -3092,6 +3161,7 @@
             panel.classList.toggle('hidden');
             if (wasHidden && currentUser) {
                 loadAPIKeys();
+                loadPasskeys();
                 loadVerifiedTargets();
                 loadExportJobs();
                 loadActiveSessions();
@@ -4299,6 +4369,192 @@
             loadAPIKeys();
         }
         document.getElementById('generate-api-key-btn')?.addEventListener('click', generateAPIKey);
+
+        function webauthnB64urlToBytes(str) {
+            const pad = '='.repeat((4 - (str.length % 4)) % 4);
+            const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+            const bin = window.atob(b64);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+        function webauthnBytesToB64url(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return window.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+        function passkeysMessage(text, cls) {
+            const el = document.getElementById('passkeys-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.classList.toggle('hidden', !text);
+        }
+        async function loadPasskeys() {
+            const container = document.getElementById('passkeys-list');
+            if (!container) return;
+            const badge = document.getElementById('passkey-support-badge');
+            const supported = typeof window.PublicKeyCredential === 'function';
+            if (badge && !supported) {
+                badge.textContent = 'Not supported in this browser';
+            }
+            const regBtn = document.getElementById('register-passkey-btn');
+            if (regBtn) regBtn.disabled = !supported;
+            try {
+                const res = await fetch('/api/auth/passkeys', { credentials: 'include' });
+                if (!res.ok) {
+                    container.textContent = 'Sign in to view passkeys.';
+                    return;
+                }
+                const list = await res.json();
+                renderPasskeys(Array.isArray(list) ? list : [], container);
+            } catch {
+                container.textContent = 'Could not load passkeys.';
+            }
+        }
+        function renderPasskeys(list, container) {
+            container.replaceChildren();
+            if (!list.length) {
+                const empty = document.createElement('p');
+                empty.className = 'text-[10px] text-slate-500';
+                empty.textContent = 'No passkeys registered yet.';
+                container.appendChild(empty);
+                return;
+            }
+            for (const pk of list) {
+                const row = document.createElement('div');
+                row.className = 'bg-dark-900 border border-dark-700 rounded-sm px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 js-passkey-row';
+
+                const info = document.createElement('div');
+                info.className = 'min-w-0';
+
+                const title = document.createElement('p');
+                title.className = 'text-[11px] text-slate-200 font-semibold truncate';
+                title.textContent = String(pk.label || 'Passkey');
+                info.appendChild(title);
+
+                const meta = document.createElement('p');
+                meta.className = 'text-[10px] text-slate-500';
+                const parts = [];
+                if (Array.isArray(pk.transports) && pk.transports.length) {
+                    parts.push(pk.transports.join(', '));
+                }
+                if (pk.createdAt) {
+                    const dt = new Date(pk.createdAt);
+                    if (!isNaN(dt)) parts.push('Added ' + dt.toLocaleDateString());
+                }
+                if (pk.lastUsedAt) {
+                    parts.push('Used ' + timeAgo(pk.lastUsedAt));
+                } else {
+                    parts.push('Never used');
+                }
+                meta.textContent = parts.join(' · ');
+                info.appendChild(meta);
+
+                const revokeBtn = document.createElement('button');
+                revokeBtn.type = 'button';
+                revokeBtn.className = 'min-h-6 text-[10px] px-2 py-0.5 bg-red-700/80 hover:bg-red-600 text-white rounded-sm transition-colors';
+                revokeBtn.textContent = 'Revoke';
+                revokeBtn.setAttribute('aria-label', 'Revoke passkey ' + String(pk.label || 'Passkey'));
+                revokeBtn.addEventListener('click', () => revokePasskey(String(pk.id || ''), String(pk.label || 'Passkey')));
+
+                row.append(info, revokeBtn);
+                container.appendChild(row);
+            }
+        }
+        async function registerPasskey(ev) {
+            if (ev) ev.preventDefault();
+            if (typeof window.PublicKeyCredential !== 'function') {
+                passkeysMessage('WebAuthn passkeys are not supported in this browser.', 'text-red-400');
+                return;
+            }
+            const btn = document.getElementById('register-passkey-btn');
+            const labelInput = document.getElementById('passkey-label-input');
+            const label = (labelInput?.value || '').trim();
+            if (btn) { btn.disabled = true; btn.textContent = 'Waiting for device…'; }
+            passkeysMessage('', '');
+            try {
+                const optRes = await fetchWithStepUp('/api/auth/passkeys/register/options', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const opts = await optRes.json().catch(() => ({}));
+                if (!optRes.ok) {
+                    passkeysMessage(opts.reason || 'Could not start passkey registration.', 'text-red-400');
+                    return;
+                }
+                const publicKey = {
+                    rp: opts.rp,
+                    user: {
+                        id: webauthnB64urlToBytes(opts.user.id),
+                        name: opts.user.name,
+                        displayName: opts.user.displayName
+                    },
+                    challenge: webauthnB64urlToBytes(opts.challenge),
+                    pubKeyCredParams: opts.pubKeyCredParams,
+                    timeout: opts.timeout || 60000,
+                    attestation: opts.attestation || 'none',
+                    authenticatorSelection: opts.authenticatorSelection,
+                    excludeCredentials: (opts.excludeCredentials || []).map(d => {
+                        const item = { type: 'public-key', id: webauthnB64urlToBytes(d.id) };
+                        if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                        return item;
+                    })
+                };
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred || !cred.response) {
+                    passkeysMessage('No passkey credential created.', 'text-red-400');
+                    return;
+                }
+                const transports = typeof cred.response.getTransports === 'function'
+                    ? cred.response.getTransports()
+                    : [];
+                const verRes = await fetch('/api/auth/passkeys/register/verify', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        label: label || undefined,
+                        attestationObject: webauthnBytesToB64url(cred.response.attestationObject),
+                        clientDataJSON: webauthnBytesToB64url(cred.response.clientDataJSON),
+                        transports
+                    })
+                });
+                const verBody = await verRes.json().catch(() => ({}));
+                if (!verRes.ok) {
+                    passkeysMessage(verBody.reason || 'Passkey verification failed.', 'text-red-400');
+                    return;
+                }
+                if (labelInput) labelInput.value = '';
+                passkeysMessage('✓ Passkey registered.', 'text-green-400');
+                loadPasskeys();
+            } catch (err) {
+                passkeysMessage(
+                    (err && err.name === 'NotAllowedError')
+                        ? 'Passkey registration was cancelled or timed out.'
+                        : 'Passkey registration failed.',
+                    'text-red-400'
+                );
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '+ Register Passkey'; }
+            }
+        }
+        async function revokePasskey(id, label) {
+            if (!id || !confirm('Revoke passkey "' + label + '"?')) return;
+            const res = await fetchWithStepUp(`/api/auth/passkeys/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                passkeysMessage(data.reason || ('Failed to revoke passkey (HTTP ' + res.status + ').'), 'text-red-400');
+                return;
+            }
+            passkeysMessage('✓ Passkey revoked.', 'text-green-400');
+            loadPasskeys();
+        }
+        document.getElementById('passkey-register-form')?.addEventListener('submit', registerPasskey);
         document.getElementById('api-key-copy-btn')?.addEventListener('click', () => {
             const token = document.getElementById('api-key-created-value')?.textContent || '';
             if (!token) return;

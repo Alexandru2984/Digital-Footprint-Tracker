@@ -74,7 +74,7 @@
       ]
     }
     </script>
-    <link rel="stylesheet" href="/tailwind.css?v=bd3755de5fea" integrity="sha384-Hbz/MwcAyPbIfH/4Es9JrAUcrbbqH82wffNlJZNrFVVarJAkpdYN+lmT0N0mmHe8" crossorigin="anonymous">
+    <link rel="stylesheet" href="/tailwind.css?v=2e58e61f11c4" integrity="sha384-XD95JD+gJPRLHlSJQPffur2ptJBPci33gmr+GjZnDdGxjF5dQ7wzytuVxHR/Ez/a" crossorigin="anonymous">
     <style>
         /* ── Theme custom properties (dark default) ───────────────────────── */
         :root {
@@ -588,6 +588,21 @@
               </div>
               <p id="twofa-msg" role="status" aria-live="polite" class="text-[10px] mt-1 hidden"></p>
             </div>
+            <!-- Passkeys (WebAuthn / FIDO2) -->
+            <div class="mt-3 border-t border-dark-700 pt-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <p class="text-xs text-slate-400 font-semibold uppercase tracking-wide">🔐 Passkeys (WebAuthn / FIDO2)</p>
+                <span id="passkey-support-badge" class="text-[10px] text-slate-500">Hardware keys &amp; biometrics</span>
+              </div>
+              <p class="text-[10px] text-slate-500 mb-2">Register YubiKeys, Touch ID, Face ID, or Windows Hello for phishing-resistant passwordless sign-in, 2FA, and 1-tap re-authentication.</p>
+              <div id="passkeys-list" class="space-y-1.5 text-xs text-slate-500 mb-2" aria-live="polite">No passkeys registered yet.</div>
+              <form id="passkey-register-form" class="flex flex-wrap items-center gap-2">
+                <label for="passkey-label-input" class="sr-only">Passkey device label</label>
+                <input type="text" id="passkey-label-input" maxlength="64" placeholder="Device label (e.g. YubiKey 5C, MacBook Touch ID)" class="grow min-w-[180px] bg-dark-900 border border-dark-700 text-white text-xs rounded-sm px-2.5 py-1.5 focus:outline-hidden focus:border-brand-500">
+                <button type="submit" id="register-passkey-btn" class="min-h-6 text-xs px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-sm transition-colors font-semibold">+ Register Passkey</button>
+              </form>
+              <p id="passkeys-msg" role="status" aria-live="polite" class="text-[10px] mt-1 hidden"></p>
+            </div>
             <!-- Password Rotation & Active Sessions -->
             <div class="mt-3 border-t border-dark-700 pt-3 space-y-3">
               <div>
@@ -1092,8 +1107,9 @@
                         <input type="text" id="reauth-code-input" autocomplete="one-time-code" placeholder="6-digit or recovery code" class="w-full bg-dark-900 border border-dark-700 text-white text-xs rounded-sm px-3 py-1.5 focus:outline-hidden focus:border-brand-500">
                     </div>
                     <p id="reauth-error-msg" role="alert" class="hidden text-[11px] text-red-400"></p>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         <button type="submit" id="reauth-submit-btn" class="grow text-xs py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-sm transition-colors font-bold">CONFIRM &amp; CONTINUE</button>
+                        <button type="button" id="reauth-passkey-btn" class="hidden text-xs px-3 py-2 bg-dark-700 hover:bg-dark-600 border border-brand-500/40 text-brand-400 rounded-sm transition-colors font-semibold">Use Passkey</button>
                         <button type="button" id="reauth-cancel-btn" class="text-xs px-3 py-2 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm transition-colors">Cancel</button>
                     </div>
                 </form>
@@ -1174,7 +1190,7 @@
     <button id="kbd-help-trigger" title="Keyboard shortcuts (?)" aria-label="Show keyboard shortcuts"
         class="fixed bottom-5 right-5 z-[7000] w-9 h-9 rounded-full bg-dark-800 border border-dark-600 text-slate-300 hover:text-brand-400 hover:border-brand-500/50 text-base flex items-center justify-center cursor-pointer transition-colors shadow-lg">?</button>
 
-    <script src="/app.js?v=a9e9f5d3095d" integrity="sha384-TpD3gcP1eEFIk5z9dLjAIkEN53VfC3ugGqAswJbXPAI6xV6o0h4C0tcjyVNbNOAE"></script>
+    <script src="/app.js?v=fea19c94f260" integrity="sha384-FPO9S7tXlVy8F5fnc8tLIybdP5oinPNtXA5t1kBQA1HUNmYw5e0dtCguznXi+wgD"></script>
 
     <!-- ── Bounded dark-web investigations ──────────────────────────────── -->
     <style>
