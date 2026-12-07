@@ -138,6 +138,7 @@ enum APIKeyRoutePolicy {
         Rule(.DELETE, "/auth/api-keys/:id", .deny),
 
         Rule(.GET, "/health", .allowPublic),
+        Rule(.GET, "/status", .allowPublic),
         Rule(.GET, "/ready", .deny),
         Rule(.GET, "/metrics", .deny),
         Rule(.POST, "/geolocate", .allowPublic),

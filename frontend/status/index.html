@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live OSINT Source Status — Upstream Health &amp; Latency</title>
+<meta name="description" content="Live operational status, average upstream response latency and daily canary checks across all 65+ OSINT data sources.">
+<link rel="canonical" href="https://swift.micutu.com/status/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/status/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/stare/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/status/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Live OSINT Source Status — Upstream Health &amp; Latency">
+<meta property="og:description" content="Live operational status, average upstream response latency and daily canary checks across all 65+ OSINT data sources.">
+<meta property="og:url" content="https://swift.micutu.com/status/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Live OSINT Source Status — Upstream Health &amp; Latency">
+<meta name="twitter:description" content="Live operational status, average upstream response latency and daily canary checks across all 65+ OSINT data sources.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/status/",
+      "url": "https://swift.micutu.com/status/",
+      "name": "Live OSINT Source Status — Upstream Health & Latency",
+      "description": "Live operational status, average upstream response latency and daily canary checks across all 65+ OSINT data sources.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-07"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Live OSINT source status",
+          "item": "https://swift.micutu.com/status/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What happens during a scan if one source is unavailable?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The scan continues normally across all remaining modules and explicitly lists any skipped unavailable sources on the result card so an empty answer is never mistaken for a clean bill of health."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does \"Ready (idle)\" mean?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The module is configured and enabled, and has had zero failures since the service last restarted; its live latency appears as soon as an uncached scan exercises it."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/" aria-current="page">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/stare/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Live OSINT source status</nav>
+<h1>Live OSINT source status</h1>
+<p class="lead">Real-time operational health, average upstream latency and daily canary verification across every OSINT module.</p>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="email, username, domain, IP or +phone" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<section id="live-status-app" aria-live="polite">
+<p class="status-loading">Loading real-time OSINT source telemetry…</p>
+</section>
+<h2>How source health is measured</h2>
+<ul>
+<li><strong>Live circuit tracking</strong>: every uncached upstream call records whether the remote provider answered, rate-limited or timed out. If a source fails three consecutive live runs, the scanner opens a circuit breaker so broken providers never stall your scans.</li>
+<li><strong>Daily canary verification</strong>: once per day, sources with stable public reference records are tested silently to detect silent schema changes or parser breakage before users notice.</li>
+<li><strong>Privacy-safe telemetry</strong>: only aggregate module health and response latency are published here — scan targets, raw error payloads and internal credentials are never exposed.</li>
+</ul>
+<h2>Questions</h2>
+<details><summary>What happens during a scan if one source is unavailable?</summary><p>The scan continues normally across all remaining modules and explicitly lists any skipped unavailable sources on the result card so an empty answer is never mistaken for a clean bill of health.</p></details>
+<details><summary>What does &quot;Ready (idle)&quot; mean?</summary><p>The module is configured and enabled, and has had zero failures since the service last restarted; its live latency appears as soon as an uncached scan exercises it.</p></details>
+<div class="cta"><a class="button" href="/">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scanner</a>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+<script src="/status.js?v=374619adb5ae" integrity="sha384-dGWPzI92ugsOKaI7+bW4VXvY8Mpes6O4t4Y9wixdI8uImjV+gNfErluy7PIwRV17" crossorigin="anonymous"></script>
+</body>
+</html>

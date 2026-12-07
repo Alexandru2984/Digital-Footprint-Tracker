@@ -111,11 +111,11 @@ for (const page of pages) {
     }
 }
 
-for (const script of ['app.js', 'admin.js', 'investigation.js', 'dark-web.js']) {
+for (const script of ['app.js', 'admin.js', 'investigation.js', 'dark-web.js', 'status.js']) {
     new Function(readFileSync(join(frontendDir, script), 'utf8'));
 }
 
-const firstPartySource = pages.concat(['app.js', 'admin.js', 'investigation.js', 'dark-web.js'])
+const firstPartySource = pages.concat(['app.js', 'admin.js', 'investigation.js', 'dark-web.js', 'status.js'])
     .map(file => readFileSync(join(frontendDir, file), 'utf8'))
     .join('\n');
 if (/localStorage\.(?:getItem|setItem)\(\s*["']authToken["']/i.test(firstPartySource)) {
@@ -130,6 +130,10 @@ if (!readFileSync(join(frontendDir, 'investigation.js'), 'utf8').includes("defau
 const darkWebSource = readFileSync(join(frontendDir, 'dark-web.js'), 'utf8');
 if (/\.innerHTML\s*=/.test(darkWebSource)) {
     fail('dark-web.js must render untrusted worker data without innerHTML');
+}
+const statusSource = readFileSync(join(frontendDir, 'status.js'), 'utf8');
+if (/\.innerHTML\s*=/.test(statusSource)) {
+    fail('status.js must render live source telemetry without innerHTML');
 }
 for (const required of ['dark-web-overlay', 'dark-web-form', 'dark-web-jobs', 'dark-web-findings']) {
     if (!readFileSync(join(frontendDir, 'index.html'), 'utf8').includes(`id="${required}"`)) {

@@ -13,7 +13,7 @@ const frontendDir = dirname(fileURLToPath(import.meta.url));
 const origin = 'https://swift.micutu.com';
 const siteName = 'Digital Footprint Tracker';
 // Bumped by hand when the guides' content changes; drives <lastmod>.
-const contentDate = '2026-12-02';
+const contentDate = '2026-12-07';
 
 const escapeHTML = text => String(text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -22,7 +22,7 @@ const jsonLD = data => JSON.stringify(data, null, 2).replace(/</g, '\\u003c');
 const nav = [
     ['email-lookup', 'Email'], ['username-search', 'Username'], ['domain-osint', 'Domain'],
     ['ip-lookup', 'IP'], ['phone-lookup', 'Phone'], ['data-breach-check', 'Breaches'],
-    ['sources', 'Sources'], ['how-it-works', 'How it works'], ['faq', 'FAQ'],
+    ['sources', 'Sources'], ['status', 'Status'], ['how-it-works', 'How it works'], ['faq', 'FAQ'],
 ];
 
 const sourceGroups = [
@@ -280,8 +280,30 @@ const pages = [
 <tbody>
 ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(what)}</td></tr>`).join('\n')}
 </tbody></table></div>`).join('\n') + `
-<p>Each source is checked daily against a known account, and a source that starts failing is reported on the status page and backed off rather than slowing every scan.</p>`,
+<p>Each source is checked daily against a known account, and a source that starts failing is reported on the <a href="/status/">status page</a> and backed off rather than slowing every scan.</p>`,
         faq: [],
+    },
+    {
+        slug: 'status',
+        title: 'Live OSINT Source Status — Upstream Health & Latency',
+        description: 'Live operational status, average upstream response latency and daily canary checks across all 65+ OSINT data sources.',
+        h1: 'Live OSINT source status',
+        lead: 'Real-time operational health, average upstream latency and daily canary verification across every OSINT module.',
+        script: '/status.js',
+        body: `
+<section id="live-status-app" aria-live="polite">
+<p class="status-loading">Loading real-time OSINT source telemetry…</p>
+</section>
+<h2>How source health is measured</h2>
+<ul>
+<li><strong>Live circuit tracking</strong>: every uncached upstream call records whether the remote provider answered, rate-limited or timed out. If a source fails three consecutive live runs, the scanner opens a circuit breaker so broken providers never stall your scans.</li>
+<li><strong>Daily canary verification</strong>: once per day, sources with stable public reference records are tested silently to detect silent schema changes or parser breakage before users notice.</li>
+<li><strong>Privacy-safe telemetry</strong>: only aggregate module health and response latency are published here — scan targets, raw error payloads and internal credentials are never exposed.</li>
+</ul>`,
+        faq: [
+            ['What happens during a scan if one source is unavailable?', 'The scan continues normally across all remaining modules and explicitly lists any skipped unavailable sources on the result card so an empty answer is never mistaken for a clean bill of health.'],
+            ['What does "Ready (idle)" mean?', 'The module is configured and enabled, and has had zero failures since the service last restarted; its live latency appears as soon as an uncached scan exercises it.'],
+        ],
     },
     {
         slug: 'how-it-works',
@@ -439,7 +461,7 @@ function renderGuide(lang, key) {
     let body = typeof page.body === 'function' ? page.body() : page.body;
     if (body === 'SOURCES') {
         body = sourceTable(roSourceGroups, 'Sursă', 'Ce dezvăluie')
-            + '\n<p>Fiecare sursă e verificată zilnic pe un cont cunoscut, iar o sursă care începe să pice e raportată și ocolită, în loc să încetinească fiecare scanare.</p>';
+            + '\n<p>Fiecare sursă e verificată zilnic pe un cont cunoscut, iar o sursă care începe să pice e raportată pe <a href="/ro/stare/">pagina de stare</a> și ocolită, în loc să încetinească fiecare scanare.</p>';
     }
     const graph = [
         { '@type': 'WebPage', '@id': url, url, name: page.title, description: page.description, inLanguage: l.lang,
@@ -472,7 +494,7 @@ ${page.faq.length ? `<h2>${l.questions}</h2>\n${page.faq.map(([q, a]) => `<detai
 <div class="cta"><a class="button" href="${tryLink}">${l.cta}</a></div>
 </main>
 ${footer(l)}
-</body>
+${page.script ? `<script src="${page.script}?v=0" integrity="sha384-0" crossorigin="anonymous"></script>\n` : ''}</body>
 </html>
 `;
 }

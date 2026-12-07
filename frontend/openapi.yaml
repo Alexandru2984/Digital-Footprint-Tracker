@@ -2149,6 +2149,66 @@ paths:
                   status:    { type: string, example: ok }
                   timestamp: { type: string, format: date-time }
 
+  /status:
+    get:
+      summary: Public sanitized live OSINT source health and latency status
+      description: >
+        Returns live operational status, average upstream latency, and daily canary
+        health across all registered OSINT modules without exposing raw upstream
+        failure strings, canary probe inputs, or internal operator notes.
+      tags: [Meta]
+      security: []
+      responses:
+        '200':
+          description: Sanitized live OSINT module status snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - overallStatus
+                  - checkedAt
+                  - totalSources
+                  - configuredSources
+                  - operationalCount
+                  - idleCount
+                  - degradedCount
+                  - unavailableCount
+                  - unconfiguredCount
+                  - sources
+                properties:
+                  overallStatus:
+                    type: string
+                    enum: [operational, degraded, partial_outage]
+                  checkedAt: { type: string, format: date-time }
+                  totalSources: { type: integer, minimum: 0 }
+                  configuredSources: { type: integer, minimum: 0 }
+                  operationalCount: { type: integer, minimum: 0 }
+                  idleCount: { type: integer, minimum: 0 }
+                  degradedCount: { type: integer, minimum: 0 }
+                  unavailableCount: { type: integer, minimum: 0 }
+                  unconfiguredCount: { type: integer, minimum: 0 }
+                  averageLatencyMs: { type: integer, minimum: 0, nullable: true }
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, description, category, requiresAPIKey, requiresOwnership, status]
+                      properties:
+                        name: { type: string }
+                        description: { type: string }
+                        category:
+                          type: string
+                          enum: [email, username, domain, ip, phone, multi]
+                        requiresAPIKey: { type: boolean }
+                        requiresOwnership: { type: boolean }
+                        status:
+                          type: string
+                          enum: [operational, degraded, unavailable, idle, unconfigured]
+                        averageLatencyMs: { type: integer, minimum: 0, nullable: true }
+                        canaryHealthy: { type: boolean, nullable: true }
+                        lastRunAt: { type: string, format: date-time, nullable: true }
+
   /:
     get:
       summary: API status banner

@@ -13,6 +13,9 @@ struct HealthController: RouteCollection {
         // letting an unauthenticated request flood consume the DB pool.
         routes.grouped(ScanRateLimiter(anonMax: 60, authedMax: 120, windowSeconds: 60))
             .get("health", use: health)
+        routes.grouped(NoCacheMiddleware())
+            .grouped(ScanRateLimiter(anonMax: 30, authedMax: 60, windowSeconds: 60))
+            .get("status", use: publicStatus)
         // Readiness is reached directly over the loopback-only application
         // listener by deploy/container gates. nginx explicitly does not publish
         // this path, and the handler independently rejects non-loopback peers.
@@ -82,6 +85,135 @@ struct HealthController: RouteCollection {
             headers: HTTPHeaders([("Content-Type", "application/json")]),
             body: .init(data: data)
         )
+    }
+
+    struct PublicPluginStatus: Content, Equatable, Sendable {
+        let name: String
+        let description: String
+        let category: String
+        let requiresAPIKey: Bool
+        let requiresOwnership: Bool
+        let status: String
+        let averageLatencyMs: Int?
+        let canaryHealthy: Bool?
+        let lastRunAt: Date?
+    }
+
+    struct PublicStatusResponse: Content, Equatable, Sendable {
+        let overallStatus: String
+        let checkedAt: Date
+        let totalSources: Int
+        let configuredSources: Int
+        let operationalCount: Int
+        let idleCount: Int
+        let degradedCount: Int
+        let unavailableCount: Int
+        let unconfiguredCount: Int
+        let averageLatencyMs: Int?
+        let sources: [PublicPluginStatus]
+    }
+
+    /// Public, sanitized live status of all registered OSINT modules.
+    ///
+    /// Deliberately strips raw upstream error strings (`lastFailure`), canary
+    /// probe inputs/details, and internal operator notes so the page is safe to
+    /// expose publicly without leaking deployment internals.
+    @Sendable func publicStatus(req: Request) async throws -> PublicStatusResponse {
+        let plugins = ScanController.defaultPlugins
+        let reports = await PluginHealth.shared.reports(for: plugins.map(\.name))
+        let reportMap = Dictionary(uniqueKeysWithValues: reports.map { ($0.plugin, $0) })
+
+        var items: [PublicPluginStatus] = []
+        items.reserveCapacity(plugins.count)
+
+        for plugin in plugins {
+            let report = reportMap[plugin.name]
+            let canary = await PluginCanaryStore.shared.report(for: plugin.name)
+            let configured = plugin.isConfigured
+            let status: String
+            if !configured {
+                status = "unconfigured"
+            } else if canary?.passed == false || report?.status == .failing {
+                status = "unavailable"
+            } else if report?.status == .degraded {
+                status = "degraded"
+            } else if report?.status == .healthy || canary?.passed == true {
+                status = "operational"
+            } else {
+                status = "idle"
+            }
+            items.append(PublicPluginStatus(
+                name: plugin.name,
+                description: plugin.description,
+                category: Self.publicCategory(for: plugin.accepts),
+                requiresAPIKey: plugin.requiredSecret != nil,
+                requiresOwnership: plugin.requiresOwnership,
+                status: status,
+                averageLatencyMs: configured ? report?.averageMilliseconds : nil,
+                canaryHealthy: configured ? canary?.passed : nil,
+                lastRunAt: configured ? report?.lastRunAt : nil
+            ))
+        }
+
+        let rank: [String: Int] = [
+            "unavailable": 0,
+            "degraded": 1,
+            "operational": 2,
+            "idle": 3,
+            "unconfigured": 4,
+        ]
+        let sorted = items.sorted { lhs, rhs in
+            let lr = rank[lhs.status, default: 5]
+            let rr = rank[rhs.status, default: 5]
+            if lr != rr { return lr < rr }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+
+        let operationalCount = sorted.filter { $0.status == "operational" }.count
+        let idleCount = sorted.filter { $0.status == "idle" }.count
+        let degradedCount = sorted.filter { $0.status == "degraded" }.count
+        let unavailableCount = sorted.filter { $0.status == "unavailable" }.count
+        let unconfiguredCount = sorted.filter { $0.status == "unconfigured" }.count
+        let configuredSources = sorted.count - unconfiguredCount
+
+        let latencies = sorted.compactMap(\.averageLatencyMs)
+        let avgLatency: Int? = latencies.isEmpty
+            ? nil
+            : Int((Double(latencies.reduce(0, +)) / Double(latencies.count)).rounded())
+
+        let overall: String
+        if unavailableCount == 0 && degradedCount == 0 {
+            overall = "operational"
+        } else if configuredSources > 0 && unavailableCount * 4 > configuredSources {
+            overall = "partial_outage"
+        } else {
+            overall = "degraded"
+        }
+
+        return PublicStatusResponse(
+            overallStatus: overall,
+            checkedAt: Date(),
+            totalSources: sorted.count,
+            configuredSources: configuredSources,
+            operationalCount: operationalCount,
+            idleCount: idleCount,
+            degradedCount: degradedCount,
+            unavailableCount: unavailableCount,
+            unconfiguredCount: unconfiguredCount,
+            averageLatencyMs: avgLatency,
+            sources: sorted
+        )
+    }
+
+    private static func publicCategory(for accepts: Set<TargetShape>) -> String {
+        if accepts == [.email] { return "email" }
+        if accepts == [.username] { return "username" }
+        if accepts == [.domain] { return "domain" }
+        if accepts == [.ipv4] { return "ip" }
+        if accepts == [.phone] { return "phone" }
+        if accepts.isSubset(of: [.email, .domain]), accepts.contains(.email) { return "email" }
+        if accepts.isSubset(of: [.domain, .ipv4]) { return "domain" }
+        return "multi"
     }
 
     @Sendable func readiness(req: Request) async throws -> Response {

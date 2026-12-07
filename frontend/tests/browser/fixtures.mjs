@@ -106,6 +106,65 @@ export async function mockAPI(page, options = {}) {
             body = { totalScans: 0, scansLast24h: 0, scansLast7d: 0, totalResults: 0, topSources: [] };
         } else if (pathname === '/api/plugins') {
             body = [];
+        } else if (pathname === '/api/status') {
+            body = {
+                overallStatus: 'degraded',
+                checkedAt: '2026-12-07T12:00:00Z',
+                totalSources: 4,
+                configuredSources: 3,
+                operationalCount: 1,
+                idleCount: 1,
+                degradedCount: 1,
+                unavailableCount: 0,
+                unconfiguredCount: 1,
+                averageLatencyMs: 420,
+                sources: [
+                    {
+                        name: malicious,
+                        description: 'Experimental source ' + malicious,
+                        category: 'domain',
+                        requiresAPIKey: false,
+                        requiresOwnership: false,
+                        status: 'degraded',
+                        averageLatencyMs: 680,
+                        canaryHealthy: true,
+                        lastRunAt: '2026-12-07T11:58:00Z',
+                    },
+                    {
+                        name: 'GitHub',
+                        description: 'Developer profile, organizations and verified commit emails.',
+                        category: 'username',
+                        requiresAPIKey: false,
+                        requiresOwnership: false,
+                        status: 'operational',
+                        averageLatencyMs: 160,
+                        canaryHealthy: true,
+                        lastRunAt: '2026-12-07T11:59:00Z',
+                    },
+                    {
+                        name: 'ExposedFiles',
+                        description: 'Content-verified exposed .env and backup checks on verified domains.',
+                        category: 'domain',
+                        requiresAPIKey: false,
+                        requiresOwnership: true,
+                        status: 'idle',
+                        averageLatencyMs: null,
+                        canaryHealthy: null,
+                        lastRunAt: null,
+                    },
+                    {
+                        name: 'Shodan',
+                        description: 'Host services, banners and CVE enrichment.',
+                        category: 'ip',
+                        requiresAPIKey: true,
+                        requiresOwnership: false,
+                        status: 'unconfigured',
+                        averageLatencyMs: null,
+                        canaryHealthy: null,
+                        lastRunAt: null,
+                    },
+                ],
+            };
         } else if (pathname === '/api/admin/dashboard') {
             body = {
                 totalScans: 3, totalUsers: 1, totalResults: 7, scansPerDay: [],
