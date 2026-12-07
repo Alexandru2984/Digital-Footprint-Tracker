@@ -63,5 +63,6 @@ enum AppMigrations {
         migrations.add(CascadeScansOnUserDelete())
         migrations.add(CreateVerifiedTargets())
         migrations.add(CreateWebAuthnCredentials())
+        migrations.add(AllowSTIXExportJobFormat())
     }
 }

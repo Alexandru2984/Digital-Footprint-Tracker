@@ -306,7 +306,7 @@ components:
       properties:
         id: { type: string, format: uuid, nullable: true }
         scanID: { type: string, format: uuid }
-        format: { type: string, enum: [json, graphml, markdown, html, pdf] }
+        format: { type: string, enum: [json, graphml, markdown, html, pdf, stix] }
         status: { type: string, enum: [pending, processing, completed, failed, cancelled] }
         progressCompleted: { type: integer, minimum: 0 }
         progressTotal: { type: integer, minimum: 0 }
@@ -328,7 +328,7 @@ components:
         schemaVersion: { type: integer, enum: [1] }
         jobID: { type: string, format: uuid }
         scanID: { type: string, format: uuid }
-        format: { type: string, enum: [json, graphml, markdown, html, pdf] }
+        format: { type: string, enum: [json, graphml, markdown, html, pdf, stix] }
         sourceStatus: { type: string, enum: [completed, failed] }
         sourceCreatedAt: { type: string, format: date-time, nullable: true }
         sourceCompletedAt: { type: string, format: date-time, nullable: true }
@@ -1426,6 +1426,32 @@ paths:
         '404':
           description: Scan not found
 
+  /export/{id}/stix:
+    get:
+      summary: Export scan findings as an OASIS STIX 2.1 threat-intelligence bundle
+      description: >
+        Produces a standards-compliant STIX 2.1 JSON bundle with deterministic UUIDv5
+        cyber-observables, vulnerabilities, notes, attribution relationships, and a
+        top-level report object ready for OpenCTI, MISP, ThreatConnect, and Sentinel.
+      tags: [Scan]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OASIS STIX 2.1 JSON bundle
+          content:
+            application/stix+json:
+              schema:
+                type: object
+        '404':
+          description: Scan not found
+
   /export/{id}/report:
     get:
       summary: Executive report (Markdown)
@@ -1508,7 +1534,7 @@ paths:
               required: [scanID, format]
               properties:
                 scanID: { type: string, format: uuid }
-                format: { type: string, enum: [json, graphml, markdown, html, pdf] }
+                format: { type: string, enum: [json, graphml, markdown, html, pdf, stix] }
       responses:
         '202':
           description: Export accepted
@@ -2651,3 +2677,19 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Watch configuration updated }
+
+  /investigations/{id}/stix:
+    get:
+      summary: Export a saved investigation board as an OASIS STIX 2.1 bundle
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OASIS STIX 2.1 JSON bundle
+          content:
+            application/stix+json:
+              schema: { type: object }
+        '401': { description: Authentication required }
+        '404': { description: Investigation board not found }

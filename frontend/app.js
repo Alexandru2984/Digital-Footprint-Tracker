@@ -1648,6 +1648,16 @@
             document.body.removeChild(a);
         });
 
+        // ─── EXPORT STIX 2.1 ──────────────────────────────────────────────────────
+        document.getElementById('export-stix-btn')?.addEventListener('click', () => {
+            if (!lastScanData) return;
+            const a = document.createElement('a');
+            a.href = '/api/export/' + encodeURIComponent(lastScanData.scanID) + '/stix';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        });
+
         // ─── EXPORT REPORT (print-ready HTML; Ctrl+P → PDF) ───────────────────────
         // Opens the server-rendered report in a new tab. The raw Markdown is still
         // available at /api/export/:id/report for scripting.
@@ -2568,7 +2578,7 @@
         // without it. dark-web.js reaches the boards through this too.
         function loadInvestigationBoards() {
             return loadScriptOnce('/d3.min.js?v=f2094bbf6141')
-                .then(() => loadScriptOnce('/investigation.js?v=61c3a8fcaf1c'))
+                .then(() => loadScriptOnce('/investigation.js?v=f93d5fe232d6'))
                 .then(() => window.InvestigationBoards);
         }
         document.getElementById('boards-toggle-btn')?.addEventListener('click', () => {
@@ -5178,6 +5188,7 @@
             { label: 'Export Current Scan as JSON', hint: 'Export', run: () => document.getElementById('export-json-btn')?.click() },
             { label: 'Export Current Scan as CSV', hint: 'Export', run: () => document.getElementById('export-csv-btn')?.click() },
             { label: 'Export Relationship Graph as GraphML', hint: 'Export', run: () => document.getElementById('export-graph-btn')?.click() },
+            { label: 'Export Current Scan as STIX 2.1 Bundle', hint: 'STIX', run: () => document.getElementById('export-stix-btn')?.click() },
             { label: 'Open Keyboard Shortcuts Reference', hint: '?', run: () => openKeyboardHelp() },
         ];
         let activeCmdIndex = 0;

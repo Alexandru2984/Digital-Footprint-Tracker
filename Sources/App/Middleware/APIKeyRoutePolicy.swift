@@ -95,6 +95,7 @@ enum APIKeyRoutePolicy {
 
         Rule(.GET, "/export/:id", .require(.scansRead)),
         Rule(.GET, "/export/:id/graph", .require(.scansRead)),
+        Rule(.GET, "/export/:id/stix", .require(.scansRead)),
         Rule(.GET, "/export/:id/report", .require(.scansRead)),
         Rule(.GET, "/export/:id/report.html", .require(.scansRead)),
         Rule(.POST, "/export-jobs", .require(.scansRead)),
@@ -159,6 +160,7 @@ enum APIKeyRoutePolicy {
         Rule(.PUT, "/investigations/:id", .require(.investigationsWrite)),
         Rule(.DELETE, "/investigations/:id", .require(.investigationsWrite)),
         Rule(.PUT, "/investigations/:id/watch", .require(.investigationsWrite)),
+        Rule(.GET, "/investigations/:id/stix", .require(.investigationsRead)),
 
         Rule(.GET, "/dark-web/status", .deny),
         Rule(.GET, "/dark-web/investigations", .deny),
