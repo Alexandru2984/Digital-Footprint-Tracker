@@ -50,9 +50,14 @@ struct AuthController: RouteCollection {
         limited.post("register", use: register)
         limited.post("login", use: login)
         limited.post("reauth", use: reauthenticate)
+        limited.post("password", use: changePassword)
         auth.post("logout", use: logout)
         auth.get("me", use: me)
+        auth.get("sessions", use: listSessions)
+        auth.post("sessions", "revoke-others", use: revokeOtherSessions)
+        auth.delete("sessions", ":id", use: revokeSession)
         auth.get("verify-email", use: verifyEmail)
+        limited.post("verify-email", use: confirmVerifyEmail)
         limited.post("resend-verification", use: resendVerification)
         auth.post("webhook", use: setWebhook)
         auth.post("retention", use: setRetention)
@@ -153,22 +158,87 @@ struct AuthController: RouteCollection {
     }
 
     /// GET /auth/verify-email?token=… — clicked from the email, so it returns a
-    /// small HTML page rather than JSON.
+    /// small HTML page rather than JSON. Automated link-scanner/prefetch requests
+    /// receive a confirmation button instead of burning the single-use token.
     @Sendable
     func verifyEmail(req: Request) async throws -> Response {
         let token = try req.query.get(String.self, at: "token")
-        let hash = sha256Hex(token)
-        let user = try await User.query(on: req.db)
-            .filter(\.$emailVerificationToken == hash)
-            .first()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if Self.isAutomatedLinkPrefetch(req) {
+            return Self.renderVerifyConfirmationHTML(token: token)
+        }
+        return try await redeemVerificationToken(token, req: req)
+    }
+
+    /// POST /auth/verify-email — explicit form confirmation for clients whose
+    /// mail gateway prefetched the GET URL.
+    @Sendable
+    func confirmVerifyEmail(req: Request) async throws -> Response {
+        struct VerifyBody: Content { let token: String }
+        let body = try req.content.decode(VerifyBody.self)
+        let token = body.token.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await redeemVerificationToken(token, req: req)
+    }
+
+    static func isAutomatedLinkPrefetch(_ req: Request) -> Bool {
+        for header in ["Purpose", "Sec-Purpose", "X-Purpose", "X-Moz"] {
+            if let value = req.headers.first(name: header)?.lowercased(),
+               value.contains("prefetch") || value.contains("preview") || value.contains("prerender") {
+                return true
+            }
+        }
+        if let ua = req.headers.first(name: .userAgent)?.lowercased() {
+            let scanners = [
+                "safelinks", "proofpoint", "mimecast", "barracuda",
+                "slackbot-linkexpanding", "whatsapp", "discordbot",
+                "telegrambot", "facebookexternalhit", "twitterbot"
+            ]
+            if scanners.contains(where: { ua.contains($0) }) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func renderVerifyConfirmationHTML(token: String) -> Response {
+        let safeToken = token.range(of: "^[0-9a-fA-F]{16,128}$", options: .regularExpression) != nil ? token : ""
+        let html = """
+        <!doctype html><html lang="en"><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Confirm email verification</title></head>
+        <body style="font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0">
+        <div style="max-width:28rem;padding:2rem;text-align:center">
+        <h1 style="color:#10b981">Confirm your email</h1>
+        <p style="color:#cbd5e1">Click the button below to complete verification for your OSINT Footprint Tracker account.</p>
+        <form method="post" action="/api/auth/verify-email" style="margin:1.5rem 0">
+        <input type="hidden" name="token" value="\(safeToken)">
+        <button type="submit" style="background:#10b981;color:#0f172a;font-weight:700;border:0;border-radius:0.5rem;padding:0.75rem 1.5rem;cursor:pointer">Confirm Email Address</button>
+        </form>
+        <a href="/" style="color:#94a3b8">← Back to the app</a>
+        </div></body></html>
+        """
+        var headers = HTTPHeaders()
+        headers.add(name: .contentType, value: "text/html; charset=utf-8")
+        return Response(status: .ok, headers: headers, body: .init(string: html))
+    }
+
+    private func redeemVerificationToken(_ token: String, req: Request) async throws -> Response {
         let ok: Bool
-        if let user, let exp = user.emailVerificationExpires, exp > Date() {
-            user.emailVerified = true
-            user.emailVerificationToken = nil
-            user.emailVerificationExpires = nil
-            try await user.save(on: req.db)
-            await AuditLogger.log(req: req, action: "email_verified", target: user.username)
-            ok = true
+        if token.range(of: "^[0-9a-fA-F]{16,128}$", options: .regularExpression) != nil {
+            let hash = sha256Hex(token)
+            let user = try await User.query(on: req.db)
+                .filter(\.$emailVerificationToken == hash)
+                .first()
+            if let user, let exp = user.emailVerificationExpires, exp > Date() {
+                user.emailVerified = true
+                user.emailVerificationToken = nil
+                user.emailVerificationExpires = nil
+                try await user.save(on: req.db)
+                await AuditLogger.log(req: req, action: "email_verified", target: user.username)
+                ok = true
+            } else {
+                ok = false
+            }
         } else {
             ok = false
         }
@@ -284,6 +354,117 @@ struct AuthController: RouteCollection {
         return .noContent
     }
 
+    struct ChangePasswordRequest: Content {
+        let currentPassword: String
+        let newPassword: String
+        let code: String?
+    }
+
+    @Sendable
+    func changePassword(req: Request) async throws -> User.Public {
+        let user = try await req.requireRecentSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+
+        let passwordKey = AccountThrottle.usernameKey(user.username)
+        if let retry = await AccountThrottle.passwords.retryAfter(passwordKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
+        let secondFactorKey = userID.uuidString
+        if user.totpEnabled, let retry = await AccountThrottle.secondFactor.retryAfter(secondFactorKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
+
+        let body = try req.content.decode(ChangePasswordRequest.self)
+        guard try await req.password.async.verify(body.currentPassword, created: user.passwordHash) else {
+            await AccountThrottle.passwords.recordFailure(passwordKey)
+            throw Abort(.unauthorized, reason: "Current password is incorrect.")
+        }
+        await AccountThrottle.passwords.recordSuccess(passwordKey)
+
+        guard body.newPassword != body.currentPassword else {
+            throw Abort(.badRequest, reason: "New password must differ from the current password.")
+        }
+        _ = try CredentialPolicy.validateNewCredential(
+            username: user.username,
+            email: user.email,
+            password: body.newPassword
+        )
+
+        if user.totpEnabled {
+            guard let code = body.code,
+                  try await TwoFactorController.verifySecondFactor(code, user: user, db: req.db) else {
+                await AccountThrottle.secondFactor.recordFailure(secondFactorKey)
+                throw Abort(.unauthorized, reason: "A valid two-factor code is required.")
+            }
+            await AccountThrottle.secondFactor.recordSuccess(secondFactorKey)
+        }
+
+        user.passwordHash = try await req.password.async.hash(body.newPassword)
+        try await user.save(on: req.db)
+
+        // Rotate the caller's session ID and terminate every other active session.
+        _ = try await SessionSecurity.revokeOtherSessions(
+            for: userID,
+            keeping: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+        try await SessionSecurity.establishAuthenticated(userID: userID, on: req)
+        await AuditLogger.log(req: req, action: "password_changed", target: user.username)
+        return try user.toPublic()
+    }
+
+    struct RevokeSessionsResponse: Content {
+        let revokedCount: Int
+    }
+
+    @Sendable
+    func listSessions(req: Request) async throws -> [SessionSecurity.ActiveSessionSummary] {
+        let user = try await req.requireSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+        return try await SessionSecurity.activeSessions(
+            for: userID,
+            currentSessionKey: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+    }
+
+    @Sendable
+    func revokeOtherSessions(req: Request) async throws -> RevokeSessionsResponse {
+        let user = try await req.requireRecentSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+        let count = try await SessionSecurity.revokeOtherSessions(
+            for: userID,
+            keeping: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+        await AuditLogger.log(req: req, action: "revoke_other_sessions", target: "\(user.username) (\(count))")
+        return RevokeSessionsResponse(revokedCount: count)
+    }
+
+    @Sendable
+    func revokeSession(req: Request) async throws -> HTTPStatus {
+        let user = try await req.requireRecentSessionUser()
+        guard let userID = user.id else { throw Abort(.internalServerError) }
+        guard let recordID = req.parameters.get("id", as: UUID.self) else {
+            throw Abort(.notFound)
+        }
+        let outcome = try await SessionSecurity.revokeSingleSession(
+            recordID: recordID,
+            for: userID,
+            currentSessionKey: req.hasSession ? req.session.id : nil,
+            on: req.db
+        )
+        switch outcome {
+        case .notFound:
+            throw Abort(.notFound)
+        case .cannotRevokeCurrent:
+            throw Abort(.badRequest, reason: "Use /auth/logout to end the current session.")
+        case .revoked:
+            await AuditLogger.log(req: req, action: "revoke_session", target: recordID.uuidString.lowercased())
+            return .noContent
+        }
+    }
+
     @Sendable
     func me(req: Request) async throws -> User.Public {
         guard let user = try await req.currentUser() else {
@@ -308,7 +489,7 @@ struct AuthController: RouteCollection {
     }
     @Sendable
     func setRetention(req: Request) async throws -> User.Public {
-        let user = try await req.requireSessionUser()
+        let user = try await req.requireRecentSessionUser()
         struct Body: Content { let retentionDays: Int? }
         let body = try req.content.decode(Body.self)
         if let days = body.retentionDays {

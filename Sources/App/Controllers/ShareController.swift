@@ -60,9 +60,13 @@ struct ShareController: RouteCollection {
             let id: String
             let input: String
             let status: String
+            let riskScore: Int
+            let riskLevel: String
             let completedAt: Double?
             let scannedAt: Double?
             let unavailableSources: [String]
+            let skippedChecks: [String]
+            let skipReason: String?
         }
         struct ResultDTO: Content {
             let id: String?
@@ -255,15 +259,20 @@ struct ShareController: RouteCollection {
         )
 
         let results = try await App.Result.query(on: req.db).filter(\.$scan.$id == scan.id!).all()
+        let risk = try RiskScorer.compute(results: results)
 
         return SharedReportResponse(
             scan: SharedReportResponse.ScanDTO(
                 id: scan.id!.uuidString,
                 input: try scan.input,
                 status: scan.status.rawValue,
+                riskScore: risk.value,
+                riskLevel: risk.level.rawValue,
                 completedAt: scan.completedAt.map { $0.timeIntervalSince1970 },
                 scannedAt: scan.createdAt.map { $0.timeIntervalSince1970 },
-                unavailableSources: scan.unavailableSources
+                unavailableSources: scan.unavailableSources,
+                skippedChecks: scan.skippedChecks,
+                skipReason: TargetOwnership.skipReason(for: scan.skippedChecks)
             ),
             results: try results.map { r in
                 SharedReportResponse.ResultDTO(

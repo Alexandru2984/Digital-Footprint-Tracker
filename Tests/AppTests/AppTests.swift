@@ -10264,4 +10264,105 @@ extension AppTests {
             metadata: ["domain": "owned.example", "expires": "2027-04-10", "days": "12"], rawData: "x"),
             "a renewed certificate that is again near its end is")
     }
+
+    // MARK: - Stage 1 security hardening tests
+
+    func testOutboundHTTPPinsNonCanonicalNumericPublicIPv4() async throws {
+        // 134744072 == 8.8.8.8 (public), whereas 2130706433 == 127.0.0.1 (loopback)
+        let publicDecimalURL = try XCTUnwrap(URL(string: "https://134744072/dns-query"))
+        let overrideMap = try await OutboundHTTP.pinnedDestination(publicDecimalURL)
+        XCTAssertEqual(overrideMap["134744072"], "8.8.8.8")
+
+        let canonicalURL = try XCTUnwrap(URL(string: "https://8.8.8.8/dns-query"))
+        let canonicalOverride = try await OutboundHTTP.pinnedDestination(canonicalURL)
+        XCTAssertTrue(canonicalOverride.isEmpty)
+
+        let loopbackDecimalURL = try XCTUnwrap(URL(string: "http://2130706433/"))
+        do {
+            _ = try await OutboundHTTP.pinnedDestination(loopbackDecimalURL)
+            XCTFail("Loopback decimal IPv4 must be rejected")
+        } catch OutboundHTTP.RequestError.blockedInternalHost {
+            // Expected
+        }
+    }
+
+    func testVerifyEmailResistsAutomatedScannerPrefetchAndAcceptsPOSTConfirmation() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+
+        let rawToken = String(repeating: "a1b2", count: 16)
+        let hash = sha256Hex(rawToken)
+        let user = User(
+            username: "prefetchuser",
+            email: "prefetch@example.test",
+            passwordHash: try Bcrypt.hash("StrongPass!98765", cost: 4),
+            emailVerified: false
+        )
+        user.emailVerificationToken = hash
+        user.emailVerificationExpires = Date().addingTimeInterval(3600)
+        try await user.save(on: app.db)
+
+        // 1. Corporate mail-gateway prefetch (SafeLinks / Sec-Purpose: prefetch) does NOT consume the token.
+        try await app.test(.GET, "/auth/verify-email?token=\(rawToken)", beforeRequest: { req async throws in
+            req.headers.replaceOrAdd(name: "Sec-Purpose", value: "prefetch")
+            req.headers.replaceOrAdd(name: .userAgent, value: "Mozilla/5.0 Microsoft-SafeLinks/2.0")
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertTrue(res.body.string.contains("Confirm Email Address"))
+        })
+
+        let foundAfterPrefetch = try await User.find(user.id, on: app.db)
+        let afterPrefetch = try XCTUnwrap(foundAfterPrefetch)
+        XCTAssertFalse(afterPrefetch.emailVerified, "Automated link scanner must not burn single-use token")
+        XCTAssertNotNil(afterPrefetch.emailVerificationToken)
+
+        // 2. Explicit POST confirmation redeems the token once.
+        try await app.test(.POST, "/auth/verify-email", beforeRequest: { req async throws in
+            try req.content.encode(["token": rawToken], as: .urlEncodedForm)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertTrue(res.body.string.contains("Email verified"))
+        })
+
+        let foundVerified = try await User.find(user.id, on: app.db)
+        let verified = try XCTUnwrap(foundVerified)
+        XCTAssertTrue(verified.emailVerified)
+        XCTAssertNil(verified.emailVerificationToken)
+    }
+
+    func testRetentionUpdateRequiresRecentAuthentication() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+        app.post("_test", "stale-auth") { req -> HTTPStatus in
+            req.session.data["authenticatedAt"] = "0"
+            return .noContent
+        }
+
+        let cookie = try await registerAndLogin(app, username: "retstepup")
+        try await app.test(.POST, "/_test/stale-auth", beforeRequest: { req async throws in
+            req.headers.replaceOrAdd(name: .cookie, value: cookie)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .noContent)
+        })
+
+        try await app.test(.POST, "/auth/retention", beforeRequest: { req async throws in
+            req.headers.replaceOrAdd(name: .cookie, value: cookie)
+            try req.content.encode(["retentionDays": 365], as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .unauthorized)
+        })
+    }
+
+    func testSecurityTxtEndpointsServeRFC9116Policy() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+
+        for path in ["/security.txt", "/.well-known/security.txt"] {
+            try await app.test(.GET, path, afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                XCTAssertTrue(res.body.string.contains("Contact: mailto:"))
+                XCTAssertTrue(res.body.string.contains("Expires:"))
+            })
+        }
+    }
 }

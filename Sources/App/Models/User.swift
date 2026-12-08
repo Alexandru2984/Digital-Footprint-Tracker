@@ -193,6 +193,7 @@ extension User {
         let telegramChatID: String?
         let verboseAlerts: Bool
         let twoFactorEnabled: Bool
+        let recoveryCodesRemaining: Int?
         let emailVerified: Bool
     }
 
@@ -202,6 +203,18 @@ extension User {
         let telegramBotToken = try telegramBotToken
         let slackWebhookURL = try slackWebhookURL
         let telegramChatID = try telegramChatID
+        let remainingCodes: Int?
+        if totpEnabled {
+            if let raw = totpRecoveryCodes,
+               let data = raw.data(using: .utf8),
+               let hashes = try? JSONDecoder().decode([String].self, from: data) {
+                remainingCodes = hashes.count
+            } else {
+                remainingCodes = 0
+            }
+        } else {
+            remainingCodes = nil
+        }
         return Public(
             id: id,
             username: username,
@@ -216,6 +229,7 @@ extension User {
             telegramChatID: telegramChatID,
             verboseAlerts: verboseAlerts,
             twoFactorEnabled: totpEnabled,
+            recoveryCodesRemaining: remainingCodes,
             emailVerified: emailVerified
         )
     }

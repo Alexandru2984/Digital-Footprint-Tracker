@@ -13,7 +13,7 @@ const frontendDir = dirname(fileURLToPath(import.meta.url));
 const origin = 'https://swift.micutu.com';
 const siteName = 'Digital Footprint Tracker';
 // Bumped by hand when the guides' content changes; drives <lastmod>.
-const contentDate = '2026-11-14';
+const contentDate = '2026-12-07';
 
 const escapeHTML = text => String(text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -22,7 +22,7 @@ const jsonLD = data => JSON.stringify(data, null, 2).replace(/</g, '\\u003c');
 const nav = [
     ['email-lookup', 'Email'], ['username-search', 'Username'], ['domain-osint', 'Domain'],
     ['ip-lookup', 'IP'], ['phone-lookup', 'Phone'], ['data-breach-check', 'Breaches'],
-    ['sources', 'Sources'], ['how-it-works', 'How it works'], ['faq', 'FAQ'],
+    ['sources', 'Sources'], ['status', 'Status'], ['how-it-works', 'How it works'], ['faq', 'FAQ'],
 ];
 
 const sourceGroups = [
@@ -61,13 +61,14 @@ const sourceGroups = [
         ['Mixcloud', 'A DJ’s or show’s name, city, country and join date'],
         ['Wikipedia (Wikimedia)', 'The global account’s home wiki, whose language hints at the editor’s, registration date and edits'],
         ['Telegram, Hacker News, Steam', 'Public profiles'],
-        ['npm, PyPI, crates.io, Docker Hub', 'Published packages and images'],
+        ['Stack Exchange', 'Developer reputation, Stack Overflow profile, location, website and account age'],
+        ['npm, PyPI, crates.io, RubyGems, Docker Hub', 'Published packages, gems, crates and container images'],
     ]],
     ['Domain', [
         ['RDAP / WHOIS', 'Registrar, dates and, where not redacted, the registrant’s name, organisation, email and phone'],
         ['DNS', 'A, MX and TXT records, and the services the owner uses (Microsoft 365, Google Workspace, Atlassian, Stripe…)'],
         ['Certificate Transparency', 'Subdomains from issued certificates, and the other domains the same certificates name (crt.sh, with CertSpotter as fallback)'],
-        ['Passive DNS', 'Historical resolutions and further subdomains'],
+        ['Passive DNS & urlscan.io', 'Historical resolutions, observed live hosts, server banners, ASN and TLS issuers'],
         ['Homepage', 'The owner’s accounts marked rel=me, profile links, contact address, phone and author'],
         ['Microsoft 365 tenant', 'The organisation’s name, its tenant and identity provider, and the other domains Microsoft verified for the same owner'],
         ['Tracking IDs', 'The Google Analytics, Tag Manager, AdSense and Meta Pixel IDs the site embeds, and the other sites that embed the same ones (HackerTarget)'],
@@ -268,8 +269,8 @@ const pages = [
     },
     {
         slug: 'sources',
-        title: 'OSINT Sources — 45+ Data Sources Behind Every Scan',
-        description: 'The 45+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.',
+        title: 'OSINT Sources — 65+ Data Sources Behind Every Scan',
+        description: 'The 65+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.',
         h1: 'OSINT sources',
         lead: 'Every scan queries the sources that fit its input. Most are free and need no key; a few take an optional API key.',
         body: () => sourceGroups.map(([group, rows]) => `
@@ -279,8 +280,30 @@ const pages = [
 <tbody>
 ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(what)}</td></tr>`).join('\n')}
 </tbody></table></div>`).join('\n') + `
-<p>Each source is checked daily against a known account, and a source that starts failing is reported on the status page and backed off rather than slowing every scan.</p>`,
+<p>Each source is checked daily against a known account, and a source that starts failing is reported on the <a href="/status/">status page</a> and backed off rather than slowing every scan.</p>`,
         faq: [],
+    },
+    {
+        slug: 'status',
+        title: 'Live OSINT Source Status — Upstream Health & Latency',
+        description: 'Live operational status, average upstream response latency and daily canary checks across all 65+ OSINT data sources.',
+        h1: 'Live OSINT source status',
+        lead: 'Real-time operational health, average upstream latency and daily canary verification across every OSINT module.',
+        script: '/status.js',
+        body: `
+<section id="live-status-app" aria-live="polite">
+<p class="status-loading">Loading real-time OSINT source telemetry…</p>
+</section>
+<h2>How source health is measured</h2>
+<ul>
+<li><strong>Live circuit tracking</strong>: every uncached upstream call records whether the remote provider answered, rate-limited or timed out. If a source fails three consecutive live runs, the scanner opens a circuit breaker so broken providers never stall your scans.</li>
+<li><strong>Daily canary verification</strong>: once per day, sources with stable public reference records are tested silently to detect silent schema changes or parser breakage before users notice.</li>
+<li><strong>Privacy-safe telemetry</strong>: only aggregate module health and response latency are published here — scan targets, raw error payloads and internal credentials are never exposed.</li>
+</ul>`,
+        faq: [
+            ['What happens during a scan if one source is unavailable?', 'The scan continues normally across all remaining modules and explicitly lists any skipped unavailable sources on the result card so an empty answer is never mistaken for a clean bill of health.'],
+            ['What does "Ready (idle)" mean?', 'The module is configured and enabled, and has had zero failures since the service last restarted; its live latency appears as soon as an uncached scan exercises it.'],
+        ],
     },
     {
         slug: 'how-it-works',
@@ -349,18 +372,33 @@ const locales = {
     en: {
         lang: 'en', ogLocale: 'en_US', home: '/', homeLabel: 'Home', nav, navLabel: 'Guides',
         path: key => `/${key}/`, page: key => pages.find(page => page.slug === key),
-        cta: 'Run a free scan', how: 'How it works', questions: 'Questions', skip: 'Skip to content',
+        cta: 'Open in scanner', how: 'How it works', questions: 'Questions', skip: 'Skip to content',
+        inputLabel: 'Target email, username, domain, IP or phone',
+        defaultPlaceholder: 'email, username, domain, IP or +phone',
+        submitLabel: 'Scan target →',
         scanner: 'Scanner', privacy: 'Privacy', terms: 'Terms', acceptable: 'Acceptable use',
         tagline: 'privacy-first OSINT, no third-party scripts.', other: 'ro', otherLabel: 'Română',
     },
     ro: {
         lang: 'ro', ogLocale: 'ro_RO', home: '/ro/', homeLabel: 'Acasă', nav: roNav, navLabel: 'Ghiduri',
         path: key => `/ro/${roByKey.get(key).slug}/`, page: key => roByKey.get(key),
-        cta: 'Scanează gratuit', how: 'Cum funcționează', questions: 'Întrebări', skip: 'Sari la conținut',
+        cta: 'Deschide scanerul', how: 'Cum funcționează', questions: 'Întrebări', skip: 'Sari la conținut',
+        inputLabel: 'Email, username, domeniu, IP sau telefon de verificat',
+        defaultPlaceholder: 'email, username, domeniu, IP sau +telefon',
+        submitLabel: 'Verifică acum →',
         scanner: 'Scaner', privacy: 'Confidențialitate', terms: 'Termeni', acceptable: 'Utilizare acceptabilă',
         tagline: 'OSINT cu respect pentru confidențialitate, fără scripturi terțe.', other: 'en', otherLabel: 'English',
     },
 };
+
+function lookupForm(l, example) {
+    const ph = escapeHTML(example || l.defaultPlaceholder);
+    return `<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">${escapeHTML(l.inputLabel)}</label>
+<input id="guide-target-input" name="q" type="text" placeholder="${ph}" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">${escapeHTML(l.submitLabel)}</button>
+</form>`;
+}
 
 function header(l, current, otherPath) {
     return `<header class="site-header"><div class="wrap">
@@ -407,7 +445,7 @@ ${url ? `<meta property="og:type" content="${type}">
 <meta name="twitter:title" content="${escapeHTML(title)}">
 <meta name="twitter:description" content="${escapeHTML(description)}">
 <meta name="twitter:image" content="${origin}/og-image.png">
-` : ''}<link rel="stylesheet" href="/content.css?v=0">
+` : ''}<link rel="stylesheet" href="/content.css?v=0" integrity="sha384-0" crossorigin="anonymous">
 ${extra}</head>`;
 }
 
@@ -423,7 +461,7 @@ function renderGuide(lang, key) {
     let body = typeof page.body === 'function' ? page.body() : page.body;
     if (body === 'SOURCES') {
         body = sourceTable(roSourceGroups, 'Sursă', 'Ce dezvăluie')
-            + '\n<p>Fiecare sursă e verificată zilnic pe un cont cunoscut, iar o sursă care începe să pice e raportată și ocolită, în loc să încetinească fiecare scanare.</p>';
+            + '\n<p>Fiecare sursă e verificată zilnic pe un cont cunoscut, iar o sursă care începe să pice e raportată pe <a href="/ro/stare/">pagina de stare</a> și ocolită, în loc să încetinească fiecare scanare.</p>';
     }
     const graph = [
         { '@type': 'WebPage', '@id': url, url, name: page.title, description: page.description, inLanguage: l.lang,
@@ -449,13 +487,14 @@ ${header(l, key, other.path(key))}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="${l.home}">${l.homeLabel}</a> › ${escapeHTML(page.h1)}</nav>
 <h1>${escapeHTML(page.h1)}</h1>
 <p class="lead">${escapeHTML(page.lead)}</p>
-<div class="cta"><a class="button" href="${tryLink}">${l.cta}</a><a class="button secondary" href="${l.path('how-it-works')}">${l.how}</a></div>
+${lookupForm(l, page.example)}
+<div class="cta"><a class="button secondary" href="${tryLink}">${l.cta}</a><a class="button secondary" href="${l.path('how-it-works')}">${l.how}</a></div>
 ${body.trim()}
 ${page.faq.length ? `<h2>${l.questions}</h2>\n${page.faq.map(([q, a]) => `<details><summary>${escapeHTML(q)}</summary><p>${escapeHTML(a)}</p></details>`).join('\n')}` : ''}
 <div class="cta"><a class="button" href="${tryLink}">${l.cta}</a></div>
 </main>
 ${footer(l)}
-</body>
+${page.script ? `<script src="${page.script}?v=0" integrity="sha384-0" crossorigin="anonymous"></script>\n` : ''}</body>
 </html>
 `;
 }
@@ -492,7 +531,8 @@ ${header(l, '', '/')}
 <main id="main" class="wrap">
 <h1>${escapeHTML(roHome.h1)}</h1>
 <p class="lead">${escapeHTML(roHome.lead)}</p>
-<div class="cta"><a class="button" href="/">${l.cta}</a><a class="button secondary" href="${l.path('how-it-works')}">${l.how}</a></div>
+${lookupForm(l, 'nume@exemplu.ro')}
+<div class="cta"><a class="button secondary" href="/">${l.cta}</a><a class="button secondary" href="${l.path('how-it-works')}">${l.how}</a></div>
 <h2>Ce poți căuta</h2>
 <div class="cards">
 ${roPages.filter(page => page.example).map(page => `<div class="card"><h3><a href="${l.path(page.key)}">${escapeHTML(page.h1)}</a></h3><p>${escapeHTML(page.lead)}</p></div>`).join('\n')}
@@ -530,8 +570,8 @@ ${footer(l)}
 `);
 }
 
-const legal = [['privacy.html', '2026-11-02', 'yearly', '0.3'], ['terms.html', '2026-08-30', 'yearly', '0.3'],
-               ['acceptable-use.html', '2026-11-02', 'yearly', '0.3']];
+const legal = [['privacy.html', '2026-12-02', 'yearly', '0.3'], ['terms.html', '2026-12-02', 'yearly', '0.3'],
+               ['acceptable-use.html', '2026-12-02', 'yearly', '0.3']];
 const entry = (loc, lastmod, freq, priority, alternates = []) => `  <url>
     <loc>${loc}</loc>
 ${alternates.map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n')}${alternates.length ? '\n' : ''}    <lastmod>${lastmod}</lastmod>

@@ -20,6 +20,21 @@ func routes(_ app: Application) throws {
         return Response(status: .ok, headers: headers, body: .init(string: content))
     }
 
+    // Serve RFC 9116 vulnerability disclosure policy
+    @Sendable func serveSecurityTxt(_ req: Request) throws -> Response {
+        let txtPath = Environment.get("SECURITY_TXT_PATH")
+            ?? req.application.directory.workingDirectory + "frontend/security.txt"
+        guard FileManager.default.fileExists(atPath: txtPath),
+              let content = try? String(contentsOfFile: txtPath, encoding: .utf8) else {
+            throw Abort(.notFound)
+        }
+        var headers = HTTPHeaders()
+        headers.add(name: .contentType, value: "text/plain; charset=utf-8")
+        return Response(status: .ok, headers: headers, body: .init(string: content))
+    }
+    app.get("security.txt", use: serveSecurityTxt)
+    app.get(".well-known", "security.txt", use: serveSecurityTxt)
+
     let scanController = ScanController()
     try app.register(collection: scanController)
 
@@ -31,6 +46,9 @@ func routes(_ app: Application) throws {
 
     let twoFactorController = TwoFactorController()
     try app.register(collection: twoFactorController)
+
+    let webAuthnController = WebAuthnController()
+    try app.register(collection: webAuthnController)
 
     let userController = UserController()
     try app.register(collection: userController)

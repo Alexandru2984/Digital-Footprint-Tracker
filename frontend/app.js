@@ -79,13 +79,18 @@
         document.getElementById('type-filter-btn').addEventListener('click', (e) => {
             e.stopPropagation();
             buildTypeFilterDropdown();
-            document.getElementById('type-filter-dropdown').classList.toggle('hidden');
+            const dd = document.getElementById('type-filter-dropdown');
+            dd.classList.toggle('hidden');
+            document.getElementById('type-filter-btn').setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
 
         document.addEventListener('click', () => {
             document.getElementById('type-filter-dropdown').classList.add('hidden');
+            document.getElementById('type-filter-btn')?.setAttribute('aria-expanded', 'false');
             document.getElementById('sort-dropdown').classList.add('hidden');
+            document.getElementById('sort-btn')?.setAttribute('aria-expanded', 'false');
             document.getElementById('async-export-dropdown')?.classList.add('hidden');
+            document.getElementById('async-export-btn')?.setAttribute('aria-expanded', 'false');
         });
 
         // Sort logic
@@ -110,7 +115,9 @@
 
         document.getElementById('sort-btn').addEventListener('click', (e) => {
             e.stopPropagation();
-            document.getElementById('sort-dropdown').classList.toggle('hidden');
+            const dd = document.getElementById('sort-dropdown');
+            dd.classList.toggle('hidden');
+            document.getElementById('sort-btn').setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
 
         document.querySelectorAll('.sort-opt').forEach(btn => {
@@ -127,6 +134,7 @@
                     sortBtn.classList.add('text-slate-400');
                 }
                 document.getElementById('sort-dropdown').classList.add('hidden');
+                sortBtn.setAttribute('aria-expanded', 'false');
                 reRenderGrid();
             });
         });
@@ -163,24 +171,35 @@
             URL.revokeObjectURL(url);
         });
 
-        // Live input-type badge: shows EMAIL, USERNAME, DOMAIN, or PHONE as the user types.
-        input.addEventListener('input', () => {
-            const val = input.value.trim();
-            if (!val) { inputTypeBadge.classList.add('hidden'); return; }
-            inputTypeBadge.classList.remove('hidden');
+        // Live input-type badge: shows EMAIL, IP, DOMAIN, PHONE, or USERNAME as the user types.
+        function classifyTargetBadge(raw) {
+            const val = String(raw || '').trim();
+            if (!val) return null;
             if (val.includes('@')) {
-                inputTypeLabel.textContent = 'EMAIL';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-blue-900/60 text-blue-300 border border-blue-700';
-            } else if (/^\+?[0-9]{7,15}$/.test(val)) {
-                inputTypeLabel.textContent = 'PHONE';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-purple-900/60 text-purple-300 border border-purple-700';
-            } else if (/^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/.test(val) || /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(val)) {
-                inputTypeLabel.textContent = 'DOMAIN';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-yellow-900/60 text-yellow-300 border border-yellow-700';
-            } else {
-                inputTypeLabel.textContent = 'USERNAME';
-                inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide bg-brand-900/60 text-brand-400 border border-brand-700';
+                return ['EMAIL', 'bg-blue-900/60 text-blue-300 border border-blue-700'];
             }
+            const ipv4Match = val.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+            if (ipv4Match && ipv4Match.slice(1).every(n => Number(n) <= 255)) {
+                return ['IPv4', 'bg-amber-900/60 text-amber-300 border border-amber-700'];
+            }
+            if (val.includes(':') && /^[0-9a-fA-F:]+$/.test(val)) {
+                return ['IPv6', 'bg-amber-900/60 text-amber-300 border border-amber-700'];
+            }
+            const phoneNorm = val.replace(/[\s\-().]/g, '');
+            if (/^\+?[0-9]{7,15}$/.test(phoneNorm) && (val.startsWith('+') || phoneNorm.length >= 9)) {
+                return ['PHONE', 'bg-purple-900/60 text-purple-300 border border-purple-700'];
+            }
+            if (/^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(val)) {
+                return ['DOMAIN', 'bg-yellow-900/60 text-yellow-300 border border-yellow-700'];
+            }
+            return ['USERNAME', 'bg-brand-900/60 text-brand-400 border border-brand-700'];
+        }
+        input.addEventListener('input', () => {
+            const classified = classifyTargetBadge(input.value);
+            if (!classified) { inputTypeBadge.classList.add('hidden'); return; }
+            inputTypeBadge.classList.remove('hidden');
+            inputTypeLabel.textContent = classified[0];
+            inputTypeLabel.className = 'text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wide ' + classified[1];
         });
 
         function logStatus(text, cssClass = null) {
@@ -216,8 +235,19 @@
 
         copyScanIdBtn.addEventListener('click', () => copyToClipboard(scanIdDisplay.textContent, copyScanIdBtn));
 
+        let scanElapsedTimer = null;
+        let scanStartedEpoch = 0;
+
         function setScanningState(isScanning) {
+            clearInterval(scanElapsedTimer);
+            scanElapsedTimer = null;
+            const elapsedEl = document.getElementById('scan-elapsed-label');
             if (isScanning) {
+                scanStartedEpoch = Date.now();
+                if (elapsedEl) elapsedEl.textContent = '0s';
+                scanElapsedTimer = setInterval(() => {
+                    if (elapsedEl) elapsedEl.textContent = Math.max(0, Math.floor((Date.now() - scanStartedEpoch) / 1000)) + 's';
+                }, 1000);
                 scanBtn.disabled = true;
                 input.disabled = true;
                 btnText.textContent = 'SCANNING...';
@@ -234,6 +264,16 @@
                 document.getElementById('scan-progress').classList.add('hidden');
             }
         }
+
+        document.getElementById('stop-scan-btn')?.addEventListener('click', () => {
+            activeScanToken = Symbol();
+            if (activeEventSource) {
+                activeEventSource.close();
+                activeEventSource = null;
+            }
+            setScanningState(false);
+            logStatus('Live stream stopped by user. Partial findings remain below.', 'text-yellow-400');
+        });
 
         function resetResultsView() {
             if (activeEventSource) {
@@ -256,7 +296,22 @@
             resultsPanel.classList.add('hidden');
             resultsGrid.innerHTML = '';
             emptyState.classList.add('hidden');
+            const riskBadge = document.getElementById('risk-score-badge');
+            if (riskBadge) riskBadge.classList.add('hidden');
+            const diffBanner = document.getElementById('exposure-diff-banner');
+            if (diffBanner) { diffBanner.classList.add('hidden'); diffBanner.replaceChildren(); }
+            const historyCard = document.getElementById('risk-history-card');
+            if (historyCard) { historyCard.classList.add('hidden'); historyCard.replaceChildren(); }
+            const identityPanel = document.getElementById('identity-panel');
+            if (identityPanel) { identityPanel.classList.add('hidden'); identityPanel.replaceChildren(); }
+            const scorecards = document.getElementById('posture-scorecards');
+            if (scorecards) { scorecards.classList.add('hidden'); scorecards.replaceChildren(); }
+            const preflightCard = document.getElementById('preflight-card');
+            if (preflightCard) preflightCard.classList.add('hidden');
+            const filterSummary = document.getElementById('results-filter-summary');
+            if (filterSummary) filterSummary.classList.add('hidden');
             renderUnavailableSources([]);
+            renderSkippedChecks(null);
             switchResultsTab('results');
         }
 
@@ -334,34 +389,39 @@
             card.className = 'bg-dark-800 border border-dark-700 rounded-xl overflow-hidden shadow-lg transition-transform hover:scale-[1.01] hover:border-brand-500/50';
 
             card.innerHTML = `
-                <div class="px-4 py-3 bg-dark-900 border-b border-dark-700 flex justify-between items-center">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span>
-                        <span class="js-source font-bold text-slate-200"></span>
+                <div class="px-4 py-3 bg-dark-900 border-b border-dark-700 flex justify-between items-center gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
+                        <span class="js-source font-bold text-slate-200 truncate"></span>
                     </div>
-                    <span class="js-type text-xs px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 border border-dark-600"></span>
+                    <span class="js-type text-xs px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 border border-dark-600 shrink-0"></span>
                 </div>
                 <div class="p-4">
-                    <div class="flex justify-between items-end mb-4">
-                        <div>
-                            <p class="text-xs text-slate-500 mb-1">CONFIDENCE SCORE</p>
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-3">
+                        <div class="shrink-0">
+                            <p class="text-[10px] text-slate-500 mb-0.5 uppercase tracking-wide">CONFIDENCE</p>
                             <p class="js-score text-xl font-bold"></p>
                         </div>
-                        <div class="text-right">
-                            <p class="text-xs text-slate-500 mb-1">MATCH DATA</p>
+                        <div class="sm:text-right min-w-0">
+                            <p class="text-[10px] text-slate-500 mb-0.5 uppercase tracking-wide">MATCH DATA</p>
                             <p class="js-raw-data text-sm text-white break-all"></p>
                         </div>
                     </div>
-                    <div class="mt-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <p class="text-xs text-slate-500">RAW JSON OUTPUT</p>
-                            <button class="js-copy-json text-xs text-slate-500 hover:text-brand-500 transition-colors" title="Copy JSON">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <div class="js-pivot-bar hidden flex-wrap items-center gap-1.5 mb-2"></div>
+                    <div class="mt-3 border-t border-dark-700 pt-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] text-slate-500 uppercase tracking-wide">Structured Finding</span>
+                            <button type="button" class="js-copy-json min-h-6 px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 hover:text-brand-400 text-xs transition-colors inline-flex items-center gap-1" title="Copy JSON" aria-label="Copy finding JSON">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                                <span>Copy</span>
                             </button>
                         </div>
-                        <div class="bg-[#0b1120] rounded-sm p-3 text-xs text-brand-500 border border-dark-900">
-                            <pre class="whitespace-pre-wrap break-all"><code class="js-json"></code></pre>
-                        </div>
+                        <details class="mt-1">
+                            <summary class="min-h-6 cursor-pointer select-none text-xs text-slate-400 hover:text-slate-200 py-0.5">Raw JSON payload</summary>
+                            <div class="mt-2 bg-dark-900 rounded-sm p-3 text-xs text-brand-400 border border-dark-700">
+                                <pre class="whitespace-pre-wrap break-all"><code class="js-json"></code></pre>
+                            </div>
+                        </details>
                     </div>
                 </div>
             `;
@@ -375,10 +435,12 @@
             scoreEl.textContent = (score * 100).toFixed(0) + '%';
             scoreEl.classList.add(score < 0.5 ? 'text-red-500' : score < 0.8 ? 'text-yellow-500' : 'text-green-500');
 
-            renderRawData(card.querySelector('.js-raw-data'), result.rawData);
+            renderRawData(card.querySelector('.js-raw-data'), String(result.rawData || ''));
             const jsonStr = JSON.stringify(result, null, 2);
             card.querySelector('.js-json').textContent = jsonStr;
-            card.querySelector('.js-copy-json').addEventListener('click', function() {
+            card.querySelector('.js-copy-json').addEventListener('click', function(ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
                 copyToClipboard(jsonStr, this);
             });
 
@@ -388,32 +450,28 @@
             if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (e) { meta = null; } }
             meta = (meta && typeof meta === 'object') ? meta : {};
 
-            // "Inferred" badge: a derived candidate (e.g. a username pivoted from
-            // an email local-part) carries a provenance marker.
+            // "Inferred" badge: a derived candidate carries a provenance marker.
             const derived = !!meta.derivedFrom || /^\[via /.test(result.rawData || '');
             if (derived) {
                 const badge = document.createElement('span');
-                // Inline styles: the compiled tailwind.css is purged, so new
-                // utility classes (amber, arbitrary sizes) would not exist.
-                badge.style.cssText = 'margin-left:8px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.35);';
+                badge.className = 'ml-1 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-dark-700 border border-dark-600 text-amber-400 shrink-0';
                 badge.textContent = 'inferred';
                 badge.title = (typeof meta.derivedFrom === 'string') ? meta.derivedFrom : 'Derived from another identifier';
                 card.querySelector('.js-source').insertAdjacentElement('afterend', badge);
             }
 
-            // Metadata chips for the salient structured fields (XSS-safe: values
-            // set via text nodes only).
+            // Metadata chips (theme-aware classes for both Dark and Light WCAG AA contrast).
             const chipKeys = Object.keys(meta).filter(k => k !== 'derivedFrom');
             if (chipKeys.length) {
                 const chips = document.createElement('div');
-                chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;';
+                chips.className = 'flex flex-wrap gap-1.5 mb-3';
                 chipKeys.slice(0, 8).forEach(k => {
                     const v = meta[k];
                     if (v === null || v === undefined || v === '') return;
                     const chip = document.createElement('span');
-                    chip.style.cssText = 'font-size:11px;padding:1px 8px;border-radius:4px;background:#1f2937;border:1px solid #374151;color:#cbd5e1;';
+                    chip.className = 'text-[11px] px-2 py-0.5 rounded-sm bg-dark-900 border border-dark-700 text-slate-200 break-all';
                     const key = document.createElement('span');
-                    key.style.color = '#8492a6';
+                    key.className = 'text-slate-400';
                     key.textContent = k + ': ';
                     chip.appendChild(key);
                     chip.appendChild(document.createTextNode(String(v).slice(0, 60)));
@@ -421,6 +479,38 @@
                 });
                 const body = card.querySelector('.p-4');
                 if (body && chips.childNodes.length) body.insertBefore(chips, body.firstChild);
+            }
+
+            // One-click Pivot buttons for discovered identifiers different from the current scan target.
+            const currentTarget = String((lastScanData && lastScanData.input) || input.value || '').trim().toLowerCase();
+            const pivotCandidates = [];
+            for (const key of ['email', 'subdomain', 'domain', 'ip', 'username']) {
+                const rawVal = meta[key];
+                if (!rawVal || typeof rawVal !== 'string') continue;
+                const clean = rawVal.trim();
+                if (!clean || clean.length > 120 || clean.toLowerCase() === currentTarget) continue;
+                if (!/^[A-Za-z0-9@._+\-]+$/.test(clean)) continue;
+                if (!pivotCandidates.includes(clean)) pivotCandidates.push(clean);
+            }
+            const pivotBar = card.querySelector('.js-pivot-bar');
+            if (pivotBar && pivotCandidates.length) {
+                pivotBar.classList.remove('hidden');
+                pivotBar.classList.add('flex');
+                pivotCandidates.slice(0, 3).forEach(targetVal => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'min-h-6 px-2 py-0.5 rounded-sm bg-dark-900 hover:bg-dark-700 border border-dark-600 text-[10px] text-brand-400 font-mono transition-colors';
+                    btn.textContent = 'Pivot: ' + (targetVal.length > 28 ? targetVal.slice(0, 27) + '…' : targetVal) + ' →';
+                    btn.title = 'Load ' + targetVal + ' into the scanner';
+                    btn.addEventListener('click', () => {
+                        input.value = targetVal;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        input.focus();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        showToast('Target loaded: ' + targetVal + ' — press Enter or Initiate Scan');
+                    });
+                    pivotBar.appendChild(btn);
+                });
             }
 
             return card;
@@ -537,13 +627,12 @@
             const removals = (delta.closedPorts || []).reduce((n, h) => n + (h.ports || []).length, 0)
                 + (delta.resolvedCVEs || []).length + (delta.removedSubdomains || []).length + better.length;
 
-            banner.innerHTML = '';
-            // Worsening = red/amber accent; only improvements/none = green.
-            const accent = additions > 0 ? '#f59e0b' : '#10b981';
-            banner.style.cssText = 'background:' + accent + '14;border:1px solid ' + accent + '55;border-radius:12px;padding:12px 14px;';
+            banner.replaceChildren();
+            banner.style.cssText = '';
+            banner.className = 'bg-dark-800 border rounded-xl p-3.5 ' + (additions > 0 ? 'border-amber-700/60' : 'border-brand-500/40');
 
             const head = document.createElement('div');
-            head.style.cssText = 'font-weight:700;color:#e2e8f0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+            head.className = 'font-bold text-sm text-white flex items-center gap-2 flex-wrap';
             const when = d.previous && d.previous.scannedAt ? formatRelativeDate(new Date(d.previous.scannedAt * 1000)) : 'previous scan';
             head.textContent = additions > 0
                 ? '⚠ Attack-surface changes since ' + when
@@ -551,22 +640,280 @@
             banner.appendChild(head);
 
             const list = document.createElement('div');
-            list.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin-top:8px;font-size:13px;';
-            const line = (text, color) => {
-                const el = document.createElement('div'); el.style.cssText = 'color:' + (color || '#cbd5e1') + ';word-break:break-word;'; el.textContent = text; list.appendChild(el);
+            list.className = 'flex flex-col gap-1 mt-2 text-xs';
+            const line = (text, cls) => {
+                const el = document.createElement('div');
+                el.className = 'break-words ' + (cls || 'text-slate-300');
+                el.textContent = text;
+                list.appendChild(el);
             };
-            (delta.newPorts || []).forEach(h => line('🔓 New ports — ' + h.ip + ': ' + (h.ports || []).join(', '), '#fca5a5'));
-            if ((delta.newCVEs || []).length) line('🐛 New CVEs — ' + delta.newCVEs.slice(0, 6).join(', ') + (delta.newCVEs.length > 6 ? ' +' + (delta.newCVEs.length - 6) : ''), '#fca5a5');
-            if ((delta.newSubdomains || []).length) line('🌐 New subdomains — ' + delta.newSubdomains.slice(0, 8).join(', ') + (delta.newSubdomains.length > 8 ? ' +' + (delta.newSubdomains.length - 8) : ''), '#fcd34d');
-            worse.forEach(g => line('📉 ' + g.domain + ' posture ' + g.from + '→' + g.to, '#fca5a5'));
-            // Improvements, secondary.
-            (delta.closedPorts || []).forEach(h => line('✓ Closed ports — ' + h.ip + ': ' + (h.ports || []).join(', '), '#86efac'));
-            if ((delta.resolvedCVEs || []).length) line('✓ Resolved CVEs — ' + delta.resolvedCVEs.slice(0, 6).join(', '), '#86efac');
-            if ((delta.removedSubdomains || []).length) line('✓ Removed subdomains — ' + delta.removedSubdomains.slice(0, 8).join(', '), '#86efac');
-            better.forEach(g => line('📈 ' + g.domain + ' posture ' + (g.from || '?') + '→' + g.to, '#86efac'));
+            (delta.newPorts || []).forEach(h => line('🔓 New ports — ' + h.ip + ': ' + (h.ports || []).join(', '), 'text-red-400'));
+            if ((delta.newCVEs || []).length) line('🐛 New CVEs — ' + delta.newCVEs.slice(0, 6).join(', ') + (delta.newCVEs.length > 6 ? ' +' + (delta.newCVEs.length - 6) : ''), 'text-red-400');
+            if ((delta.newSubdomains || []).length) line('🌐 New subdomains — ' + delta.newSubdomains.slice(0, 8).join(', ') + (delta.newSubdomains.length > 8 ? ' +' + (delta.newSubdomains.length - 8) : ''), 'text-amber-400');
+            worse.forEach(g => line('📉 ' + g.domain + ' posture ' + g.from + '→' + g.to, 'text-red-400'));
+            (delta.closedPorts || []).forEach(h => line('✓ Closed ports — ' + h.ip + ': ' + (h.ports || []).join(', '), 'text-green-400'));
+            if ((delta.resolvedCVEs || []).length) line('✓ Resolved CVEs — ' + delta.resolvedCVEs.slice(0, 6).join(', '), 'text-green-400');
+            if ((delta.removedSubdomains || []).length) line('✓ Removed subdomains — ' + delta.removedSubdomains.slice(0, 8).join(', '), 'text-green-400');
+            better.forEach(g => line('📈 ' + g.domain + ' posture ' + (g.from || '?') + '→' + g.to, 'text-green-400'));
 
             if (list.children.length) banner.appendChild(list);
             banner.classList.remove('hidden');
+        }
+
+        function loadRiskHistory(scanID) {
+            const card = document.getElementById('risk-history-card');
+            if (!card || !scanID) return;
+            card.classList.add('hidden');
+            card.replaceChildren();
+            fetch('/api/scans/' + encodeURIComponent(scanID) + '/history', { credentials: 'include' })
+                .then(r => r.ok ? r.json() : null)
+                .then(payload => {
+                    if (payload && Array.isArray(payload.points) && payload.points.length >= 2) {
+                        renderRiskHistory(card, payload);
+                    }
+                })
+                .catch(() => {});
+        }
+
+        function renderRiskHistory(card, payload) {
+            const points = payload.points;
+            const currentIdx = points.findIndex(p => String(p.scanID).toLowerCase() === String(payload.currentScanID).toLowerCase());
+            const activeIdx = currentIdx >= 0 ? currentIdx : points.length - 1;
+            const currentPt = points[activeIdx];
+            const prevPt = activeIdx > 0 ? points[activeIdx - 1] : points[0];
+            const delta = Number(currentPt.riskScore || 0) - Number(prevPt.riskScore || 0);
+
+            card.replaceChildren();
+            card.className = 'bg-dark-800 border border-dark-700 rounded-xl p-3.5';
+
+            const top = document.createElement('div');
+            top.className = 'flex flex-wrap items-center justify-between gap-2 mb-2';
+
+            const titleWrap = document.createElement('div');
+            titleWrap.className = 'flex flex-wrap items-center gap-2';
+            const titleEl = document.createElement('span');
+            titleEl.className = 'text-xs font-bold text-white uppercase tracking-wide';
+            titleEl.textContent = '📈 Historical Risk Trend (' + points.length + ' scans)';
+            titleWrap.appendChild(titleEl);
+
+            const deltaBadge = document.createElement('span');
+            if (delta > 0) {
+                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-red-700/60 text-red-400';
+                deltaBadge.textContent = '↑ +' + delta + ' pts vs previous';
+            } else if (delta < 0) {
+                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-brand-500/50 text-brand-400';
+                deltaBadge.textContent = '↓ −' + Math.abs(delta) + ' pts vs previous';
+            } else {
+                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-dark-600 text-slate-300';
+                deltaBadge.textContent = '= 0 pts vs previous';
+            }
+            titleWrap.appendChild(deltaBadge);
+            top.appendChild(titleWrap);
+
+            if (prevPt && String(prevPt.scanID) !== String(currentPt.scanID)) {
+                const cmpBtn = document.createElement('button');
+                cmpBtn.type = 'button';
+                cmpBtn.id = 'history-compare-prev-btn';
+                cmpBtn.className = 'min-h-6 text-[11px] px-2.5 py-1 bg-dark-700 hover:bg-dark-600 border border-dark-600 text-slate-200 rounded-sm transition-colors font-semibold';
+                cmpBtn.textContent = '⇄ Compare with previous';
+                cmpBtn.addEventListener('click', () => openDiffModal(String(prevPt.scanID), String(currentPt.scanID)));
+                top.appendChild(cmpBtn);
+            }
+            card.appendChild(top);
+
+            // Accessible SVG sparkline
+            const NS = 'http://www.w3.org/2000/svg';
+            const W = 360;
+            const H = 64;
+            const padX = 16;
+            const padY = 10;
+            const svg = document.createElementNS(NS, 'svg');
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+            svg.setAttribute('role', 'img');
+            svg.setAttribute(
+                'aria-label',
+                `Historical risk score trend across ${points.length} scans: from ${points[0].riskScore} to ${currentPt.riskScore} out of 100`
+            );
+            svg.setAttribute('class', 'w-full h-16 bg-dark-900 border border-dark-700 rounded-lg');
+
+            const coords = points.map((pt, idx) => {
+                const x = points.length === 1
+                    ? W / 2
+                    : padX + (idx / (points.length - 1)) * (W - padX * 2);
+                const clamped = Math.max(0, Math.min(100, Number(pt.riskScore || 0)));
+                const y = (H - padY) - (clamped / 100) * (H - padY * 2);
+                return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), pt };
+            });
+
+            // Midline guide (50/100)
+            const guide = document.createElementNS(NS, 'line');
+            guide.setAttribute('x1', String(padX));
+            guide.setAttribute('x2', String(W - padX));
+            guide.setAttribute('y1', String(H / 2));
+            guide.setAttribute('y2', String(H / 2));
+            guide.setAttribute('stroke', '#334155');
+            guide.setAttribute('stroke-dasharray', '3 3');
+            guide.setAttribute('stroke-width', '1');
+            svg.appendChild(guide);
+
+            const polyPoints = coords.map(c => `${c.x},${c.y}`).join(' ');
+            const polyline = document.createElementNS(NS, 'polyline');
+            polyline.setAttribute('fill', 'none');
+            polyline.setAttribute('stroke', '#10b981');
+            polyline.setAttribute('stroke-width', '2.2');
+            polyline.setAttribute('stroke-linecap', 'round');
+            polyline.setAttribute('stroke-linejoin', 'round');
+            polyline.setAttribute('points', polyPoints);
+            svg.appendChild(polyline);
+
+            coords.forEach((c, idx) => {
+                const dot = document.createElementNS(NS, 'circle');
+                const isCurrent = idx === activeIdx;
+                dot.setAttribute('cx', String(c.x));
+                dot.setAttribute('cy', String(c.y));
+                dot.setAttribute('r', isCurrent ? '4.5' : '3');
+                dot.setAttribute('fill', isCurrent ? '#34d399' : '#0f172a');
+                dot.setAttribute('stroke', '#10b981');
+                dot.setAttribute('stroke-width', '2');
+                svg.appendChild(dot);
+            });
+            card.appendChild(svg);
+
+            // Interactive scan history chips (click any older point to compare against current)
+            const chips = document.createElement('div');
+            chips.className = 'flex flex-wrap items-center gap-1.5 mt-2';
+            points.slice(-6).forEach(pt => {
+                const isCurrent = String(pt.scanID).toLowerCase() === String(currentPt.scanID).toLowerCase();
+                const shortDate = pt.scannedAt
+                    ? new Date(pt.scannedAt * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                    : 'Scan';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'min-h-6 text-[10px] font-mono px-2 py-0.5 rounded-sm border transition-colors ' + (
+                    isCurrent
+                        ? 'bg-brand-600 border-brand-500 text-white font-bold cursor-default'
+                        : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
+                );
+                btn.textContent = shortDate + ' · ' + pt.riskScore + '/100' + (isCurrent ? ' (current)' : '');
+                if (!isCurrent) {
+                    btn.title = 'Compare this historical scan with the current scan';
+                    btn.addEventListener('click', () => openDiffModal(String(pt.scanID), String(currentPt.scanID)));
+                } else {
+                    btn.disabled = true;
+                }
+                chips.appendChild(btn);
+            });
+            card.appendChild(chips);
+            card.classList.remove('hidden');
+        }
+
+        function renderPostureScorecards(scanData) {
+            const container = document.getElementById('posture-scorecards');
+            if (!container) return;
+            const results = (scanData && scanData.results) || [];
+            if (!results.length) {
+                container.classList.add('hidden');
+                container.replaceChildren();
+                return;
+            }
+            const parseMeta = r => {
+                if (!r || !r.metadata) return {};
+                if (typeof r.metadata === 'object') return r.metadata;
+                try { return JSON.parse(r.metadata) || {}; } catch (_) { return {}; }
+            };
+
+            let mailGrade = null;
+            let webGrade = null;
+            let breachCount = 0;
+            let accountCount = 0;
+            let infraSignals = 0;
+
+            for (const r of results) {
+                const t = String(r.type || '').toLowerCase();
+                const m = parseMeta(r);
+                if ((r.source === 'MailSecurity' || t === 'email_spoofable' || t === 'email_auth_ok') && m.grade) {
+                    mailGrade = String(m.grade);
+                }
+                if (r.source === 'WebPosture' && t === 'security_headers' && m.grade) {
+                    webGrade = String(m.grade);
+                }
+                if ((t.includes('breach') && t !== 'breach_check') || t.includes('leak') || t.includes('credential') || t.includes('paste')) {
+                    breachCount++;
+                }
+                if (t.includes('account') || t.includes('profile') || t.includes('social')) {
+                    accountCount++;
+                }
+                if (t.includes('subdomain') || t.includes('port') || t.includes('cve') || t === 'exposed_file' || t.includes('certificate')) {
+                    infraSignals++;
+                }
+            }
+
+            const gradeTone = g => {
+                if (!g) return 'text-slate-400';
+                if (g === 'A' || g === 'B') return 'text-green-400';
+                if (g === 'C') return 'text-yellow-400';
+                return 'text-red-400';
+            };
+
+            const cards = [
+                {
+                    label: 'MAIL SECURITY',
+                    value: mailGrade ? ('Grade ' + mailGrade) : '—',
+                    sub: mailGrade ? 'SPF / DMARC / DKIM' : 'No custom domain graded',
+                    tone: gradeTone(mailGrade),
+                    onClick: () => {
+                        const s = document.getElementById('results-search-input');
+                        if (s) { s.value = mailGrade ? 'MailSecurity' : ''; reRenderGrid(); }
+                    }
+                },
+                {
+                    label: 'WEB HEADERS',
+                    value: webGrade ? ('Grade ' + webGrade) : '—',
+                    sub: webGrade ? 'HSTS / CSP / Frame' : 'Domain check only',
+                    tone: gradeTone(webGrade),
+                    onClick: () => {
+                        const s = document.getElementById('results-search-input');
+                        if (s) { s.value = webGrade ? 'WebPosture' : ''; reRenderGrid(); }
+                    }
+                },
+                {
+                    label: 'BREACHES & LEAKS',
+                    value: String(breachCount),
+                    sub: breachCount > 0 ? 'Click to filter exposures' : 'Zero known breaches',
+                    tone: breachCount > 0 ? 'text-red-400' : 'text-green-400',
+                    onClick: () => {
+                        const s = document.getElementById('results-search-input');
+                        if (s) { s.value = breachCount > 0 ? 'breach' : ''; reRenderGrid(); }
+                    }
+                },
+                {
+                    label: 'FOOTPRINT & SURFACE',
+                    value: `${accountCount} accts · ${infraSignals} infra`,
+                    sub: infraSignals > 0 ? 'Open Attack Surface →' : 'Open Identity Graph →',
+                    tone: 'text-brand-400',
+                    onClick: () => switchResultsTab(infraSignals > 0 ? 'surface' : 'graph')
+                },
+            ];
+
+            container.replaceChildren();
+            for (const c of cards) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'js-scorecard text-left bg-dark-800 hover:bg-dark-700 border border-dark-700 rounded-xl p-3 transition-colors';
+                const top = document.createElement('p');
+                top.className = 'text-[10px] text-slate-400 uppercase tracking-wider font-bold';
+                top.textContent = c.label;
+                const val = document.createElement('p');
+                val.className = 'text-base sm:text-lg font-bold mt-0.5 truncate ' + c.tone;
+                val.textContent = c.value;
+                const sub = document.createElement('p');
+                sub.className = 'text-[10px] text-slate-500 mt-0.5 truncate';
+                sub.textContent = c.sub;
+                btn.append(top, val, sub);
+                btn.addEventListener('click', c.onClick);
+                container.appendChild(btn);
+            }
+            container.classList.remove('hidden');
         }
 
         // Fetches and renders the synthesized identity profile for a scan.
@@ -1018,8 +1365,10 @@
             }
 
             reRenderGrid();
+            renderPostureScorecards(data);
             loadIdentity(data.scanID);
             loadExposureDiff(data.scanID);
+            loadRiskHistory(data.scanID);
             if (remember) saveToHistory(data.scanID, data.input, data.results ? data.results.length : 0);
             // Refresh graph / surface if the user has that tab open.
             if (activeResultsTab === 'graph') renderD3Graph(data);
@@ -1147,16 +1496,28 @@
                         resultsGrid.classList.add('hidden');
                     }
                     renderUnavailableSources(info.unavailableSources);
-                    // Fetch full scan data for export/share/history.
+                    // Fetch full scan data for export/share/history and post-scan enrichments.
                     fetch('/api/results/' + encodeURIComponent(scanID))
                         .then(r => r.json())
                         .then(d => {
                             lastScanData = d;
+                            renderSkippedChecks(d);
+                            const ageEl = document.getElementById('scan-age-display');
+                            if (ageEl && d.completedAt) {
+                                ageEl.textContent = 'Scanned ' + formatRelativeDate(new Date(d.completedAt * 1000));
+                                ageEl.classList.remove('hidden');
+                            }
+                            reRenderGrid();
+                            renderPostureScorecards(d);
+                            if (activeResultsTab === 'graph') renderD3Graph(d);
+                            if (activeResultsTab === 'surface') renderAttackSurface(d);
                             saveToHistory(d.scanID, d.input, d.results ? d.results.length : 0);
                         })
                         .catch(() => {});
-                    // Synthesized identity profile (after the pivot round settles).
+                    // Synthesized identity profile & exposure diff.
                     loadIdentity(scanID);
+                    loadExposureDiff(scanID);
+                    loadRiskHistory(scanID);
                 } catch (_) {}
             });
 
@@ -1368,6 +1729,7 @@
         const confFilterLabel = document.getElementById('conf-filter-label');
         confidenceFilterBtn.addEventListener('click', () => {
             confidenceFilterActive = !confidenceFilterActive;
+            confidenceFilterBtn.setAttribute('aria-pressed', String(confidenceFilterActive));
             if (confidenceFilterActive) {
                 confidenceFilterBtn.classList.add('border-green-500/50', 'text-green-400');
                 confidenceFilterBtn.classList.remove('text-slate-400');
@@ -1432,6 +1794,16 @@
             if (!lastScanData) return;
             const a = document.createElement('a');
             a.href = '/api/export/' + encodeURIComponent(lastScanData.scanID) + '/graph';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        });
+
+        // ─── EXPORT STIX 2.1 ──────────────────────────────────────────────────────
+        document.getElementById('export-stix-btn')?.addEventListener('click', () => {
+            if (!lastScanData) return;
+            const a = document.createElement('a');
+            a.href = '/api/export/' + encodeURIComponent(lastScanData.scanID) + '/stix';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -1604,7 +1976,7 @@
             try {
                 const body = { expiresIn: parseInt(expiresIn, 10) };
                 if (password) body.password = password;
-                const resp = await fetch('/api/scans/' + lastScanData.scanID + '/share', {
+                const resp = await fetch('/api/scans/' + encodeURIComponent(lastScanData.scanID) + '/share', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     credentials: 'include',
@@ -1659,8 +2031,97 @@
             const panel = document.getElementById('advanced-panel');
             const chevron = document.getElementById('advanced-chevron');
             panel.classList.toggle('hidden');
-            chevron.style.transform = panel.classList.contains('hidden') ? '' : 'rotate(180deg)';
+            const open = !panel.classList.contains('hidden');
+            document.getElementById('advanced-toggle-btn').setAttribute('aria-expanded', String(open));
+            chevron.style.transform = open ? 'rotate(180deg)' : '';
         });
+
+        async function runScanPreflight() {
+            const card = document.getElementById('preflight-card');
+            if (!card) return;
+            const rawTarget = input.value.trim();
+            if (!rawTarget) {
+                card.classList.remove('hidden');
+                card.textContent = 'Enter a target above first to preview eligible OSINT checks and privacy scope.';
+                input.focus();
+                return;
+            }
+            card.classList.remove('hidden');
+            card.textContent = 'Analyzing target scope…';
+            try {
+                const payload = { input: rawTarget };
+                const selected = getSelectedPlugins();
+                if (selected) payload.plugins = selected;
+                const res = await fetch('/api/scan/preflight', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    card.textContent = 'Preflight check rejected: ' + String(data.reason || ('HTTP ' + res.status));
+                    return;
+                }
+                card.replaceChildren();
+                const header = document.createElement('div');
+                header.className = 'flex flex-wrap items-center justify-between gap-2 mb-1.5';
+                const left = document.createElement('div');
+                left.className = 'flex flex-wrap items-center gap-2';
+                const kindBadge = document.createElement('span');
+                kindBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-brand-400';
+                kindBadge.textContent = String(data.targetKind || 'target').toUpperCase();
+                const normSpan = document.createElement('span');
+                normSpan.className = 'font-mono font-bold text-white break-all';
+                normSpan.textContent = String(data.normalizedTarget || rawTarget);
+                left.append(kindBadge, normSpan);
+
+                const statsSpan = document.createElement('span');
+                statsSpan.className = 'text-[11px] text-slate-400 font-mono';
+                statsSpan.textContent = `${Number(data.eligiblePluginCount) || 0} modules · ~${Number(data.estimatedDurationSeconds) || 5}s`;
+                header.append(left, statsSpan);
+                card.appendChild(header);
+
+                const notice = document.createElement('p');
+                notice.className = 'text-[11px] text-slate-400 mb-1.5';
+                notice.textContent = String(data.privacyNotice || '');
+                card.appendChild(notice);
+
+                if (Array.isArray(data.withheldPlugins) && data.withheldPlugins.length) {
+                    const wh = document.createElement('p');
+                    wh.className = 'text-[11px] text-amber-400 mb-1.5';
+                    wh.textContent = `Withheld (${data.skipReason || 'policy'}): ${data.withheldPlugins.join(', ')}`;
+                    card.appendChild(wh);
+                }
+
+                const actions = document.createElement('div');
+                actions.className = 'flex flex-wrap items-center gap-2 mt-2';
+                if (data.cachedScanAvailable && data.cachedScanID) {
+                    const cachedBtn = document.createElement('button');
+                    cachedBtn.type = 'button';
+                    cachedBtn.className = 'min-h-6 px-2.5 py-1 rounded-sm bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold';
+                    cachedBtn.textContent = 'Open Fresh Cached Scan';
+                    cachedBtn.addEventListener('click', () => loadScanByID(String(data.cachedScanID)));
+                    actions.appendChild(cachedBtn);
+                }
+                if (Array.isArray(data.eligiblePlugins) && data.eligiblePlugins.length) {
+                    const det = document.createElement('details');
+                    det.className = 'w-full mt-1';
+                    const sum = document.createElement('summary');
+                    sum.className = 'cursor-pointer text-[11px] text-slate-400 hover:text-slate-200';
+                    sum.textContent = `Show ${data.eligiblePlugins.length} eligible modules`;
+                    const modList = document.createElement('p');
+                    modList.className = 'mt-1 text-[10px] font-mono text-slate-400 break-words';
+                    modList.textContent = data.eligiblePlugins.join(', ');
+                    det.append(sum, modList);
+                    actions.appendChild(det);
+                }
+                if (actions.childNodes.length) card.appendChild(actions);
+            } catch {
+                card.textContent = 'Network error while running scan preflight.';
+            }
+        }
+        document.getElementById('preflight-btn')?.addEventListener('click', runScanPreflight);
 
         // ─── STATS DASHBOARD ──────────────────────────────────────────────────────
         async function loadStats() {
@@ -1867,33 +2328,64 @@
             grContent.classList.add('hidden');  grContent.classList.remove('flex');
             if (mapContent) { mapContent.classList.add('hidden'); mapContent.classList.remove('flex'); }
             if (surfContent) { surfContent.classList.add('hidden'); surfContent.classList.remove('flex'); }
-            [tabRes, tabGrp, tabMap, tabSurf].forEach(t => { if(t) { t.classList.remove('border-brand-500','text-brand-400'); t.classList.add('border-transparent','text-slate-500'); }});
+            [tabRes, tabGrp, tabMap, tabSurf].forEach(t => {
+                if (t) {
+                    t.classList.remove('border-brand-500', 'text-brand-400');
+                    t.classList.add('border-transparent', 'text-slate-500');
+                    t.setAttribute('aria-selected', 'false');
+                    t.setAttribute('tabindex', '-1');
+                }
+            });
+            const activateTabEl = (el) => {
+                if (!el) return;
+                el.classList.add('border-brand-500', 'text-brand-400');
+                el.classList.remove('border-transparent', 'text-slate-500');
+                el.setAttribute('aria-selected', 'true');
+                el.setAttribute('tabindex', '0');
+            };
             if (tab === 'surface') {
                 if (surfContent) { surfContent.classList.remove('hidden'); surfContent.classList.add('flex'); }
-                if (tabSurf) { tabSurf.classList.add('border-brand-500', 'text-brand-400'); tabSurf.classList.remove('border-transparent', 'text-slate-500'); }
+                activateTabEl(tabSurf);
                 if (lastScanData) renderAttackSurface(lastScanData);
             } else if (tab === 'graph') {
                 grContent.classList.remove('hidden');
                 grContent.classList.add('flex');
-                tabGrp.classList.add('border-brand-500', 'text-brand-400');
-                tabGrp.classList.remove('border-transparent', 'text-slate-500');
+                activateTabEl(tabGrp);
                 if (lastScanData) renderD3Graph(lastScanData);
             } else if (tab === 'map') {
                 if (mapContent) { mapContent.classList.remove('hidden'); mapContent.classList.add('flex'); }
-                if (tabMap) { tabMap.classList.add('border-brand-500', 'text-brand-400'); tabMap.classList.remove('border-transparent', 'text-slate-500'); }
+                activateTabEl(tabMap);
                 initLeafletMap();
             } else {
                 resContent.classList.remove('hidden');
                 resContent.classList.add('flex');
-                tabRes.classList.add('border-brand-500', 'text-brand-400');
-                tabRes.classList.remove('border-transparent', 'text-slate-500');
+                activateTabEl(tabRes);
             }
         }
 
-        document.getElementById('tab-results').addEventListener('click', () => switchResultsTab('results'));
-        document.getElementById('tab-graph').addEventListener('click', () => switchResultsTab('graph'));
-        document.getElementById('tab-map').addEventListener('click', () => switchResultsTab('map'));
-        document.getElementById('tab-surface').addEventListener('click', () => switchResultsTab('surface'));
+        const resultsTabsOrder = [
+            ['results', document.getElementById('tab-results')],
+            ['graph', document.getElementById('tab-graph')],
+            ['map', document.getElementById('tab-map')],
+            ['surface', document.getElementById('tab-surface')],
+        ];
+        resultsTabsOrder.forEach(([tabName, el], idx) => {
+            if (!el) return;
+            el.addEventListener('click', () => switchResultsTab(tabName));
+            el.addEventListener('keydown', (ev) => {
+                let nextIdx = -1;
+                if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % resultsTabsOrder.length;
+                else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + resultsTabsOrder.length) % resultsTabsOrder.length;
+                else if (ev.key === 'Home') nextIdx = 0;
+                else if (ev.key === 'End') nextIdx = resultsTabsOrder.length - 1;
+                if (nextIdx >= 0) {
+                    ev.preventDefault();
+                    const [nextName, nextEl] = resultsTabsOrder[nextIdx];
+                    switchResultsTab(nextName);
+                    nextEl?.focus();
+                }
+            });
+        });
 
         document.getElementById('toggle-graph-btn').addEventListener('click', () => {
             if (resultsPanel.classList.contains('hidden')) return;
@@ -2237,7 +2729,7 @@
         // without it. dark-web.js reaches the boards through this too.
         function loadInvestigationBoards() {
             return loadScriptOnce('/d3.min.js?v=f2094bbf6141')
-                .then(() => loadScriptOnce('/investigation.js?v=ee31bb4c9ff9'))
+                .then(() => loadScriptOnce('/investigation.js?v=f93d5fe232d6'))
                 .then(() => window.InvestigationBoards);
         }
         document.getElementById('boards-toggle-btn')?.addEventListener('click', () => {
@@ -2516,14 +3008,31 @@
         function refreshTwoFactorUI() {
             if (!currentUser) return;
             const status = document.getElementById('twofa-status');
-            if (currentUser.twoFactorEnabled) {
-                status.innerHTML = '<span class="text-brand-400">● Enabled</span> — your account is protected by 2FA.';
-                showTwofaBlock('twofa-disable-block');
-            } else {
-                status.innerHTML = '<span class="text-slate-500">○ Disabled</span> — add a second factor for stronger protection.';
-                showTwofaBlock('twofa-enable-block');
+            if (status) {
+                status.replaceChildren();
+                const dot = document.createElement('span');
+                if (currentUser.twoFactorEnabled) {
+                    dot.className = 'text-brand-400 font-semibold';
+                    dot.textContent = '● Enabled';
+                    status.appendChild(dot);
+                    status.appendChild(document.createTextNode(' — your account is protected by 2FA.'));
+                    if (typeof currentUser.recoveryCodesRemaining === 'number') {
+                        const rem = document.createElement('span');
+                        rem.className = 'ml-1.5 font-mono ' + (currentUser.recoveryCodesRemaining <= 2 ? 'text-amber-400 font-semibold' : 'text-slate-400');
+                        rem.textContent = `(${currentUser.recoveryCodesRemaining} recovery code${currentUser.recoveryCodesRemaining === 1 ? '' : 's'} remaining)`;
+                        status.appendChild(rem);
+                    }
+                    showTwofaBlock('twofa-disable-block');
+                } else {
+                    dot.className = 'text-slate-500';
+                    dot.textContent = '○ Disabled';
+                    status.appendChild(dot);
+                    status.appendChild(document.createTextNode(' — add a second factor for stronger protection.'));
+                    showTwofaBlock('twofa-enable-block');
+                }
             }
-            document.getElementById('twofa-msg').classList.add('hidden');
+            document.getElementById('pw-totp-row')?.classList.toggle('hidden', !currentUser.twoFactorEnabled);
+            document.getElementById('twofa-msg')?.classList.add('hidden');
         }
         // ─── STEP-UP RE-AUTHENTICATION ────────────────────────────────────────────
         let pendingReauthResolver = null;
@@ -2548,6 +3057,10 @@
             const totpGroup = document.getElementById('reauth-totp-group');
             if (totpGroup) {
                 totpGroup.classList.toggle('hidden', !(currentUser && currentUser.twoFactorEnabled));
+            }
+            const passkeyBtn = document.getElementById('reauth-passkey-btn');
+            if (passkeyBtn) {
+                passkeyBtn.classList.toggle('hidden', typeof window.PublicKeyCredential !== 'function');
             }
             modal.classList.remove('hidden');
             setTimeout(() => document.getElementById('reauth-password-input')?.focus(), 20);
@@ -2599,6 +3112,71 @@
                 if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'CONFIRM & CONTINUE'; }
             }
         });
+        document.getElementById('reauth-passkey-btn')?.addEventListener('click', async () => {
+            const btn = document.getElementById('reauth-passkey-btn');
+            const errEl = document.getElementById('reauth-error-msg');
+            if (!btn || typeof window.PublicKeyCredential !== 'function') return;
+            btn.disabled = true;
+            btn.textContent = 'Verifying…';
+            if (errEl) errEl.classList.add('hidden');
+            try {
+                const optRes = await fetch('/api/auth/passkeys/reauth/options', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const opts = await optRes.json().catch(() => ({}));
+                if (!optRes.ok) {
+                    if (errEl) {
+                        errEl.textContent = opts.reason || 'No passkeys available on this account.';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                const publicKey = {
+                    challenge: webauthnB64urlToBytes(opts.challenge),
+                    rpId: opts.rpId,
+                    timeout: opts.timeout || 60000,
+                    userVerification: opts.userVerification || 'preferred',
+                    allowCredentials: (opts.allowCredentials || []).map(d => {
+                        const item = { type: 'public-key', id: webauthnB64urlToBytes(d.id) };
+                        if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                        return item;
+                    })
+                };
+                const cred = await navigator.credentials.get({ publicKey });
+                if (!cred || !cred.response) return;
+                const verRes = await fetch('/api/auth/passkeys/reauth/verify', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        credentialID: webauthnBytesToB64url(cred.rawId),
+                        authenticatorData: webauthnBytesToB64url(cred.response.authenticatorData),
+                        clientDataJSON: webauthnBytesToB64url(cred.response.clientDataJSON),
+                        signature: webauthnBytesToB64url(cred.response.signature)
+                    })
+                });
+                if (verRes.ok) {
+                    closeReauthModal(true);
+                    return;
+                }
+                const verErr = await verRes.json().catch(() => ({}));
+                if (errEl) {
+                    errEl.textContent = verErr.reason || 'Passkey verification failed.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = (err && err.name === 'NotAllowedError')
+                        ? 'Passkey prompt cancelled.'
+                        : 'Passkey verification failed.';
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Use Passkey';
+            }
+        });
 
         async function fetchWithStepUp(url, options) {
             const res = await fetch(url, options);
@@ -2618,7 +3196,8 @@
                 if (!res.ok) return twofaMsg(data.reason || 'Setup failed.', false);
                 document.getElementById('twofa-secret').textContent = data.secret;
                 document.getElementById('twofa-uri').textContent = data.otpauthURI;
-                document.getElementById('twofa-uri-link').href = data.otpauthURI;
+                const safeOtpUri = /^otpauth:\/\/totp\//i.test(String(data.otpauthURI || '')) ? data.otpauthURI : '#';
+                document.getElementById('twofa-uri-link').href = safeOtpUri;
                 // Render a QR from the otpauth URI using the first-party qrcode.js
                 // (fully offline — no network). White padding provides the quiet zone.
                 try {
@@ -2645,18 +3224,44 @@
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) return twofaMsg(data.reason || 'Incorrect code.', false);
-                document.getElementById('twofa-recovery-codes').textContent = (data.recoveryCodes || []).join('\n');
+                const codes = Array.isArray(data.recoveryCodes) ? data.recoveryCodes : [];
+                document.getElementById('twofa-recovery-codes').textContent = codes.join('\n');
                 showTwofaBlock('twofa-recovery-block');
-                if (currentUser) currentUser.twoFactorEnabled = true;
+                if (currentUser) {
+                    currentUser.twoFactorEnabled = true;
+                    currentUser.recoveryCodesRemaining = codes.length || 10;
+                }
+                document.getElementById('pw-totp-row')?.classList.remove('hidden');
             } catch { twofaMsg('Network error.', false); }
         });
         document.getElementById('twofa-recovery-done-btn')?.addEventListener('click', refreshTwoFactorUI);
+        document.getElementById('twofa-regen-btn')?.addEventListener('click', async () => {
+            const password = document.getElementById('twofa-disable-pass')?.value || '';
+            const code = document.getElementById('twofa-disable-code')?.value.trim() || '';
+            if (!password || !code) return twofaMsg('Enter your current password and a live 6-digit authenticator code to regenerate recovery codes.', false);
+            try {
+                const res = await fetchWithStepUp('/api/auth/2fa/recovery-codes', {
+                    method: 'POST', credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password, code })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) return twofaMsg(data.reason || 'Could not regenerate recovery codes.', false);
+                document.getElementById('twofa-disable-pass').value = '';
+                document.getElementById('twofa-disable-code').value = '';
+                const codes = Array.isArray(data.recoveryCodes) ? data.recoveryCodes : [];
+                document.getElementById('twofa-recovery-codes').textContent = codes.join('\n');
+                if (currentUser) currentUser.recoveryCodesRemaining = codes.length || 10;
+                showTwofaBlock('twofa-recovery-block');
+                twofaMsg('✓ Fresh recovery codes generated — previous codes are now invalid.', true);
+            } catch { twofaMsg('Network error.', false); }
+        });
         document.getElementById('twofa-disable-btn')?.addEventListener('click', async () => {
             const password = document.getElementById('twofa-disable-pass').value;
             const code = document.getElementById('twofa-disable-code').value.trim();
             if (!password || !code) return twofaMsg('Enter your password and a current second-factor code.', false);
             try {
-                const res = await fetch('/api/auth/2fa/disable', {
+                const res = await fetchWithStepUp('/api/auth/2fa/disable', {
                     method: 'POST', credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ password, code })
@@ -2665,7 +3270,10 @@
                 if (!res.ok) return twofaMsg(data.reason || 'Failed.', false);
                 document.getElementById('twofa-disable-pass').value = '';
                 document.getElementById('twofa-disable-code').value = '';
-                if (currentUser) currentUser.twoFactorEnabled = false;
+                if (currentUser) {
+                    currentUser.twoFactorEnabled = false;
+                    currentUser.recoveryCodesRemaining = null;
+                }
                 refreshTwoFactorUI();
             } catch { twofaMsg('Network error.', false); }
         });
@@ -2714,8 +3322,10 @@
             panel.classList.toggle('hidden');
             if (wasHidden && currentUser) {
                 loadAPIKeys();
+                loadPasskeys();
                 loadVerifiedTargets();
                 loadExportJobs();
+                loadActiveSessions();
                 const retSel = document.getElementById('retention-select');
                 if (retSel && currentUser.retentionDays) {
                     retSel.value = String(currentUser.retentionDays);
@@ -2734,6 +3344,185 @@
                     if (slackInput) slackInput.placeholder = currentUser.slackConfigured ? '(configured — enter new value to change)' : 'https://hooks.slack.com/services/...';
                     if (verboseCheck) verboseCheck.checked = Boolean(currentUser.verboseAlerts);
                 }
+            }
+        });
+
+        // ─── PASSWORD ROTATION & ACTIVE SESSIONS ─────────────────────────────────
+        function passwordChangeMsg(text, cls) {
+            const el = document.getElementById('change-password-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.classList.toggle('hidden', !text);
+        }
+
+        function evaluatePasswordHint(pw) {
+            const bytes = new TextEncoder().encode(pw || '').length;
+            if (!bytes) return { text: '', cls: 'text-slate-500' };
+            if (bytes < 8) return { text: 'Too short (min 8 characters)', cls: 'text-red-400' };
+            if (bytes > 72) return { text: 'Too long (max 72 UTF-8 bytes)', cls: 'text-red-400' };
+            let classes = 0;
+            if (/[a-z]/.test(pw)) classes++;
+            if (/[A-Z]/.test(pw)) classes++;
+            if (/[0-9]/.test(pw)) classes++;
+            if (/[^A-Za-z0-9]/.test(pw)) classes++;
+            if (bytes >= 14 && classes >= 3) return { text: 'Strong passphrase', cls: 'text-green-400' };
+            if (bytes >= 10 && classes >= 2) return { text: 'Good strength', cls: 'text-brand-400' };
+            return { text: 'Add mixed case, numbers, or symbols', cls: 'text-amber-400' };
+        }
+
+        document.getElementById('pw-new-input')?.addEventListener('input', (e) => {
+            const hintEl = document.getElementById('pw-strength-hint');
+            if (!hintEl) return;
+            const res = evaluatePasswordHint(e.target.value);
+            hintEl.textContent = res.text;
+            hintEl.className = 'text-[10px] ' + res.cls;
+        });
+
+        document.getElementById('change-password-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const currentPassword = document.getElementById('pw-current-input')?.value || '';
+            const newPassword = document.getElementById('pw-new-input')?.value || '';
+            const code = document.getElementById('pw-totp-input')?.value.trim() || '';
+            const btn = document.getElementById('change-password-btn');
+            if (!currentPassword || !newPassword) {
+                passwordChangeMsg('Enter both your current password and a new password.', 'text-red-400');
+                return;
+            }
+            if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
+            try {
+                const payload = { currentPassword, newPassword };
+                if (code) payload.code = code;
+                const res = await fetchWithStepUp('/api/auth/password', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    passwordChangeMsg(String(data.reason || ('HTTP ' + res.status)), 'text-red-400');
+                    return;
+                }
+                currentUser = data;
+                document.getElementById('pw-current-input').value = '';
+                document.getElementById('pw-new-input').value = '';
+                if (document.getElementById('pw-totp-input')) document.getElementById('pw-totp-input').value = '';
+                if (document.getElementById('pw-strength-hint')) document.getElementById('pw-strength-hint').textContent = '';
+                passwordChangeMsg('✓ Password updated, current session rotated, and other devices signed out.', 'text-green-400');
+                loadActiveSessions();
+            } catch {
+                passwordChangeMsg('Network error while updating password.', 'text-red-400');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Update Password'; }
+            }
+        });
+
+        async function loadActiveSessions() {
+            const list = document.getElementById('active-sessions-list');
+            if (!list) return;
+            if (!currentUser) {
+                list.textContent = 'Sign in to view active sessions.';
+                return;
+            }
+            list.textContent = 'Loading active sessions…';
+            try {
+                const res = await fetch('/api/auth/sessions', { credentials: 'include' });
+                if (!res.ok) {
+                    list.textContent = 'Could not load active sessions.';
+                    return;
+                }
+                const sessions = await res.json();
+                list.replaceChildren();
+                if (!Array.isArray(sessions) || !sessions.length) {
+                    list.textContent = 'No active sessions reported.';
+                    return;
+                }
+                sessions.forEach(sess => {
+                    const row = document.createElement('div');
+                    row.className = 'flex flex-wrap items-center justify-between gap-2 bg-dark-900 border border-dark-700 rounded-sm px-2.5 py-1.5 js-session-row';
+                    const left = document.createElement('div');
+                    left.className = 'min-w-0 flex flex-col';
+                    const top = document.createElement('div');
+                    top.className = 'flex flex-wrap items-center gap-1.5';
+                    const idChip = document.createElement('span');
+                    idChip.className = 'font-mono text-[11px] text-slate-200';
+                    const shortID = String(sess.id || '').slice(0, 8);
+                    idChip.textContent = 'Session ' + (shortID || '—');
+                    top.appendChild(idChip);
+                    if (sess.isCurrent) {
+                        const badge = document.createElement('span');
+                        badge.className = 'text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-brand-600 text-white';
+                        badge.textContent = 'This device';
+                        top.appendChild(badge);
+                    }
+                    if (sess.isRecentAuth) {
+                        const stepBadge = document.createElement('span');
+                        stepBadge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-green-400';
+                        stepBadge.textContent = 'step-up active';
+                        top.appendChild(stepBadge);
+                    }
+                    const meta = document.createElement('span');
+                    meta.className = 'text-[10px] text-slate-500';
+                    meta.textContent = `Started ${timeAgo(sess.startedAt) || 'recently'} · Active ${timeAgo(sess.lastSeenAt) || 'just now'}`;
+                    left.append(top, meta);
+                    row.appendChild(left);
+
+                    if (!sess.isCurrent && sess.id) {
+                        const revBtn = document.createElement('button');
+                        revBtn.type = 'button';
+                        revBtn.className = 'min-h-6 text-[10px] px-2.5 py-0.5 rounded-sm bg-red-700 hover:bg-red-600 text-white font-semibold shrink-0';
+                        revBtn.textContent = 'Revoke';
+                        revBtn.setAttribute('aria-label', 'Revoke session ' + shortID);
+                        revBtn.addEventListener('click', async () => {
+                            revBtn.disabled = true;
+                            try {
+                                const delRes = await fetchWithStepUp('/api/auth/sessions/' + encodeURIComponent(String(sess.id)), {
+                                    method: 'DELETE',
+                                    credentials: 'include'
+                                });
+                                if (!delRes.ok) {
+                                    showToast(await apiReason(delRes), 'error');
+                                    revBtn.disabled = false;
+                                    return;
+                                }
+                                showToast('✓ Session revoked.');
+                                loadActiveSessions();
+                            } catch {
+                                showToast('Network error while revoking session.', 'error');
+                                revBtn.disabled = false;
+                            }
+                        });
+                        row.appendChild(revBtn);
+                    }
+                    list.appendChild(row);
+                });
+            } catch {
+                list.textContent = 'Could not load active sessions.';
+            }
+        }
+
+        document.getElementById('refresh-sessions-btn')?.addEventListener('click', loadActiveSessions);
+        document.getElementById('revoke-other-sessions-btn')?.addEventListener('click', async () => {
+            const btn = document.getElementById('revoke-other-sessions-btn');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetchWithStepUp('/api/auth/sessions/revoke-others', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                if (!res.ok) {
+                    showToast(await apiReason(res), 'error');
+                    return;
+                }
+                const data = await res.json().catch(() => ({}));
+                const n = Number(data.revokedCount) || 0;
+                showToast(n > 0 ? `✓ Signed out ${n} other session${n === 1 ? '' : 's'}.` : '✓ No other active sessions found.');
+                loadActiveSessions();
+            } catch {
+                showToast('Network error while revoking sessions.', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
             }
         });
 
@@ -2811,7 +3600,7 @@
             btn.textContent = 'Detecting…';
             btn.disabled = true;
             try {
-                const resp = await fetch('/api/auth/notifications/telegram/detect', { method: 'POST', credentials: 'include' });
+                const resp = await fetchWithStepUp('/api/auth/notifications/telegram/detect', { method: 'POST', credentials: 'include' });
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(String(data.reason || ('HTTP ' + resp.status)));
                 const chats = Array.isArray(data.chats) ? data.chats : [];
@@ -2964,7 +3753,18 @@
 
                 if (!items.length) { list.innerHTML = '<p class="text-slate-500 text-xs">No scans yet.</p>'; return; }
                 list.innerHTML = '';
-                items.forEach(s => {
+                items.forEach((s, idx) => {
+                    let prevSameTarget = null;
+                    if (s.status === 'completed' && typeof s.riskScore === 'number' && s.input) {
+                        const norm = String(s.input).toLowerCase();
+                        for (let j = idx + 1; j < items.length; j++) {
+                            const cand = items[j];
+                            if (cand.status === 'completed' && typeof cand.riskScore === 'number' && String(cand.input || '').toLowerCase() === norm) {
+                                prevSameTarget = cand;
+                                break;
+                            }
+                        }
+                    }
                     const date = s.createdAt ? new Date(s.createdAt * 1000).toLocaleString() : '—';
                     const statusColor = s.status === 'completed' ? 'text-green-400' : s.status === 'failed' ? 'text-red-400' : 'text-yellow-400';
                     const riskColors = { Low: 'text-green-400 border-green-800', Medium: 'text-yellow-400 border-yellow-800', High: 'text-orange-400 border-orange-800', Critical: 'text-red-500 border-red-800' };
@@ -2992,6 +3792,16 @@
                         riskEl.className = `text-[10px] border rounded px-1 flex-shrink-0 ${riskCls}`;
                         riskEl.textContent = s.riskLevel + ' ' + s.riskScore;
                         div.appendChild(riskEl);
+                        if (prevSameTarget) {
+                            const rDelta = Number(s.riskScore) - Number(prevSameTarget.riskScore);
+                            const trendEl = document.createElement('span');
+                            trendEl.className = 'text-[10px] font-mono px-1 rounded flex-shrink-0 ' + (
+                                rDelta > 0 ? 'text-red-400' : rDelta < 0 ? 'text-brand-400' : 'text-slate-400'
+                            );
+                            trendEl.textContent = rDelta > 0 ? ('↑+' + rDelta) : rDelta < 0 ? ('↓−' + Math.abs(rDelta)) : '=0';
+                            trendEl.title = 'Risk delta vs previous scan on this page';
+                            div.appendChild(trendEl);
+                        }
                     }
                     div.appendChild(statusEl);
                     div.appendChild(hitsEl);
@@ -3006,13 +3816,14 @@
                             const pdfBtn = document.createElement('a');
                             pdfBtn.className = 'text-[10px] text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
                             pdfBtn.textContent = 'PDF';
-                            pdfBtn.href = '/api/report/' + s.scanID;
+                            pdfBtn.href = '/api/report/' + encodeURIComponent(s.scanID);
                             pdfBtn.target = '_blank';
+                            pdfBtn.rel = 'noopener noreferrer';
                             div.appendChild(pdfBtn);
                             const jsonBtn = document.createElement('a');
                             jsonBtn.className = 'text-[10px] text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
                             jsonBtn.textContent = 'JSON';
-                            jsonBtn.href = '/api/export/' + s.scanID;
+                            jsonBtn.href = '/api/export/' + encodeURIComponent(s.scanID);
                             jsonBtn.download = '';
                             div.appendChild(jsonBtn);
                             if (currentUser) {
@@ -3057,8 +3868,15 @@
                                         });
                                     } else {
                                         diffSelectA = { scanID: s.scanID };
-                                        document.querySelectorAll('[data-cmp-btn]').forEach(b => updateCmpBtn());
-                                        updateCmpBtn();
+                                        document.querySelectorAll('[data-cmp-btn]').forEach(b => {
+                                            if (b.dataset.cmpBtn === String(s.scanID)) {
+                                                b.textContent = '✕ A';
+                                                b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-brand-500/60 text-brand-400';
+                                            } else {
+                                                b.textContent = 'vs B';
+                                                b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-green-600/60 text-green-400';
+                                            }
+                                        });
                                     }
                                 });
                                 cmpBtn.dataset.cmpBtn = s.scanID;
@@ -3099,6 +3917,10 @@
             } catch {}
         }
 
+        function safeTagColour(c) {
+            return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c) : '#10b981';
+        }
+
         function renderTagsList() {
             const container = document.getElementById('tags-list');
             if (!container) return;
@@ -3107,13 +3929,13 @@
             userTags.forEach(t => {
                 const chip = document.createElement('span');
                 chip.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-white';
-                chip.style.background = t.colour;
+                chip.style.background = safeTagColour(t.colour);
                 chip.textContent = t.name;
                 const del = document.createElement('button');
                 del.textContent = '×';
                 del.className = 'ml-1 opacity-70 hover:opacity-100';
                 del.addEventListener('click', async () => {
-                    await fetch('/api/tags/' + t.id, { method: 'DELETE', credentials: 'include' });
+                    await fetch('/api/tags/' + encodeURIComponent(t.id), { method: 'DELETE', credentials: 'include' });
                     loadUserTags();
                 });
                 chip.appendChild(del);
@@ -3123,7 +3945,7 @@
 
         async function loadScanTags(scanID) {
             try {
-                const res = await fetch('/api/scans/' + scanID + '/tags', { credentials: 'include' });
+                const res = await fetch('/api/scans/' + encodeURIComponent(scanID) + '/tags', { credentials: 'include' });
                 if (!res.ok) return;
                 const tags = await res.json();
                 scanTagsData[scanID] = tags;
@@ -3138,7 +3960,7 @@
             (scanTagsData[scanID] || []).forEach(t => {
                 const chip = document.createElement('span');
                 chip.className = 'px-1.5 py-0.5 rounded text-[9px] text-white';
-                chip.style.background = t.colour;
+                chip.style.background = safeTagColour(t.colour);
                 chip.textContent = t.name;
                 container.appendChild(chip);
             });
@@ -3152,7 +3974,7 @@
             dropdown.style.cssText = 'position:fixed;';
             const rect = anchor.getBoundingClientRect();
             dropdown.style.top = (rect.bottom + 4) + 'px';
-            dropdown.style.left = rect.left + 'px';
+            dropdown.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 164)) + 'px';
             const applied = new Set((scanTagsData[scanID] || []).map(t => t.id));
             if (!userTags.length) {
                 dropdown.innerHTML = '<p class="text-slate-500">No tags. Create in Settings.</p>';
@@ -3162,7 +3984,7 @@
                     row.className = 'flex items-center gap-1.5 cursor-pointer hover:bg-dark-700 rounded px-1 py-0.5 select-none';
                     const dot = document.createElement('span');
                     dot.className = 'w-2 h-2 rounded-full flex-shrink-0';
-                    dot.style.background = t.colour;
+                    dot.style.background = safeTagColour(t.colour);
                     const lbl = document.createElement('span');
                     lbl.textContent = t.name;
                     lbl.className = applied.has(t.id) ? 'text-white font-bold' : 'text-slate-300';
@@ -3176,9 +3998,9 @@
                     }
                     row.addEventListener('click', async () => {
                         if (applied.has(t.id)) {
-                            await fetch('/api/scans/' + scanID + '/tags/' + t.id, { method: 'DELETE', credentials: 'include' });
+                            await fetch('/api/scans/' + encodeURIComponent(scanID) + '/tags/' + encodeURIComponent(t.id), { method: 'DELETE', credentials: 'include' });
                         } else {
-                            await fetch('/api/scans/' + scanID + '/tags/' + t.id, { method: 'POST', credentials: 'include' });
+                            await fetch('/api/scans/' + encodeURIComponent(scanID) + '/tags/' + encodeURIComponent(t.id), { method: 'POST', credentials: 'include' });
                         }
                         await loadScanTags(scanID);
                         closeAllTagDropdowns();
@@ -3219,14 +4041,14 @@
                     toggle.className = ss.isActive ? 'text-green-400 hover:text-yellow-400' : 'text-slate-600 hover:text-green-400';
                     toggle.textContent = ss.isActive ? '● ON' : '○ OFF';
                     toggle.addEventListener('click', async () => {
-                        await fetch('/api/scheduled-scans/' + ss.id + '/toggle', { method: 'PATCH', credentials: 'include' });
+                        await fetch('/api/scheduled-scans/' + encodeURIComponent(ss.id) + '/toggle', { method: 'PATCH', credentials: 'include' });
                         loadScheduledScans();
                     });
                     const del = document.createElement('button');
                     del.className = 'text-slate-600 hover:text-red-400';
                     del.textContent = '✕';
                     del.addEventListener('click', async () => {
-                        await fetch('/api/scheduled-scans/' + ss.id, { method: 'DELETE', credentials: 'include' });
+                        await fetch('/api/scheduled-scans/' + encodeURIComponent(ss.id), { method: 'DELETE', credentials: 'include' });
                         loadScheduledScans();
                     });
                     row.appendChild(input);
@@ -3252,7 +4074,11 @@
             const prefill = params.get('q');
             if (prefill && prefill.length <= 254) {
                 const field = document.getElementById('target-input');
-                if (field) { field.value = prefill.trim(); field.focus(); }
+                if (field) {
+                    field.value = prefill.trim();
+                    field.dispatchEvent(new Event('input'));
+                    field.focus();
+                }
             }
         })();
 
@@ -3320,11 +4146,14 @@
         // Notification bell dropdown toggle.
         document.getElementById('notif-bell-btn').addEventListener('click', (e) => {
             e.stopPropagation();
-            document.getElementById('notif-dropdown').classList.toggle('hidden');
+            const dd = document.getElementById('notif-dropdown');
+            dd.classList.toggle('hidden');
+            document.getElementById('notif-bell-btn').setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
         document.addEventListener('click', (e) => {
             if (!document.getElementById('notif-bell-container').contains(e.target)) {
                 document.getElementById('notif-dropdown').classList.add('hidden');
+                document.getElementById('notif-bell-btn')?.setAttribute('aria-expanded', 'false');
             }
         });
         document.getElementById('mark-all-read-btn').addEventListener('click', async () => {
@@ -3346,12 +4175,16 @@
             const list = document.getElementById('notif-list');
             const empty = document.getElementById('notif-empty');
             const badge = document.getElementById('notif-badge');
+            const bellBtn = document.getElementById('notif-bell-btn');
             const unread = notifs.filter(n => !n.isRead).length;
             if (unread > 0) {
-                badge.textContent = unread > 99 ? '99+' : unread;
+                const countText = unread > 99 ? '99+' : String(unread);
+                badge.textContent = countText;
                 badge.classList.remove('hidden');
+                if (bellBtn) bellBtn.setAttribute('aria-label', `Notifications (${countText} unread)`);
             } else {
                 badge.classList.add('hidden');
+                if (bellBtn) bellBtn.setAttribute('aria-label', 'Notifications');
             }
             if (!notifs.length) {
                 list.innerHTML = '';
@@ -3374,7 +4207,7 @@
 
         async function handleNotifClick(notifID, scanID) {
             document.getElementById('notif-dropdown').classList.add('hidden');
-            await fetch(`/api/notifications/${notifID}/read`, { method: 'POST', credentials: 'include' });
+            await fetch(`/api/notifications/${encodeURIComponent(String(notifID || ''))}/read`, { method: 'POST', credentials: 'include' });
             loadNotifications();
             if (scanID) loadScanByID(scanID);
         }
@@ -3718,6 +4551,192 @@
             loadAPIKeys();
         }
         document.getElementById('generate-api-key-btn')?.addEventListener('click', generateAPIKey);
+
+        function webauthnB64urlToBytes(str) {
+            const pad = '='.repeat((4 - (str.length % 4)) % 4);
+            const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+            const bin = window.atob(b64);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+        function webauthnBytesToB64url(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return window.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+        function passkeysMessage(text, cls) {
+            const el = document.getElementById('passkeys-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.classList.toggle('hidden', !text);
+        }
+        async function loadPasskeys() {
+            const container = document.getElementById('passkeys-list');
+            if (!container) return;
+            const badge = document.getElementById('passkey-support-badge');
+            const supported = typeof window.PublicKeyCredential === 'function';
+            if (badge && !supported) {
+                badge.textContent = 'Not supported in this browser';
+            }
+            const regBtn = document.getElementById('register-passkey-btn');
+            if (regBtn) regBtn.disabled = !supported;
+            try {
+                const res = await fetch('/api/auth/passkeys', { credentials: 'include' });
+                if (!res.ok) {
+                    container.textContent = 'Sign in to view passkeys.';
+                    return;
+                }
+                const list = await res.json();
+                renderPasskeys(Array.isArray(list) ? list : [], container);
+            } catch {
+                container.textContent = 'Could not load passkeys.';
+            }
+        }
+        function renderPasskeys(list, container) {
+            container.replaceChildren();
+            if (!list.length) {
+                const empty = document.createElement('p');
+                empty.className = 'text-[10px] text-slate-500';
+                empty.textContent = 'No passkeys registered yet.';
+                container.appendChild(empty);
+                return;
+            }
+            for (const pk of list) {
+                const row = document.createElement('div');
+                row.className = 'bg-dark-900 border border-dark-700 rounded-sm px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 js-passkey-row';
+
+                const info = document.createElement('div');
+                info.className = 'min-w-0';
+
+                const title = document.createElement('p');
+                title.className = 'text-[11px] text-slate-200 font-semibold truncate';
+                title.textContent = String(pk.label || 'Passkey');
+                info.appendChild(title);
+
+                const meta = document.createElement('p');
+                meta.className = 'text-[10px] text-slate-500';
+                const parts = [];
+                if (Array.isArray(pk.transports) && pk.transports.length) {
+                    parts.push(pk.transports.join(', '));
+                }
+                if (pk.createdAt) {
+                    const dt = new Date(pk.createdAt);
+                    if (!isNaN(dt)) parts.push('Added ' + dt.toLocaleDateString());
+                }
+                if (pk.lastUsedAt) {
+                    parts.push('Used ' + timeAgo(pk.lastUsedAt));
+                } else {
+                    parts.push('Never used');
+                }
+                meta.textContent = parts.join(' · ');
+                info.appendChild(meta);
+
+                const revokeBtn = document.createElement('button');
+                revokeBtn.type = 'button';
+                revokeBtn.className = 'min-h-6 text-[10px] px-2 py-0.5 bg-red-700/80 hover:bg-red-600 text-white rounded-sm transition-colors';
+                revokeBtn.textContent = 'Revoke';
+                revokeBtn.setAttribute('aria-label', 'Revoke passkey ' + String(pk.label || 'Passkey'));
+                revokeBtn.addEventListener('click', () => revokePasskey(String(pk.id || ''), String(pk.label || 'Passkey')));
+
+                row.append(info, revokeBtn);
+                container.appendChild(row);
+            }
+        }
+        async function registerPasskey(ev) {
+            if (ev) ev.preventDefault();
+            if (typeof window.PublicKeyCredential !== 'function') {
+                passkeysMessage('WebAuthn passkeys are not supported in this browser.', 'text-red-400');
+                return;
+            }
+            const btn = document.getElementById('register-passkey-btn');
+            const labelInput = document.getElementById('passkey-label-input');
+            const label = (labelInput?.value || '').trim();
+            if (btn) { btn.disabled = true; btn.textContent = 'Waiting for device…'; }
+            passkeysMessage('', '');
+            try {
+                const optRes = await fetchWithStepUp('/api/auth/passkeys/register/options', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const opts = await optRes.json().catch(() => ({}));
+                if (!optRes.ok) {
+                    passkeysMessage(opts.reason || 'Could not start passkey registration.', 'text-red-400');
+                    return;
+                }
+                const publicKey = {
+                    rp: opts.rp,
+                    user: {
+                        id: webauthnB64urlToBytes(opts.user.id),
+                        name: opts.user.name,
+                        displayName: opts.user.displayName
+                    },
+                    challenge: webauthnB64urlToBytes(opts.challenge),
+                    pubKeyCredParams: opts.pubKeyCredParams,
+                    timeout: opts.timeout || 60000,
+                    attestation: opts.attestation || 'none',
+                    authenticatorSelection: opts.authenticatorSelection,
+                    excludeCredentials: (opts.excludeCredentials || []).map(d => {
+                        const item = { type: 'public-key', id: webauthnB64urlToBytes(d.id) };
+                        if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                        return item;
+                    })
+                };
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred || !cred.response) {
+                    passkeysMessage('No passkey credential created.', 'text-red-400');
+                    return;
+                }
+                const transports = typeof cred.response.getTransports === 'function'
+                    ? cred.response.getTransports()
+                    : [];
+                const verRes = await fetch('/api/auth/passkeys/register/verify', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        label: label || undefined,
+                        attestationObject: webauthnBytesToB64url(cred.response.attestationObject),
+                        clientDataJSON: webauthnBytesToB64url(cred.response.clientDataJSON),
+                        transports
+                    })
+                });
+                const verBody = await verRes.json().catch(() => ({}));
+                if (!verRes.ok) {
+                    passkeysMessage(verBody.reason || 'Passkey verification failed.', 'text-red-400');
+                    return;
+                }
+                if (labelInput) labelInput.value = '';
+                passkeysMessage('✓ Passkey registered.', 'text-green-400');
+                loadPasskeys();
+            } catch (err) {
+                passkeysMessage(
+                    (err && err.name === 'NotAllowedError')
+                        ? 'Passkey registration was cancelled or timed out.'
+                        : 'Passkey registration failed.',
+                    'text-red-400'
+                );
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '+ Register Passkey'; }
+            }
+        }
+        async function revokePasskey(id, label) {
+            if (!id || !confirm('Revoke passkey "' + label + '"?')) return;
+            const res = await fetchWithStepUp(`/api/auth/passkeys/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                passkeysMessage(data.reason || ('Failed to revoke passkey (HTTP ' + res.status + ').'), 'text-red-400');
+                return;
+            }
+            passkeysMessage('✓ Passkey revoked.', 'text-green-400');
+            loadPasskeys();
+        }
+        document.getElementById('passkey-register-form')?.addEventListener('submit', registerPasskey);
         document.getElementById('api-key-copy-btn')?.addEventListener('click', () => {
             const token = document.getElementById('api-key-created-value')?.textContent || '';
             if (!token) return;
@@ -3861,11 +4880,15 @@
         document.getElementById('refresh-export-jobs-btn')?.addEventListener('click', loadExportJobs);
         document.getElementById('async-export-btn')?.addEventListener('click', (e) => {
             e.stopPropagation();
-            document.getElementById('async-export-dropdown')?.classList.toggle('hidden');
+            const dd = document.getElementById('async-export-dropdown');
+            if (!dd) return;
+            dd.classList.toggle('hidden');
+            document.getElementById('async-export-btn')?.setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
         document.querySelectorAll('.async-export-opt').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.getElementById('async-export-dropdown')?.classList.add('hidden');
+                document.getElementById('async-export-btn')?.setAttribute('aria-expanded', 'false');
                 queueExportJob(btn.dataset.format);
             });
         });
@@ -3951,7 +4974,7 @@
             const val = document.getElementById('retention-select').value;
             const retentionDays = val ? parseInt(val, 10) : null;
             const status = document.getElementById('retention-status');
-            const res = await fetch('/api/auth/retention', {
+            const res = await fetchWithStepUp('/api/auth/retention', {
                 method: 'POST', credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ retentionDays })
@@ -4097,12 +5120,28 @@
 
             const results = (lastScanData && lastScanData.results) || [];
             const ipRegex = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
-            const ips = [...new Set(
-                results.flatMap(r => {
-                    const text = [r.rawData, r.title, r.summary].filter(Boolean).join(' ');
-                    return text.match(ipRegex) || [];
-                }).filter(ip => !ip.startsWith('127.') && !ip.startsWith('0.') && !ip.startsWith('192.168') && !ip.startsWith('10.') && !ip.startsWith('172.'))
-            )];
+            function isPublicIPv4(ip) {
+                const parts = ip.split('.').map(Number);
+                if (parts.length !== 4 || parts.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+                const [a, b] = parts;
+                if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+                if (a === 169 && b === 254) return false;
+                if (a === 192 && b === 168) return false;
+                if (a === 172 && b >= 16 && b <= 31) return false;
+                if (a === 100 && b >= 64 && b <= 127) return false;
+                return true;
+            }
+            const rawCandidates = [];
+            if (lastScanData && lastScanData.input) rawCandidates.push(String(lastScanData.input));
+            for (const r of results) {
+                const m = r.metadata || {};
+                for (const piece of [r.rawData, m.ip, m.addresses, m.possibleOrigins]) {
+                    if (!piece) continue;
+                    const found = String(piece).match(ipRegex);
+                    if (found) rawCandidates.push(...found);
+                }
+            }
+            const ips = [...new Set(rawCandidates.filter(isPublicIPv4))];
 
             if (!ips.length) { noData.classList.remove('hidden'); wrapper.classList.add('hidden'); loading.classList.add('hidden'); return; }
             noData.classList.add('hidden'); loading.classList.remove('hidden'); wrapper.classList.add('hidden');
@@ -4116,13 +5155,24 @@
                 leafletLoaded = true;
             }
 
-            // Batch geo-lookup (max 100 per ip-api.com free tier)
+            // Batch geo-lookup (max 100 IPs per request)
             let geoData = [];
             try {
                 const batch = ips.slice(0, 100);
                 const res = await fetch('/api/geolocate', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(batch.map(q => ({query: q}))) });
-                geoData = await res.json();
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const parsed = await res.json();
+                if (!Array.isArray(parsed)) throw new Error('Invalid geolocation payload');
+                geoData = parsed;
             } catch(e) { loading.classList.add('hidden'); noData.classList.remove('hidden'); return; }
+
+            const valid = geoData.filter(d => d && d.status === 'success' && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lon)));
+            if (!valid.length) {
+                loading.classList.add('hidden');
+                wrapper.classList.add('hidden');
+                noData.classList.remove('hidden');
+                return;
+            }
 
             loading.classList.add('hidden');
             wrapper.classList.remove('hidden'); wrapper.classList.add('flex');
@@ -4134,19 +5184,21 @@
                     maxZoom: 18
                 }).addTo(leafletMapInstance);
             } else {
-                leafletMapInstance.eachLayer(l => { if (l instanceof window.L.Marker) leafletMapInstance.removeLayer(l); });
+                leafletMapInstance.eachLayer(l => {
+                    if (l instanceof window.L.Marker || l instanceof window.L.CircleMarker) leafletMapInstance.removeLayer(l);
+                });
             }
 
-            const valid = geoData.filter(d => d.status === 'success');
             valid.forEach(d => {
-                window.L.marker([d.lat, d.lon])
+                window.L.circleMarker([Number(d.lat), Number(d.lon)], {
+                    radius: 8,
+                    color: '#10b981',
+                    weight: 2,
+                    fillColor: '#10b981',
+                    fillOpacity: 0.55
+                })
                     .addTo(leafletMapInstance)
-                    // bindPopup takes an HTML string. These values come from the
-                    // offline GeoIP database rather than from a scanned page, so
-                    // this is not reachable today — but it is the one place in
-                    // this file where third-party text meets an HTML sink
-                    // unescaped, and createResultCard sets the standard three
-                    // thousand lines above: never innerHTML for API values.
+                    // bindPopup takes an HTML string: escape every field defensively.
                     .bindPopup(`<b>${escapeHtml(d.query)}</b><br>${escapeHtml(d.city || '')} ${escapeHtml(d.regionName || '')}, ${escapeHtml(d.country || '')}<br>ISP: ${escapeHtml(d.isp || '')}`);
             });
             if (valid.length) {
@@ -4198,52 +5250,213 @@
             });
         }
 
-        // ── Diff / Comparison ───────────────────────────────────────────────────
+        // ── Diff / Side-by-Side Attack-Surface Comparison ───────────────────────
         async function openDiffModal(scanIDA, scanIDB) {
             const modal = document.getElementById('diff-modal');
             const header = document.getElementById('diff-header');
-            const body   = document.getElementById('diff-body');
-            if (!modal) return;
-            body.innerHTML = '<p class="text-slate-500 text-sm">Loading…</p>';
-            header.textContent = '';
+            const body = document.getElementById('diff-body');
+            if (!modal || !header || !body) return;
+
+            const mkEl = (tag, cls, text) => {
+                const node = document.createElement(tag);
+                if (cls) node.className = cls;
+                if (text !== undefined && text !== null) node.textContent = String(text);
+                return node;
+            };
+
+            header.replaceChildren();
+            body.replaceChildren(mkEl('p', 'text-slate-400 text-sm', 'Loading comparison…'));
             modal.classList.add('active');
+
             try {
                 const res = await fetch(`/api/scans/${encodeURIComponent(scanIDA)}/diff/${encodeURIComponent(scanIDB)}`, {
                     credentials: 'include'
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const diff = await res.json();
-                header.innerHTML = `Comparing scan <b class="text-brand-400">${scanIDA.slice(-6)}</b> vs <b class="text-brand-400">${scanIDB.slice(-6)}</b> — `
-                    + `<span class="text-green-400">+${diff.new.length} new</span> · `
-                    + `<span class="text-red-400">−${diff.removed.length} removed</span> · `
-                    + `<span class="text-slate-400">${diff.unchanged.length} unchanged</span>`;
-                body.innerHTML = '';
-                if (!diff.new.length && !diff.removed.length) {
-                    body.innerHTML = '<p class="text-slate-400 text-sm text-center py-6">No differences found — scans are identical.</p>';
-                    return;
+                const infoA = diff.scanA || {};
+                const infoB = diff.scanB || {};
+                const newItems = Array.isArray(diff.new) ? diff.new : [];
+                const removedItems = Array.isArray(diff.removed) ? diff.removed : [];
+                const unchangedItems = Array.isArray(diff.unchanged) ? diff.unchanged : [];
+                const surfaceA = diff.surfaceA || { openPortCount: 0, cveCount: 0, subdomainCount: 0, hosts: [], cves: [], subdomains: [], grades: {} };
+                const surfaceB = diff.surfaceB || { openPortCount: 0, cveCount: 0, subdomainCount: 0, hosts: [], cves: [], subdomains: [], grades: {} };
+                const expDelta = diff.exposureDelta || {};
+
+                // Header summary + risk delta
+                header.replaceChildren();
+                const summaryRow = mkEl('div', 'flex flex-wrap items-center justify-between gap-2 bg-dark-900 border border-dark-700 rounded-lg p-2.5');
+                const leftMeta = mkEl('div', 'flex flex-wrap items-center gap-1.5 text-xs text-slate-300');
+                leftMeta.append(
+                    mkEl('span', 'font-mono text-brand-400 font-bold', 'A: ' + String(scanIDA).slice(-6)),
+                    mkEl('span', 'text-slate-500', typeof infoA.riskScore === 'number' ? `(${infoA.riskLevel || ''} ${infoA.riskScore}/100)` : ''),
+                    mkEl('span', 'text-slate-500', '→'),
+                    mkEl('span', 'font-mono text-brand-400 font-bold', 'B: ' + String(scanIDB).slice(-6)),
+                    mkEl('span', 'text-slate-500', typeof infoB.riskScore === 'number' ? `(${infoB.riskLevel || ''} ${infoB.riskScore}/100)` : '')
+                );
+                const rightStats = mkEl('div', 'flex flex-wrap items-center gap-2 text-xs');
+                if (typeof infoA.riskScore === 'number' && typeof infoB.riskScore === 'number') {
+                    const rDiff = infoB.riskScore - infoA.riskScore;
+                    const rPill = mkEl(
+                        'span',
+                        'font-bold px-2 py-0.5 rounded-sm border ' + (
+                            rDiff > 0
+                                ? 'border-red-700/60 text-red-400 bg-dark-800'
+                                : rDiff < 0
+                                    ? 'border-brand-500/50 text-brand-400 bg-dark-800'
+                                    : 'border-dark-600 text-slate-300 bg-dark-800'
+                        ),
+                        'Risk ' + (rDiff > 0 ? '+' + rDiff : rDiff < 0 ? '−' + Math.abs(rDiff) : '0')
+                    );
+                    rightStats.appendChild(rPill);
                 }
-                // All API values interpolated into innerHTML go through escapeHtml.
-                // rawData is attacker-controllable (plugin output may include
-                // scan input substituted into URL templates), so unescaped
-                // interpolation here would be stored XSS reachable in the
-                // admin / scan-owner context.
-                const mkSection = (title, color, items) => {
-                    if (!items.length) return '';
-                    return `<div>
-                        <h3 class="text-[10px] uppercase tracking-widest font-bold text-${color}-400 mb-2">${escapeHtml(title)}</h3>
-                        <div class="flex flex-col gap-2">${items.map(r => {
-                            const raw = escapeHtml(r.rawData || r.title || '');
-                            return `<div class="text-xs bg-dark-900 rounded-sm px-3 py-2 border border-${color}-500/30">
-                                <span class="font-semibold text-${color}-300">[${escapeHtml(r.type || '')}]</span>
-                                <span class="text-slate-300 ml-1">${escapeHtml(r.source || '')}</span>
-                                <div class="text-slate-400 mt-0.5 truncate" title="${raw}">${raw}</div>
-                            </div>`;
-                        }).join('')}
-                        </div></div>`;
+                rightStats.append(
+                    mkEl('span', 'text-brand-400 font-semibold', `+${newItems.length} new`),
+                    mkEl('span', 'text-red-400 font-semibold', `−${removedItems.length} removed`),
+                    mkEl('span', 'text-slate-400', `${unchangedItems.length} unchanged`)
+                );
+                summaryRow.append(leftMeta, rightStats);
+                header.appendChild(summaryRow);
+
+                // Filter pills
+                let activeFilter = 'all';
+                const filterBar = mkEl('div', 'flex flex-wrap items-center gap-1.5 mt-2');
+                filterBar.setAttribute('role', 'group');
+                filterBar.setAttribute('aria-label', 'Comparison sections');
+
+                const renderBodyForFilter = () => {
+                    body.replaceChildren();
+
+                    if (activeFilter === 'all' || activeFilter === 'surface') {
+                        const surfWrap = mkEl('section', 'bg-dark-900 border border-dark-700 rounded-lg p-3 space-y-2.5 js-diff-surface');
+                        surfWrap.appendChild(mkEl('h3', 'text-[11px] uppercase tracking-widest font-bold text-slate-200', 'Side-by-Side Attack Surface (A vs B)'));
+
+                        const grid = mkEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
+                        const mkSurfaceCol = (label, info, surf) => {
+                            const col = mkEl('div', 'bg-dark-800 border border-dark-700 rounded-sm p-2.5 space-y-1.5');
+                            const dateStr = info.scannedAt ? new Date(info.scannedAt * 1000).toLocaleString() : '—';
+                            col.appendChild(mkEl('div', 'text-xs font-bold text-white', `${label} · ${info.input || ''}`));
+                            col.appendChild(mkEl('div', 'text-[10px] text-slate-400', `Scanned: ${dateStr} · ${info.resultCount || 0} findings`));
+                            const metrics = mkEl('div', 'grid grid-cols-3 gap-1.5 pt-1');
+                            for (const [mLabel, mVal] of [
+                                ['Ports', surf.openPortCount || 0],
+                                ['CVEs', surf.cveCount || 0],
+                                ['Subdomains', surf.subdomainCount || 0],
+                            ]) {
+                                const box = mkEl('div', 'bg-dark-900 border border-dark-700 rounded-sm px-2 py-1 text-center');
+                                box.append(
+                                    mkEl('div', 'text-xs font-bold text-white font-mono', mVal),
+                                    mkEl('div', 'text-[10px] text-slate-400', mLabel)
+                                );
+                                metrics.appendChild(box);
+                            }
+                            col.appendChild(metrics);
+                            const gradeEntries = Object.entries(surf.grades || {});
+                            if (gradeEntries.length) {
+                                col.appendChild(mkEl(
+                                    'div',
+                                    'text-[11px] text-slate-300 pt-1 break-words',
+                                    'Posture: ' + gradeEntries.map(([d, g]) => `${d} (${g})`).join(', ')
+                                ));
+                            }
+                            return col;
+                        };
+                        grid.append(
+                            mkSurfaceCol('Scan A (Baseline)', infoA, surfaceA),
+                            mkSurfaceCol('Scan B (Comparison)', infoB, surfaceB)
+                        );
+                        surfWrap.appendChild(grid);
+
+                        // Highlight structured exposure delta lines
+                        const deltaList = mkEl('div', 'space-y-1 text-xs pt-1');
+                        const addDeltaLine = (txt, cls) => deltaList.appendChild(mkEl('div', 'break-words ' + cls, txt));
+                        (expDelta.newPorts || []).forEach(h => addDeltaLine(`+ Opened ports on ${h.ip}: ${(h.ports || []).join(', ')}`, 'text-red-400'));
+                        (expDelta.closedPorts || []).forEach(h => addDeltaLine(`− Closed ports on ${h.ip}: ${(h.ports || []).join(', ')}`, 'text-brand-400'));
+                        if ((expDelta.newCVEs || []).length) addDeltaLine(`+ New CVEs: ${expDelta.newCVEs.join(', ')}`, 'text-red-400');
+                        if ((expDelta.resolvedCVEs || []).length) addDeltaLine(`− Resolved CVEs: ${expDelta.resolvedCVEs.join(', ')}`, 'text-brand-400');
+                        if ((expDelta.newSubdomains || []).length) addDeltaLine(`+ New subdomains: ${expDelta.newSubdomains.slice(0, 12).join(', ')}`, 'text-amber-400');
+                        if ((expDelta.removedSubdomains || []).length) addDeltaLine(`− Removed subdomains: ${expDelta.removedSubdomains.slice(0, 12).join(', ')}`, 'text-brand-400');
+                        (expDelta.gradeChanges || []).forEach(g => addDeltaLine(`Posture shift ${g.domain}: ${g.from || '?'} → ${g.to}`, 'text-slate-200'));
+                        if (!deltaList.childNodes.length) {
+                            addDeltaLine('No port, CVE, subdomain, or header-grade delta between Scan A and Scan B.', 'text-slate-400');
+                        }
+                        surfWrap.appendChild(deltaList);
+                        body.appendChild(surfWrap);
+                    }
+
+                    const appendFindingsSection = (title, accentBorder, badgeCls, items) => {
+                        if (!items.length) return;
+                        const sec = mkEl('section', 'space-y-2');
+                        sec.appendChild(mkEl('h3', 'text-[11px] uppercase tracking-widest font-bold ' + badgeCls, `${title} (${items.length})`));
+                        const stack = mkEl('div', 'flex flex-col gap-2');
+                        for (const r of items) {
+                            const card = mkEl('div', `text-xs bg-dark-900 rounded-sm px-3 py-2 border ${accentBorder}`);
+                            const topLine = mkEl('div', 'flex flex-wrap items-center gap-1.5');
+                            topLine.append(
+                                mkEl('span', 'font-semibold ' + badgeCls, `[${r.type || 'finding'}]`),
+                                mkEl('span', 'text-slate-200 font-semibold', r.source || '')
+                            );
+                            const rawText = String(r.rawData || r.title || '');
+                            const rawEl = mkEl('div', 'text-slate-400 mt-1 break-words', rawText);
+                            card.append(topLine, rawEl);
+                            stack.appendChild(card);
+                        }
+                        sec.appendChild(stack);
+                        body.appendChild(sec);
+                    };
+
+                    if (activeFilter === 'all' || activeFilter === 'new') {
+                        appendFindingsSection('+ New Findings in Scan B', 'border-brand-500/40', 'text-brand-400', newItems);
+                    }
+                    if (activeFilter === 'all' || activeFilter === 'removed') {
+                        appendFindingsSection('− Removed Findings in Scan B', 'border-red-700/50', 'text-red-400', removedItems);
+                    }
+                    if ((activeFilter === 'new' && !newItems.length) || (activeFilter === 'removed' && !removedItems.length)) {
+                        body.appendChild(mkEl('p', 'text-slate-400 text-sm text-center py-4', 'No findings in this category.'));
+                    } else if (activeFilter === 'all' && !newItems.length && !removedItems.length) {
+                        body.appendChild(mkEl('p', 'text-slate-400 text-sm text-center py-3', 'No finding-level differences — raw findings are identical.'));
+                    }
                 };
-                body.innerHTML = mkSection('New in B', 'green', diff.new) + mkSection('Removed in B', 'red', diff.removed);
-            } catch(err) {
-                body.innerHTML = `<p class="text-red-400 text-sm">Failed to load diff: ${escapeHtml(String(err && err.message || err))}</p>`;
+
+                for (const [fKey, fLabel] of [
+                    ['all', 'All'],
+                    ['surface', 'Attack Surface'],
+                    ['new', `+ New (${newItems.length})`],
+                    ['removed', `− Removed (${removedItems.length})`],
+                ]) {
+                    const pill = mkEl(
+                        'button',
+                        'min-h-6 text-[11px] px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
+                            fKey === activeFilter
+                                ? 'bg-brand-600 border-brand-500 text-white'
+                                : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
+                        ),
+                        fLabel
+                    );
+                    pill.type = 'button';
+                    pill.dataset.diffFilter = fKey;
+                    pill.setAttribute('aria-pressed', fKey === activeFilter ? 'true' : 'false');
+                    pill.addEventListener('click', () => {
+                        activeFilter = fKey;
+                        for (const other of filterBar.querySelectorAll('button')) {
+                            const on = other.dataset.diffFilter === fKey;
+                            other.setAttribute('aria-pressed', on ? 'true' : 'false');
+                            other.className = 'min-h-6 text-[11px] px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
+                                on
+                                    ? 'bg-brand-600 border-brand-500 text-white'
+                                    : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
+                            );
+                        }
+                        renderBodyForFilter();
+                    });
+                    filterBar.appendChild(pill);
+                }
+                header.appendChild(filterBar);
+                renderBodyForFilter();
+            } catch (err) {
+                body.replaceChildren(
+                    mkEl('p', 'text-red-400 text-sm', 'Failed to load diff: ' + String((err && err.message) || err))
+                );
             }
         }
 
@@ -4293,6 +5506,7 @@
         // ── Command Palette (Ctrl+K / Cmd+K) ────────────────────────────────────
         const commandItems = [
             { label: 'Focus Target Scanner', hint: '/', run: () => { input?.focus(); input?.select(); } },
+            { label: 'Preview Scan Scope (Preflight)', hint: 'Scope', run: () => runScanPreflight() },
             { label: 'Open Bulk Scan Dialog (up to 10 targets)', hint: 'Bulk', run: () => document.getElementById('bulk-scan-open-btn')?.click() },
             { label: 'Open Investigation Boards', hint: 'Boards', run: () => document.getElementById('boards-toggle-btn')?.click() },
             { label: 'Open Dark-Web Investigations', hint: 'Tor / Onion', run: () => document.getElementById('dark-web-toggle-btn')?.click() },
@@ -4303,40 +5517,123 @@
             { label: 'Toggle High-Confidence Filter (≥70%)', hint: 'Filter', run: () => document.getElementById('confidence-filter-btn')?.click() },
             { label: 'Toggle Dark / Light Theme', hint: 'Theme', run: () => document.getElementById('theme-toggle-btn')?.click() },
             { label: 'Open My Scans & Cross-Scan Correlations', hint: 'Account', run: () => document.getElementById('my-scans-toggle-btn')?.click() },
-            { label: 'Open Account Settings, API Keys & GDPR Tools', hint: 'Settings', run: () => document.getElementById('settings-toggle-btn')?.click() },
+            { label: 'Open Account Settings, Sessions & API Keys', hint: 'Settings', run: () => document.getElementById('settings-toggle-btn')?.click() },
             { label: 'Export Current Scan as JSON', hint: 'Export', run: () => document.getElementById('export-json-btn')?.click() },
             { label: 'Export Current Scan as CSV', hint: 'Export', run: () => document.getElementById('export-csv-btn')?.click() },
             { label: 'Export Relationship Graph as GraphML', hint: 'Export', run: () => document.getElementById('export-graph-btn')?.click() },
+            { label: 'Export Current Scan as STIX 2.1 Bundle', hint: 'STIX', run: () => document.getElementById('export-stix-btn')?.click() },
             { label: 'Open Keyboard Shortcuts Reference', hint: '?', run: () => openKeyboardHelp() },
         ];
+        let activeCmdIndex = 0;
+        let currentCmdMatches = [];
+        let cmdPaletteReturnFocus = null;
+
         function closeCommandPalette() {
-            document.getElementById('cmd-palette-modal')?.classList.add('hidden');
+            const modal = document.getElementById('cmd-palette-modal');
+            if (!modal || modal.classList.contains('hidden')) return;
+            modal.classList.add('hidden');
+            if (cmdPaletteReturnFocus && document.contains(cmdPaletteReturnFocus)) {
+                cmdPaletteReturnFocus.focus();
+            }
+            cmdPaletteReturnFocus = null;
         }
+
+        function updateCmdPaletteSelection() {
+            const opts = document.querySelectorAll('#cmd-palette-list .js-cmd-option');
+            opts.forEach((btn, idx) => {
+                const selected = idx === activeCmdIndex;
+                btn.setAttribute('aria-selected', String(selected));
+                btn.classList.toggle('border-brand-500', selected);
+                btn.classList.toggle('bg-dark-700', selected);
+                btn.classList.toggle('border-dark-700', !selected);
+                btn.classList.toggle('bg-dark-900', !selected);
+                if (selected && typeof btn.scrollIntoView === 'function') {
+                    btn.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function buildCommandMatches(filterText) {
+            const trimmed = String(filterText || '').trim();
+            const q = trimmed.toLowerCase();
+            const baseMatches = commandItems.filter(item => !q || item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q));
+            const historyMatches = [];
+            try {
+                const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+                if (Array.isArray(hist)) {
+                    for (const h of hist.slice(0, 5)) {
+                        if (!h || typeof h.scanID !== 'string' || !h.target) continue;
+                        const label = `Open recent scan: ${String(h.target)}`;
+                        if (!q || label.toLowerCase().includes(q)) {
+                            historyMatches.push({
+                                label,
+                                hint: `${Number(h.resultCount) || 0} hits`,
+                                run: () => loadScanByID(h.scanID)
+                            });
+                        }
+                    }
+                }
+            } catch (_) {}
+            const looksLikeTarget = /@|\.[a-z]{2,}|^\+\d[\d\s()-]{6,}$|^(?:\d{1,3}\.){3}\d{1,3}$/i.test(trimmed);
+            const dynamic = [];
+            if (trimmed && trimmed.length <= 120 && (looksLikeTarget || (baseMatches.length === 0 && historyMatches.length === 0))) {
+                dynamic.push({
+                    label: `Scan "${trimmed}" now`,
+                    hint: 'Quick Scan',
+                    run: () => {
+                        if (!input || !form) return;
+                        input.value = trimmed;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                        else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                    }
+                });
+                dynamic.push({
+                    label: `Preview scope for "${trimmed}"`,
+                    hint: 'Preflight',
+                    run: () => {
+                        if (!input) return;
+                        input.value = trimmed;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        runScanPreflight();
+                    }
+                });
+            }
+            return [...dynamic, ...baseMatches, ...historyMatches];
+        }
+
         function renderCommandPalette(filterText) {
             const list = document.getElementById('cmd-palette-list');
             if (!list) return;
             list.replaceChildren();
-            const q = String(filterText || '').trim().toLowerCase();
-            const matches = commandItems.filter(item => !q || item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q));
-            if (!matches.length) {
+            currentCmdMatches = buildCommandMatches(filterText);
+            activeCmdIndex = 0;
+            if (!currentCmdMatches.length) {
                 const empty = document.createElement('p');
                 empty.className = 'text-xs text-slate-500 py-3 text-center';
                 empty.textContent = 'No matching commands.';
                 list.appendChild(empty);
                 return;
             }
-            matches.forEach((item, index) => {
+            currentCmdMatches.forEach((item, index) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.setAttribute('role', 'option');
-                btn.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
-                btn.className = 'w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg bg-dark-900 hover:bg-dark-700 border border-dark-700 text-slate-200 transition-colors js-cmd-option';
+                const selected = index === activeCmdIndex;
+                btn.setAttribute('aria-selected', String(selected));
+                btn.className = 'min-h-6 w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg hover:bg-dark-700 border text-slate-200 transition-colors js-cmd-option '
+                    + (selected ? 'bg-dark-700 border-brand-500' : 'bg-dark-900 border-dark-700');
                 const lbl = document.createElement('span');
+                lbl.className = 'truncate';
                 lbl.textContent = item.label;
                 const hint = document.createElement('span');
                 hint.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-slate-400 shrink-0';
                 hint.textContent = item.hint;
                 btn.append(lbl, hint);
+                btn.addEventListener('mouseenter', () => {
+                    activeCmdIndex = index;
+                    updateCmdPaletteSelection();
+                });
                 btn.addEventListener('click', () => {
                     closeCommandPalette();
                     item.run();
@@ -4348,6 +5645,7 @@
             const modal = document.getElementById('cmd-palette-modal');
             const inp = document.getElementById('cmd-palette-input');
             if (!modal || !inp) return;
+            cmdPaletteReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             modal.classList.remove('hidden');
             inp.value = '';
             renderCommandPalette('');
@@ -4358,13 +5656,41 @@
         document.getElementById('cmd-palette-modal')?.addEventListener('click', (e) => {
             if (e.target === document.getElementById('cmd-palette-modal')) closeCommandPalette();
         });
+        document.getElementById('cmd-palette-modal')?.addEventListener('keydown', (e) => {
+            if (e.key !== 'Tab') return;
+            const modal = document.getElementById('cmd-palette-modal');
+            const focusable = [...modal.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')]
+                .filter(el => !el.disabled && el.getClientRects().length > 0);
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault(); last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault(); first.focus();
+            }
+        });
         document.getElementById('cmd-palette-input')?.addEventListener('input', (e) => {
             renderCommandPalette(e.target.value);
         });
         document.getElementById('cmd-palette-input')?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                const first = document.querySelector('#cmd-palette-list .js-cmd-option');
-                if (first) { e.preventDefault(); first.click(); }
+            if (e.key === 'ArrowDown') {
+                if (!currentCmdMatches.length) return;
+                e.preventDefault();
+                activeCmdIndex = (activeCmdIndex + 1) % currentCmdMatches.length;
+                updateCmdPaletteSelection();
+            } else if (e.key === 'ArrowUp') {
+                if (!currentCmdMatches.length) return;
+                e.preventDefault();
+                activeCmdIndex = (activeCmdIndex - 1 + currentCmdMatches.length) % currentCmdMatches.length;
+                updateCmdPaletteSelection();
+            } else if (e.key === 'Enter') {
+                const chosen = currentCmdMatches[activeCmdIndex];
+                if (chosen) {
+                    e.preventDefault();
+                    closeCommandPalette();
+                    chosen.run();
+                }
             }
         });
 
@@ -4382,6 +5708,7 @@
             if (e.key === 'Escape') {
                 // Close any open modal
                 document.getElementById('diff-modal')?.classList.remove('active');
+                document.getElementById('bulk-scan-modal')?.classList.add('hidden');
                 closeCommandPalette();
                 closeReauthModal(false);
                 closeKeyboardHelp();

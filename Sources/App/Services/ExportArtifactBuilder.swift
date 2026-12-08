@@ -272,6 +272,19 @@ enum ExportArtifactBuilder {
                 contentType: "application/graphml+xml; charset=utf-8",
                 filename: "graph-\(safeName).graphml"
             )
+        case .stix:
+            let stixData = try STIXExporter.bundleData(
+                scanID: scanID,
+                target: input,
+                profile: profile,
+                fixes: fixes,
+                generatedAt: generatedAt
+            )
+            return ArtifactPayload(
+                data: stixData,
+                contentType: STIXExporter.contentType,
+                filename: "stix-\(safeName).stix.json"
+            )
         case .markdown:
             var markdown = ExecutiveReport.markdown(
                 input: input, profile: profile, surface: surface, generatedAt: generatedAt,

@@ -4,7 +4,7 @@
 export const roNav = [
     ['email-lookup', 'Email'], ['username-search', 'Username'], ['domain-osint', 'Domeniu'],
     ['ip-lookup', 'IP'], ['phone-lookup', 'Telefon'], ['data-breach-check', 'Breșe'],
-    ['sources', 'Surse'], ['how-it-works', 'Cum funcționează'], ['faq', 'Întrebări'],
+    ['sources', 'Surse'], ['status', 'Stare'], ['how-it-works', 'Cum funcționează'], ['faq', 'Întrebări'],
 ];
 
 export const roSourceGroups = [
@@ -43,13 +43,14 @@ export const roSourceGroups = [
         ['Mixcloud', 'Numele, orașul, țara și data înscrierii unui DJ sau ale unei emisiuni'],
         ['Wikipedia (Wikimedia)', 'Wiki-ul de bază al contului global (limba lui sugerează limba editorului), data înregistrării și editările'],
         ['Telegram, Hacker News, Steam', 'Profiluri publice'],
-        ['npm, PyPI, crates.io, Docker Hub', 'Pachete și imagini publicate'],
+        ['Stack Exchange', 'Reputația de dezvoltator, profilul Stack Overflow, locația, site-ul și vechimea contului'],
+        ['npm, PyPI, crates.io, RubyGems, Docker Hub', 'Pachete, gem-uri, crate-uri și imagini publicate'],
     ]],
     ['Domeniu', [
         ['RDAP / WHOIS', 'Registrarul, datele și, unde nu sunt ascunse, numele, organizația, emailul și telefonul deținătorului'],
         ['DNS', 'Înregistrările A, MX și TXT și serviciile folosite de deținător (Microsoft 365, Google Workspace, Atlassian, Stripe…)'],
         ['Certificate Transparency', 'Subdomenii din certificatele emise și celelalte domenii numite pe aceleași certificate (crt.sh, cu CertSpotter ca rezervă)'],
-        ['DNS pasiv', 'Rezoluții istorice și alte subdomenii'],
+        ['DNS pasiv și urlscan.io', 'Rezoluții istorice, subdomenii live observate, servere HTTP, ASN și emitenți TLS'],
         ['Pagina principală', 'Conturile marcate rel=me, link-urile spre profiluri, emailul de contact, telefonul și autorul'],
         ['Tenant Microsoft 365', 'Numele organizației, tenantul și furnizorul de identitate, plus celelalte domenii verificate de Microsoft pentru același proprietar'],
         ['ID-uri de tracking', 'ID-urile Google Analytics, Tag Manager, AdSense și Meta Pixel din site și celelalte site-uri care le folosesc pe aceleași (HackerTarget)'],
@@ -250,12 +251,34 @@ export const roPages = [
     },
     {
         key: 'sources', slug: 'surse',
-        title: 'Surse OSINT — peste 45 de surse de date pentru fiecare scanare',
-        description: 'Cele peste 45 de surse OSINT pe care scanerul le interoghează pentru emailuri, username-uri, domenii, adrese IP și numere de telefon, și ce dezvăluie fiecare.',
+        title: 'Surse OSINT — peste 65 de surse de date pentru fiecare scanare',
+        description: 'Cele peste 65 de surse OSINT pe care scanerul le interoghează pentru emailuri, username-uri, domenii, adrese IP și numere de telefon, și ce dezvăluie fiecare.',
         h1: 'Surse OSINT',
         lead: 'Fiecare scanare interoghează sursele potrivite inputului. Majoritatea sunt gratuite și nu cer cheie; câteva acceptă o cheie API opțională.',
         body: 'SOURCES',
         faq: [],
+    },
+    {
+        key: 'status', slug: 'stare',
+        title: 'Starea live a surselor OSINT — disponibilitate și latență',
+        description: 'Starea operațională în timp real, latența medie de răspuns și verificarea zilnică canary pentru toate cele peste 65 de surse OSINT.',
+        h1: 'Starea live a surselor OSINT',
+        lead: 'Disponibilitatea în timp real, latența medie de răspuns și starea verificărilor zilnice canary pentru fiecare modul OSINT.',
+        script: '/status.js',
+        body: `
+<section id="live-status-app" aria-live="polite">
+<p class="status-loading">Se încarcă starea în timp real a surselor OSINT…</p>
+</section>
+<h2>Cum este măsurată sănătatea surselor</h2>
+<ul>
+<li><strong>Protecție automată (circuit breaker)</strong>: fiecare apel live către o sursă externă înregistrează dacă furnizorul a răspuns, a limitat rata sau a expirat. Dacă o sursă eșuează de trei ori consecutiv, este ocolită temporar pentru a nu încetini scanările.</li>
+<li><strong>Verificare zilnică (canary)</strong>: o dată pe zi, sursele cu înregistrări publice cunoscute sunt verificate automat pentru a detecta schimbările de format sau blocajele înainte să afecteze utilizatorii.</li>
+<li><strong>Telemetrie fără date sensibile</strong>: aici sunt publicate exclusiv starea agregată și latența modulelor — țintele scanate, erorile brute și cheile interne nu sunt expuse niciodată.</li>
+</ul>`,
+        faq: [
+            ['Ce se întâmplă la o scanare dacă o sursă este indisponibilă?', 'Scanarea continuă normal pe toate celelalte surse și marchează explicit modulele indisponibile pe raport, astfel încât o sursă picată să nu pară niciodată un rezultat curat.'],
+            ['Ce înseamnă „Gata (în așteptare)”?', 'Modulul este configurat și activ, fără erori de la ultima repornire; latența medie apare imediat după prima interogare live neacoperită de cache.'],
+        ],
     },
     {
         key: 'how-it-works', slug: 'cum-functioneaza',
@@ -312,7 +335,7 @@ export const roPages = [
 
 export const roHome = {
     title: 'Instrument OSINT gratuit: căutare după email, username, domeniu și IP',
-    description: 'Instrument OSINT gratuit: află conturile, breșele și persoana din spatele unui email, username, domeniu, IP sau număr de telefon, din peste 45 de surse — fiecare legătură cu scor de încredere.',
+    description: 'Instrument OSINT gratuit: află conturile, breșele și persoana din spatele unui email, username, domeniu, IP sau număr de telefon, din peste 65 de surse — fiecare legătură cu scor de încredere.',
     h1: 'Instrument OSINT gratuit',
     lead: 'Introdu un email, un username, un domeniu, o adresă IP sau un număr de telefon și vezi ce e public despre el: conturi, breșe, infrastructură și cine se află în spate — fiecare legătură cu un scor care spune cât de sigură e.',
 };

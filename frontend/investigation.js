@@ -11,7 +11,8 @@
 
   var board = { id: null, name: '', nodes: [], edges: [] };
   var sim = null, dirty = false, saveTimer = null;
-  var hiddenTypes = {};          // etype -> true when filtered out of the view
+  var hiddenTypes = Object.create(null); // etype -> true when filtered out of the view
+  var hasOwn = Object.prototype.hasOwnProperty;
   var showEdgeLabels = null;     // null = auto (hide on busy graphs), else forced
   var zoomBehavior = null, zoomRoot = null;
   var searchTerm = '';           // lowercased; dims non-matching nodes
@@ -45,8 +46,11 @@
   function renderFilters() {
     var bar = document.getElementById('board-filters');
     if (!bar) return;
-    var counts = {};
-    board.nodes.forEach(function (n) { counts[n.etype] = (counts[n.etype] || 0) + 1; });
+    var counts = Object.create(null);
+    board.nodes.forEach(function (n) {
+      var k = String(n.etype || 'unknown');
+      counts[k] = (counts[k] || 0) + 1;
+    });
     var types = Object.keys(counts).sort();
     if (!types.length) { bar.innerHTML = '<span class="text-[11px] text-slate-600">No entities yet.</span>'; return; }
     bar.innerHTML = types.map(function (t) {
@@ -261,15 +265,15 @@
     if (v.indexOf('.') > 0 && v.indexOf(' ') < 0) return 'domain';
     return 'username';
   }
-  var COLORS = {
+  var COLORS = Object.assign(Object.create(null), {
     root: '#10b981', email: '#22d3ee', username: '#3b82f6', domain: '#a78bfa',
     ip: '#f59e0b', phone: '#ec4899', account: '#64748b', breach: '#ef4444',
     exposure: '#ef4444', risk: '#f97316'
-  };
-  function color(t) { return COLORS[t] || '#94a3b8'; }
+  });
+  function color(t) { return (t && hasOwn.call(COLORS, t)) ? COLORS[t] : '#94a3b8'; }
   // Bigger hit areas on touch screens — 6px dots are unusable with a finger.
   function radius(d) {
-    var base = d.root ? 16 : PIVOTABLE[d.etype] ? 10 : 6;
+    var base = d.root ? 16 : (d.etype && hasOwn.call(PIVOTABLE, d.etype)) ? 10 : 6;
     // Hubs mode: grow each entity with its connection count (degree centrality),
     // so the network's linchpins pop out. `__deg` is stashed during render().
     if (hubMode) base = Math.max(base, 6 + Math.min(d.__deg || 0, 12) * 2.4);
@@ -335,32 +339,32 @@
   // "email → breaches" pivot is fast and precise. Names are the API plugin names.
   var TRANSFORMS = {
     email: [
-      { label: 'Breaches', plugins: ['haveibeenpwned'] },
-      { label: 'Linked accounts', plugins: ['bulkemailosint'] },
-      { label: 'Gravatar', plugins: ['gravatarcheck'] },
-      { label: 'Email intel', plugins: ['emailintel'] },
+      { label: 'Breaches', plugins: ['haveibeenpwned', 'xposedornot', 'leakcheck'] },
+      { label: 'Linked accounts', plugins: ['bulkemailosint', 'githubcommitemail'] },
+      { label: 'Gravatar & PGP', plugins: ['gravatarcheck', 'openpgpkeys', 'pgpkeyserver'] },
+      { label: 'Email & Mail security', plugins: ['emailintel', 'mailsecurity'] },
       { label: 'Pastes', plugins: ['pastebinosint'] }
     ],
     username: [
       { label: 'Accounts (480+)', plugins: ['bulkosint'] },
-      { label: 'GitHub / GitLab', plugins: ['githubaccountcheck', 'gitlabaccountcheck'] },
-      { label: 'Social', plugins: ['reddit', 'twitterosint', 'mastodonosint', 'telegramosint', 'steamaccountcheck', 'hackernews', 'keybaseosint'] },
-      { label: 'Packages', plugins: ['npmpackages', 'pypipackages'] }
+      { label: 'Dev & Git', plugins: ['githubaccountcheck', 'gitlabaccountcheck', 'codeberg', 'sshkeys', 'devto', 'lobsters', 'stackexchange', 'huggingface'] },
+      { label: 'Social & Community', plugins: ['blueskyosint', 'mastodonosint', 'telegramosint', 'steamaccountcheck', 'hackernews', 'keybaseosint', 'keybaseproofs', 'linktree', 'youtube', 'substack', 'tiktok', 'wikimedia', 'gravatarprofile'] },
+      { label: 'Packages', plugins: ['npmpackages', 'pypipackages', 'cratespackages', 'rubygems', 'dockerhub'] }
     ],
     domain: [
       { label: 'DNS + WHOIS', plugins: ['domainosint', 'whois'] },
-      { label: 'Email security', plugins: ['mailsecurity'] },
-      { label: 'Subdomains', plugins: ['certificatetransparency', 'passivedns'] },
+      { label: 'Email security', plugins: ['mailsecurity', 'microsofttenant'] },
+      { label: 'Subdomains & Archives', plugins: ['certificatetransparency', 'passivedns', 'urlscan', 'wayback'] },
       { label: 'Attack surface', plugins: ['attacksurface'] },
-      { label: 'Web posture', plugins: ['webposture'] },
+      { label: 'Web posture & Meta', plugins: ['webposture', 'sitemeta'] },
       { label: 'Exposed files', plugins: ['exposedfiles'] },
       { label: 'Typosquats', plugins: ['typosquat'] },
       { label: 'Reputation', plugins: ['virustotal'] }
     ],
     ip: [
       { label: 'Ports & CVEs', plugins: ['internetdb', 'shodan'] },
-      { label: 'Reputation', plugins: ['abuseipdb', 'virustotal'] },
-      { label: 'DNS / Geo', plugins: ['domainosint'] }
+      { label: 'Network & BGP', plugins: ['ripestat', 'whois', 'domainosint'] },
+      { label: 'Threat & Anonymity', plugins: ['greynoise', 'torexit', 'proxycheck', 'abuseipdb', 'virustotal'] }
     ],
     phone: [
       { label: 'Phone OSINT', plugins: ['phoneosint'] }
@@ -383,7 +387,7 @@
       var sid = d.scanID;
       var tries = 0;
       (function poll() {
-        api('GET', '/results/' + sid).then(function (r) { return r.json(); }).then(function (data) {
+        api('GET', '/results/' + encodeURIComponent(sid)).then(function (r) { return r.json(); }).then(function (data) {
           if ((data.status === 'completed' || data.status === 'failed') || tries > 40) {
             snapshot();
             var n = mergeScan(node.id, data.results || []);
@@ -454,7 +458,7 @@
     board.name = name;
     var payload = { name: name, data: serialize() };
     if (board.id) {
-      return api('PUT', '/investigations/' + board.id, payload).then(function (r) { if (r.ok) dirty = false; return board.id; });
+      return api('PUT', '/investigations/' + encodeURIComponent(board.id), payload).then(function (r) { if (r.ok) dirty = false; return board.id; });
     }
     return api('POST', '/investigations', payload).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (d) { board.id = d.id; dirty = false; loadList(); } return board.id;
@@ -492,7 +496,7 @@
 
   /// Pull another board's nodes/edges into this one (dedup by node id).
   function mergeBoard(otherId, otherName) {
-    api('GET', '/investigations/' + otherId).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    api('GET', '/investigations/' + encodeURIComponent(otherId)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d) return;
       var g; try { g = JSON.parse(d.data); } catch (e) { return; }
       snapshot();
@@ -569,7 +573,7 @@
 
   function loadBoard(id) {
     if (!id) return;
-    api('GET', '/investigations/' + id).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    api('GET', '/investigations/' + encodeURIComponent(id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d) return;
       var g = {};
       try { g = JSON.parse(d.data); } catch (e) { g = { nodes: [], edges: [] }; }
@@ -604,7 +608,7 @@
     var turnOn = !board.watched;
     var interval = document.getElementById('board-watch-interval').value || 'daily';
     function apply() {
-      api('PUT', '/investigations/' + board.id + '/watch', { watched: turnOn, interval: interval })
+      api('PUT', '/investigations/' + encodeURIComponent(board.id) + '/watch', { watched: turnOn, interval: interval })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (!d) { status('Watch update failed.'); return; }
@@ -619,7 +623,7 @@
   function changeInterval() {
     if (!board.watched || !board.id) return;
     board.watchInterval = document.getElementById('board-watch-interval').value || 'daily';
-    api('PUT', '/investigations/' + board.id + '/watch', { watched: true, interval: board.watchInterval })
+    api('PUT', '/investigations/' + encodeURIComponent(board.id) + '/watch', { watched: true, interval: board.watchInterval })
       .then(function () { refreshWatchUI(); status('Interval: ' + board.watchInterval); });
   }
   function newCount() { return board.nodes.filter(function (n) { return n['new']; }).length; }
@@ -639,7 +643,7 @@
   function deleteBoard() {
     if (!board.id) { newBoard(); return; }
     if (!confirm('Delete this board?')) return;
-    api('DELETE', '/investigations/' + board.id).then(function () { newBoard(); loadList(); });
+    api('DELETE', '/investigations/' + encodeURIComponent(board.id)).then(function () { newBoard(); loadList(); });
   }
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -673,6 +677,116 @@
     x += '  </graph>\n</graphml>\n';
     download(x, safeName() + '.graphml', 'application/xml');
     status('Exported GraphML.');
+  }
+
+  function pseudoUUID4(seedStr) {
+    var h1 = 0x811c9dc5, h2 = 0x01000193, h3 = 0x9e3779b9, h4 = 0x85ebca6b;
+    for (var i = 0; i < seedStr.length; i++) {
+      var c = seedStr.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+      h3 = Math.imul(h3 ^ (c * 31), 0xc2b2ae35) >>> 0;
+      h4 = Math.imul(h4 ^ (c * 17), 0x27d4eb2f) >>> 0;
+    }
+    var hex = (
+      ('00000000' + h1.toString(16)).slice(-8) +
+      ('00000000' + h2.toString(16)).slice(-8) +
+      ('00000000' + h3.toString(16)).slice(-8) +
+      ('00000000' + h4.toString(16)).slice(-8)
+    );
+    return (
+      hex.slice(0, 8) + '-' +
+      hex.slice(8, 12) + '-5' +
+      hex.slice(13, 16) + '-8' +
+      hex.slice(17, 20) + '-' +
+      hex.slice(20, 32)
+    );
+  }
+
+  function exportSTIX() {
+    if (!board.nodes.length) { status('Nothing to export.'); return; }
+    if (board.id && !dirty) {
+      var a = document.createElement('a');
+      a.href = '/api/investigations/' + encodeURIComponent(board.id) + '/stix';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      status('Exported STIX 2.1 bundle.');
+      return;
+    }
+    var nowIso = new Date().toISOString();
+    var producerId = 'identity--' + pseudoUUID4('identity:digital-footprint-tracker');
+    var objects = [{
+      type: 'identity',
+      spec_version: '2.1',
+      id: producerId,
+      created: nowIso,
+      modified: nowIso,
+      name: 'Digital Footprint Tracker',
+      identity_class: 'system'
+    }];
+    var nodeMap = {};
+    board.nodes.forEach(function (n) {
+      var et = String(n.etype || 'unknown').toLowerCase();
+      var val = String(n.label || n.id || '');
+      var obj = null;
+      if (et === 'email') {
+        obj = { type: 'email-addr', spec_version: '2.1', id: 'email-addr--' + pseudoUUID4('email:' + val), value: val.toLowerCase() };
+      } else if (et === 'domain') {
+        obj = { type: 'domain-name', spec_version: '2.1', id: 'domain-name--' + pseudoUUID4('domain:' + val), value: val.toLowerCase() };
+      } else if (et === 'ip') {
+        var ipType = val.indexOf(':') !== -1 ? 'ipv6-addr' : 'ipv4-addr';
+        obj = { type: ipType, spec_version: '2.1', id: ipType + '--' + pseudoUUID4('ip:' + val), value: val.toLowerCase() };
+      } else if (et === 'person' || et === 'org' || et === 'organization') {
+        var cls = et === 'person' ? 'individual' : 'organization';
+        obj = { type: 'identity', spec_version: '2.1', id: 'identity--' + pseudoUUID4(cls + ':' + val), created_by_ref: producerId, created: nowIso, modified: nowIso, name: val, identity_class: cls };
+      } else if (et === 'vuln' || /^CVE-/i.test(val)) {
+        obj = { type: 'vulnerability', spec_version: '2.1', id: 'vulnerability--' + pseudoUUID4('vuln:' + val), created_by_ref: producerId, created: nowIso, modified: nowIso, name: val.toUpperCase() };
+      } else {
+        obj = { type: 'user-account', spec_version: '2.1', id: 'user-account--' + pseudoUUID4('acct:' + et + ':' + val), account_login: val, account_type: et };
+      }
+      nodeMap[n.id] = obj.id;
+      objects.push(obj);
+    });
+    board.edges.forEach(function (e) {
+      var s = typeof e.source === 'object' ? e.source.id : e.source;
+      var t = typeof e.target === 'object' ? e.target.id : e.target;
+      if (nodeMap[s] && nodeMap[t] && nodeMap[s] !== nodeMap[t]) {
+        objects.push({
+          type: 'relationship',
+          spec_version: '2.1',
+          id: 'relationship--' + pseudoUUID4(nodeMap[s] + '|' + nodeMap[t] + '|' + (e.rel || '')),
+          created_by_ref: producerId,
+          created: nowIso,
+          modified: nowIso,
+          relationship_type: 'related-to',
+          source_ref: nodeMap[s],
+          target_ref: nodeMap[t],
+          description: String(e.rel || 'linked'),
+          confidence: 80
+        });
+      }
+    });
+    var refs = objects.map(function (o) { return o.id; });
+    objects.push({
+      type: 'report',
+      spec_version: '2.1',
+      id: 'report--' + pseudoUUID4('report:' + safeName() + ':' + nowIso),
+      created_by_ref: producerId,
+      created: nowIso,
+      modified: nowIso,
+      name: 'OSINT Investigation Case: ' + (board.name || 'Scratch Board'),
+      published: nowIso,
+      report_types: ['observed-data'],
+      object_refs: refs
+    });
+    var bundle = {
+      type: 'bundle',
+      id: 'bundle--' + pseudoUUID4('bundle:' + safeName() + ':' + nowIso),
+      objects: objects
+    };
+    download(JSON.stringify(bundle, null, 2), safeName() + '.stix.json', 'application/stix+json');
+    status('Exported STIX 2.1 bundle.');
   }
 
   function exportPNG() {
@@ -719,14 +833,20 @@
     var svgMarkup = new XMLSerializer().serializeToString(clone);
 
     // Group entities by type; pull out the high-signal findings.
-    var byType = {};
-    board.nodes.forEach(function (n) { (byType[n.etype] = byType[n.etype] || []).push(n); });
+    var byType = Object.create(null);
+    board.nodes.forEach(function (n) {
+      var k = String(n.etype || 'unknown');
+      (byType[k] = byType[k] || []).push(n);
+    });
     var findings = board.nodes.filter(function (n) { return n.etype === 'breach' || n.etype === 'exposure' || n.etype === 'risk'; });
     var counts = Object.keys(byType).sort().map(function (t) { return '<span class="chip"><b style="color:' + color(t) + '">●</b> ' + escapeHtml(t) + ' <b>' + byType[t].length + '</b></span>'; }).join('');
 
     function statusBadge(s) {
       if (!s) return '';
-      return '<span style="background:' + (STATUS_BG[s] || '#e2e8f0') + ';color:' + (STATUS_FG[s] || '#334155') + ';padding:1px 6px;border-radius:4px;font-size:11px">' + escapeHtml(STATUS_LABEL[s] || s) + '</span>';
+      var bg = hasOwn.call(STATUS_BG, s) ? STATUS_BG[s] : '#e2e8f0';
+      var fg = hasOwn.call(STATUS_FG, s) ? STATUS_FG[s] : '#334155';
+      var lbl = hasOwn.call(STATUS_LABEL, s) ? STATUS_LABEL[s] : s;
+      return '<span style="background:' + bg + ';color:' + fg + ';padding:1px 6px;border-radius:4px;font-size:11px">' + escapeHtml(lbl) + '</span>';
     }
     var sections = Object.keys(byType).sort().map(function (t) {
       var rows = byType[t].map(function (n) {
@@ -982,15 +1102,18 @@
     var pulse = node.filter(function (d) { return d['new']; }).append('circle')
       .attr('r', function (d) { return radius(d) + 6; })
       .attr('fill', 'none').attr('stroke', '#a3e635').attr('stroke-width', 2);
-    pulse.append('animate').attr('attributeName', 'r')
-      .attr('values', function (d) { var r = radius(d); return (r + 4) + ';' + (r + 9) + ';' + (r + 4); })
-      .attr('dur', '1.6s').attr('repeatCount', 'indefinite');
-    pulse.append('animate').attr('attributeName', 'opacity')
-      .attr('values', '0.9;0.3;0.9').attr('dur', '1.6s').attr('repeatCount', 'indefinite');
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion) {
+      pulse.append('animate').attr('attributeName', 'r')
+        .attr('values', function (d) { var r = radius(d); return (r + 4) + ';' + (r + 9) + ';' + (r + 4); })
+        .attr('dur', '1.6s').attr('repeatCount', 'indefinite');
+      pulse.append('animate').attr('attributeName', 'opacity')
+        .attr('values', '0.9;0.3;0.9').attr('dur', '1.6s').attr('repeatCount', 'indefinite');
+    }
 
     // Verification status ring (confirmed / suspect / false); false nodes are dimmed.
     // A live search dims everything that doesn't match and haloes what does.
-    var STATUS_COLOR = { confirmed: '#22c55e', suspect: '#f59e0b', 'false': '#ef4444' };
+    var STATUS_COLOR = Object.assign(Object.create(null), { confirmed: '#22c55e', suspect: '#f59e0b', 'false': '#ef4444' });
     node.attr('opacity', function (d) {
       if (searchTerm && !matchesSearch(d)) return 0.12;
       if (pathActive && !pathNodes[d.id]) return 0.12;
@@ -1066,6 +1189,8 @@
     document.getElementById('board-save-btn').addEventListener('click', saveBoard);
     document.getElementById('board-delete-btn').addEventListener('click', deleteBoard);
     document.getElementById('board-export-graphml-btn').addEventListener('click', exportGraphML);
+    var stixBtn = document.getElementById('board-export-stix-btn');
+    if (stixBtn) stixBtn.addEventListener('click', exportSTIX);
     document.getElementById('board-export-png-btn').addEventListener('click', exportPNG);
     document.getElementById('board-report-btn').addEventListener('click', generateReport);
     var searchEl = document.getElementById('board-search');
@@ -1095,10 +1220,12 @@
       if (document.getElementById('board-overlay').classList.contains('hidden')) return;
       var tag = (e.target && e.target.tagName) || '';
       if (e.key === 'Escape') {
+        var dp = document.getElementById('board-detail');
         if (linkMode) exitLinkMode();
         else if (pathMode) togglePathMode();
         else if (pathNodes) { clearPath(); render(); status(''); }
-        else detail(null);
+        else if (dp && !dp.classList.contains('hidden')) detail(null);
+        else close();
         return;
       }
       // Don't hijack undo while the user is editing a note / name field.

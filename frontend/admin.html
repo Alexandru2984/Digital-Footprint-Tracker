@@ -8,8 +8,8 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="color-scheme" content="dark light">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/tailwind.css?v=5f8178a9b83f"
-          integrity="sha384-AYXK1FzZl1fBoFL0bl/jk4jg2Q7ONjhZ2+FEBVRtvSSO3QpB3NBKbefiD5UKnUh8"
+    <link rel="stylesheet" href="/tailwind.css?v=41a55dc695b1"
+          integrity="sha384-eb9duf9lUdA8ZrAwYRArWo30iecfXP/w8k/CCDMYSUdfp3RZU4/NqmHuSye5WTLM"
           crossorigin="anonymous">
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
@@ -43,8 +43,8 @@
         </header>
 
         <!-- Loading / Error state -->
-        <div id="loading-state" class="text-center py-20 text-slate-500 text-sm">Loading dashboard…</div>
-        <div id="error-state" class="hidden text-center py-20 text-red-400 text-sm"></div>
+        <div id="loading-state" role="status" aria-live="polite" class="text-center py-20 text-slate-500 text-sm">Loading dashboard…</div>
+        <div id="error-state" role="alert" aria-live="assertive" class="hidden text-center py-20 text-red-400 text-sm"></div>
 
         <!-- Dashboard content -->
         <div id="dashboard-content" class="hidden space-y-8">
@@ -102,6 +102,18 @@
                     <button id="refresh-plugin-health-btn" class="ml-auto min-h-6 text-[10px] px-2 py-1 bg-dark-700 border border-dark-600 rounded-sm hover:bg-dark-600">Refresh</button>
                 </h2>
                 <p class="text-[11px] text-slate-500 mb-3">Live (uncached) runs since the last restart. A run fails when every upstream request it made was refused, errored or went unanswered. A failing plugin is skipped, apart from one probe run every 5 minutes to an hour, until a probe succeeds; cached results are still served. The canary runs each source once a day on a public account known to exist; a failed canary means the source changed and finds nothing.</p>
+                <div class="flex flex-wrap items-center gap-2 mb-3">
+                    <label for="plugin-health-search" class="sr-only">Filter plugins by name or error</label>
+                    <input id="plugin-health-search" type="search" placeholder="Filter plugins…" class="min-h-6 bg-dark-900 border border-dark-700 text-slate-200 text-xs rounded-sm px-2.5 py-1 focus:outline-hidden focus:border-brand-500">
+                    <label for="plugin-health-filter" class="sr-only">Filter plugins by status</label>
+                    <select id="plugin-health-filter" class="min-h-6 bg-dark-900 border border-dark-700 text-slate-300 text-xs rounded-sm px-2 py-1 focus:outline-hidden focus:border-brand-500">
+                        <option value="all">All statuses</option>
+                        <option value="issues">Issues &amp; canary failures</option>
+                        <option value="healthy">Healthy only</option>
+                        <option value="idle">Idle only</option>
+                        <option value="unconfigured">Not configured</option>
+                    </select>
+                </div>
                 <div id="plugin-health-summary" role="status" aria-live="polite" class="mb-3 text-[11px] text-slate-400">Loading…</div>
                 <div id="plugin-health-container"></div>
             </div>
@@ -115,11 +127,11 @@
                         <label for="dlq-status-filter" class="sr-only">Filter notification deliveries by status</label>
                         <select id="dlq-status-filter" aria-label="Filter notification deliveries by status" class="min-h-6 bg-dark-900 border border-dark-700 text-slate-300 text-[10px] rounded-sm px-2 py-1 focus:outline-hidden focus:border-brand-500">
                             <option value="dead_letter">Dead-letter only</option>
-                            <option value="failed">Failed</option>
                             <option value="pending">Pending</option>
                             <option value="processing">Processing</option>
-                            <option value="delivered">Delivered</option>
-                            <option value="">All statuses</option>
+                            <option value="succeeded">Succeeded</option>
+                            <option value="skipped">Skipped</option>
+                            <option value="all">All statuses</option>
                         </select>
                         <button id="refresh-dlq-btn" type="button" class="min-h-6 text-[10px] px-2 py-1 bg-dark-700 border border-dark-600 rounded-sm hover:bg-dark-600">Refresh</button>
                     </span>
@@ -159,6 +171,30 @@
         <p>Digital Footprint Tracker — Admin Panel</p>
     </footer>
 
-    <script src="/admin.js?v=c731cfda470d" integrity="sha384-Gy9K0UMutQ6SKRGKqVh/9jux/gBb6KfqhQaayixQqSLpnbokBWqqEx9dVn2QSSDD" crossorigin="anonymous"></script>
+    <!-- Step-up re-authentication modal for expired 10-minute admin auth window -->
+    <div id="admin-reauth-modal" role="dialog" aria-modal="true" aria-labelledby="admin-reauth-title" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-dark-800 border border-dark-700 rounded-xl p-6 shadow-2xl">
+            <h2 id="admin-reauth-title" class="text-base font-bold text-white mb-1">Confirm Administrator Identity</h2>
+            <p class="text-xs text-slate-400 mb-4">Admin actions require a recent authentication check (10-minute window). Re-enter your password to continue.</p>
+            <form id="admin-reauth-form" class="space-y-3">
+                <div>
+                    <label for="admin-reauth-password" class="block text-xs text-slate-300 mb-1">Password</label>
+                    <input id="admin-reauth-password" type="password" autocomplete="current-password" required class="w-full bg-dark-900 border border-dark-700 rounded-sm px-3 py-2 text-sm text-white focus:outline-hidden focus:border-brand-500">
+                </div>
+                <div id="admin-reauth-2fa-wrap" class="hidden">
+                    <label for="admin-reauth-code" class="block text-xs text-slate-300 mb-1">2FA / Recovery Code</label>
+                    <input id="admin-reauth-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" class="w-full bg-dark-900 border border-dark-700 rounded-sm px-3 py-2 text-sm text-white focus:outline-hidden focus:border-brand-500">
+                </div>
+                <p id="admin-reauth-error" role="alert" class="hidden text-xs text-red-400"></p>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+                    <button id="admin-reauth-passkey" type="button" class="hidden mr-auto px-3 py-1.5 text-xs bg-dark-700 hover:bg-dark-600 border border-brand-500/40 text-brand-400 font-semibold rounded-sm">Use Passkey</button>
+                    <button id="admin-reauth-cancel" type="button" class="px-3 py-1.5 text-xs bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm">Cancel</button>
+                    <button id="admin-reauth-submit" type="submit" class="px-4 py-1.5 text-xs bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-sm">Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/admin.js?v=eb741e5d87d2" integrity="sha384-Iwau8vqHwGNbfZlHh8cke34FIEwhRVuOE9lpZYd07mBrK41TuYE4iXljxAFik1fx" crossorigin="anonymous"></script>
 </body>
 </html>

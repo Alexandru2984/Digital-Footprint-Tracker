@@ -538,3 +538,121 @@ test('admin dead-letter queue renders untrusted errors as text and replays faile
     await row.locator('.js-dlq-retry').click();
     await expect.poll(() => retried).toBe(true);
 });
+
+test('scan preflight, posture scorecards, one-click pivots, session revocation, and bilingual guide lookup forms work safely', async ({ page }) => {
+    const fixture = await mockAPI(page, { authenticated: true });
+    let revokedSessionPath = null;
+    page.on('request', req => {
+        if (req.method() === 'DELETE' && new URL(req.url()).pathname.startsWith('/api/auth/sessions/')) {
+            revokedSessionPath = new URL(req.url()).pathname;
+        }
+    });
+
+    // Bilingual guide lookup form submits cleanly to /?q=... and pre-fills scanner
+    await page.goto('/ro/', { waitUntil: 'networkidle' });
+    await page.locator('#guide-target-input').fill('nume@exemplu.ro');
+    await page.locator('.lookup-form button[type="submit"]').click();
+    await page.waitForURL('**/?q=nume%40exemplu.ro');
+    await expect(page.locator('#target-input')).toHaveValue('nume@exemplu.ro');
+    await expect(page.locator('#input-type-label')).toHaveText('EMAIL');
+
+    // Command palette dynamic target preview + ArrowDown + Enter navigation
+    await page.locator('#cmd-palette-open-btn').click();
+    await expect(page.locator('#cmd-palette-modal')).toBeVisible();
+    await page.locator('#cmd-palette-input').fill('example.org');
+    await expect(page.locator('#cmd-palette-list .js-cmd-option').nth(0)).toContainText('Scan "example.org" now');
+    await expect(page.locator('#cmd-palette-list .js-cmd-option').nth(1)).toContainText('Preview scope for "example.org"');
+    await page.locator('#cmd-palette-input').press('ArrowDown');
+    await page.locator('#cmd-palette-input').press('Enter');
+    await expect(page.locator('#cmd-palette-modal')).toBeHidden();
+
+    // Preflight scope preview renders untrusted plugin names only as text and opens cached scan
+    const preflight = page.locator('#preflight-card');
+    await expect(preflight).toBeVisible();
+    await expect(preflight).toContainText('example.org');
+    await expect(preflight).toContainText('18 modules');
+    await expect(preflight).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
+
+    await preflight.getByRole('button', { name: 'Open Fresh Cached Scan' }).click();
+    await expect(page.locator('#results-panel')).toBeVisible();
+    await expect(page.locator('#posture-scorecards .js-scorecard')).toHaveCount(4);
+
+    // One-click Pivot button loads discovered subdomain into scanner
+    await page.locator('.js-pivot-bar button', { hasText: 'Pivot: old.example.com' }).first().click();
+    await expect(page.locator('#target-input')).toHaveValue('old.example.com');
+    await expect(page.locator('#input-type-label')).toHaveText('DOMAIN');
+
+    // Active sessions inventory renders current + revocable session in Settings
+    const menu = page.locator('#hamburger-btn');
+    if (await menu.isVisible()) await menu.click();
+    await page.locator('#settings-toggle-btn').click();
+    const sessions = page.locator('#active-sessions-list .js-session-row');
+    await expect(sessions).toHaveCount(2);
+    await expect(sessions.nth(0)).toContainText('This device');
+    await sessions.nth(1).getByRole('button', { name: /Revoke session/i }).click();
+    await expect.poll(() => revokedSessionPath).toBe('/api/auth/sessions/00000000-0000-4000-8000-0000000000f2');
+});
+
+test('live bilingual source status, passkey management, STIX 2.1 export controls, risk sparkline, and side-by-side attack-surface diff render safely', async ({ page }) => {
+    const fixture = await mockAPI(page, { authenticated: true });
+    let deletedPasskeyPath = null;
+    page.on('dialog', dialog => dialog.accept());
+    page.on('request', req => {
+        if (req.method() === 'DELETE' && new URL(req.url()).pathname.startsWith('/api/auth/passkeys/')) {
+            deletedPasskeyPath = new URL(req.url()).pathname;
+        }
+    });
+
+    // 1) English & Romanian live status pages render source telemetry as text and support category filtering
+    await page.goto('/status/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#live-status-app .js-status-row')).toHaveCount(4);
+    await expect(page.locator('#live-status-app')).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
+
+    await page.locator('#live-status-app .status-pill[data-category="username"]').click();
+    await expect(page.locator('#live-status-app .js-status-row')).toHaveCount(1);
+    await expect(page.locator('#live-status-app .js-status-row').first()).toContainText('GitHub');
+
+    await page.goto('/ro/stare/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#live-status-app .js-status-row')).toHaveCount(4);
+    await expect(page.locator('#live-status-app')).toContainText('Operațional');
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+
+    // 2) Results view renders STIX 2.1 export button, async STIX queue option, and historical risk sparkline
+    await page.goto('/?scan=00000000-0000-4000-8000-0000000000bb', { waitUntil: 'networkidle' });
+    await expect(page.locator('#export-stix-btn')).toBeVisible();
+    await page.locator('#async-export-btn').click();
+    await expect(page.locator('#async-export-dropdown [data-format="stix"]')).toBeVisible();
+    await page.locator('#async-export-btn').click();
+
+    const historyCard = page.locator('#risk-history-card');
+    await expect(historyCard).toBeVisible();
+    await expect(historyCard).toContainText('Historical Risk Trend (3 scans)');
+    await expect(historyCard.locator('svg[role="img"]')).toBeVisible();
+
+    // 3) Side-by-side Attack-Surface Diff Modal opens from sparkline and escapes all untrusted payloads
+    await page.locator('#history-compare-prev-btn').click();
+    const diffModal = page.locator('#diff-modal');
+    await expect(diffModal).toHaveClass(/active/);
+    await expect(diffModal.locator('.js-diff-surface')).toContainText('Scan A (Baseline)');
+    await expect(diffModal.locator('.js-diff-surface')).toContainText('Scan B (Comparison)');
+    await expect(diffModal).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
+    await page.locator('#diff-modal-close').click();
+
+    // 4) Settings Passkeys management renders untrusted labels as text and revokes passkey
+    const menu = page.locator('#hamburger-btn');
+    if (await menu.isVisible()) await menu.click();
+    await page.locator('#settings-toggle-btn').click();
+    const passkeyRows = page.locator('#passkeys-list .js-passkey-row');
+    await expect(passkeyRows).toHaveCount(2);
+    await expect(passkeyRows.nth(0)).toContainText('YubiKey 5C');
+    await expect(passkeyRows.nth(1)).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    await passkeyRows.nth(0).getByRole('button', { name: /Revoke passkey YubiKey 5C/i }).click();
+    await expect.poll(() => deletedPasskeyPath).toBe('/api/auth/passkeys/00000000-0000-4000-8000-0000000000a1');
+});

@@ -39,6 +39,7 @@ services:
       AUDIT_COMMITMENT_KEY: ${AUDIT_COMMITMENT_KEY:?set AUDIT_COMMITMENT_KEY in .env}
       SCAN_MAX_CONCURRENT: ${SCAN_MAX_CONCURRENT:-3}
       SCAN_MAX_QUEUED: ${SCAN_MAX_QUEUED:-32}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
 
       # CORS / cookie origin — must match how users reach the app.
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:8085}
@@ -56,6 +57,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+    pids_limit: 256
     read_only: true
     tmpfs:
       # holehe writes a per-process $HOME here; PDF generation drops temp files

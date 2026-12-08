@@ -338,6 +338,7 @@ enum RiskScorer {
         "whois_record": .infra,
         "domain_registration": .infra,
         "archive_history": .infra,
+        "web_archive_intel": .infra,
         "disallowed_path": .infra,
         "sitemap": .infra,
         "tech_stack": .infra,

@@ -1,4 +1,5 @@
 import Vapor
+import Fluent
 
 /// Central session rotation, lifetime, and recent-authentication policy.
 enum SessionSecurity {
@@ -6,6 +7,97 @@ enum SessionSecurity {
     static let idleTTL: TimeInterval = 24 * 3_600
     static let recentAuthenticationTTL: TimeInterval = 10 * 60
     private static let touchInterval: TimeInterval = 5 * 60
+
+    struct ActiveSessionSummary: Content, Sendable {
+        let id: UUID
+        let isCurrent: Bool
+        let startedAt: Double
+        let lastSeenAt: Double
+        let isRecentAuth: Bool
+    }
+
+    static func activeSessions(
+        for userID: UUID,
+        currentSessionKey: SessionID?,
+        on db: Database,
+        now: Date = Date()
+    ) async throws -> [ActiveSessionSummary] {
+        let epoch = now.timeIntervalSince1970
+        let targetUser = userID.uuidString
+        let rows = try await SessionRecord.query(on: db).all()
+        var active: [ActiveSessionSummary] = []
+        for row in rows {
+            guard let rowID = row.id,
+                  row.data["userID"] == targetUser,
+                  let startedRaw = row.data["sessionStartedAt"],
+                  let lastSeenRaw = row.data["lastSeenAt"],
+                  let started = TimeInterval(startedRaw),
+                  let lastSeen = TimeInterval(lastSeenRaw),
+                  epoch >= started, epoch >= lastSeen,
+                  epoch - started <= absoluteTTL,
+                  epoch - lastSeen <= idleTTL else {
+                continue
+            }
+            let recent: Bool
+            if let authRaw = row.data["authenticatedAt"], let authTime = TimeInterval(authRaw) {
+                let age = epoch - authTime
+                recent = age >= 0 && age <= recentAuthenticationTTL
+            } else {
+                recent = false
+            }
+            active.append(ActiveSessionSummary(
+                id: rowID,
+                isCurrent: currentSessionKey != nil && row.key == currentSessionKey,
+                startedAt: started,
+                lastSeenAt: lastSeen,
+                isRecentAuth: recent
+            ))
+        }
+        return active.sorted { lhs, rhs in
+            if lhs.isCurrent != rhs.isCurrent { return lhs.isCurrent }
+            return lhs.lastSeenAt > rhs.lastSeenAt
+        }
+    }
+
+    static func revokeOtherSessions(
+        for userID: UUID,
+        keeping currentSessionKey: SessionID?,
+        on db: Database
+    ) async throws -> Int {
+        let targetUser = userID.uuidString
+        let rows = try await SessionRecord.query(on: db).all()
+        let idsToDelete = rows.compactMap { row -> UUID? in
+            guard row.data["userID"] == targetUser else { return nil }
+            if let currentSessionKey, row.key == currentSessionKey { return nil }
+            return row.id
+        }
+        guard !idsToDelete.isEmpty else { return 0 }
+        try await SessionRecord.query(on: db).filter(\.$id ~~ idsToDelete).delete()
+        return idsToDelete.count
+    }
+
+    enum SingleRevokeOutcome {
+        case revoked
+        case notFound
+        case cannotRevokeCurrent
+    }
+
+    static func revokeSingleSession(
+        recordID: UUID,
+        for userID: UUID,
+        currentSessionKey: SessionID?,
+        on db: Database
+    ) async throws -> SingleRevokeOutcome {
+        guard let row = try await SessionRecord.find(recordID, on: db),
+              row.data["userID"] == userID.uuidString else {
+            return .notFound
+        }
+        if let currentSessionKey, row.key == currentSessionKey {
+            return .cannotRevokeCurrent
+        }
+        try await row.delete(on: db)
+        return .revoked
+    }
 
     static func establishAuthenticated(userID: UUID, on req: Request) async throws {
         let now = Date().timeIntervalSince1970
@@ -64,7 +156,7 @@ enum SessionSecurity {
     fileprivate static func validateAndTouch(_ req: Request, now: Date = Date()) async throws {
         guard req.hasSession else { return }
         let canEstablishSession = req.method == .POST
-            && ["/auth/login", "/auth/register"].contains(req.url.path)
+            && ["/auth/login", "/auth/register", "/auth/passkeys/login/options"].contains(req.url.path)
 
         // Vapor materializes an empty, id-less Session when an attacker sends
         // an unknown cookie. Destroy it so arbitrary cookie values cannot force
