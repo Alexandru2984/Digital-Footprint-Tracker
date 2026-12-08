@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OSINT Sources — 45+ Data Sources Behind Every Scan</title>
-<meta name="description" content="The 45+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.">
+<title>OSINT Sources — 65+ Data Sources Behind Every Scan</title>
+<meta name="description" content="The 65+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.">
 <link rel="canonical" href="https://swift.micutu.com/sources/">
 <link rel="alternate" hreflang="en" href="https://swift.micutu.com/sources/">
 <link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/surse/">
@@ -15,15 +15,15 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Digital Footprint Tracker">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="OSINT Sources — 45+ Data Sources Behind Every Scan">
-<meta property="og:description" content="The 45+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.">
+<meta property="og:title" content="OSINT Sources — 65+ Data Sources Behind Every Scan">
+<meta property="og:description" content="The 65+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.">
 <meta property="og:url" content="https://swift.micutu.com/sources/">
 <meta property="og:image" content="https://swift.micutu.com/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="OSINT Sources — 45+ Data Sources Behind Every Scan">
-<meta name="twitter:description" content="The 45+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.">
+<meta name="twitter:title" content="OSINT Sources — 65+ Data Sources Behind Every Scan">
+<meta name="twitter:description" content="The 65+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,15 +32,15 @@
       "@type": "WebPage",
       "@id": "https://swift.micutu.com/sources/",
       "url": "https://swift.micutu.com/sources/",
-      "name": "OSINT Sources — 45+ Data Sources Behind Every Scan",
-      "description": "The 45+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.",
+      "name": "OSINT Sources — 65+ Data Sources Behind Every Scan",
+      "description": "The 65+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.",
       "inLanguage": "en",
       "isPartOf": {
         "@type": "WebSite",
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-02"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "BreadcrumbList",
@@ -75,6 +75,7 @@
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
 <a href="/sources/" aria-current="page">Sources</a>
+<a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
 <a href="/ro/surse/" hreflang="ro" lang="ro">Română</a>
@@ -84,7 +85,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › OSINT sources</nav>
 <h1>OSINT sources</h1>
 <p class="lead">Every scan queries the sources that fit its input. Most are free and need no key; a few take an optional API key.</p>
-<div class="cta"><a class="button" href="/">Run a free scan</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="email, username, domain, IP or +phone" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
 <h2>Email</h2>
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">Source</th><th scope="col">What it reveals</th></tr></thead>
@@ -127,7 +133,8 @@
 <tr><td>Mixcloud</td><td>A DJ’s or show’s name, city, country and join date</td></tr>
 <tr><td>Wikipedia (Wikimedia)</td><td>The global account’s home wiki, whose language hints at the editor’s, registration date and edits</td></tr>
 <tr><td>Telegram, Hacker News, Steam</td><td>Public profiles</td></tr>
-<tr><td>npm, PyPI, crates.io, Docker Hub</td><td>Published packages and images</td></tr>
+<tr><td>Stack Exchange</td><td>Developer reputation, Stack Overflow profile, location, website and account age</td></tr>
+<tr><td>npm, PyPI, crates.io, RubyGems, Docker Hub</td><td>Published packages, gems, crates and container images</td></tr>
 </tbody></table></div>
 
 <h2>Domain</h2>
@@ -137,7 +144,7 @@
 <tr><td>RDAP / WHOIS</td><td>Registrar, dates and, where not redacted, the registrant’s name, organisation, email and phone</td></tr>
 <tr><td>DNS</td><td>A, MX and TXT records, and the services the owner uses (Microsoft 365, Google Workspace, Atlassian, Stripe…)</td></tr>
 <tr><td>Certificate Transparency</td><td>Subdomains from issued certificates, and the other domains the same certificates name (crt.sh, with CertSpotter as fallback)</td></tr>
-<tr><td>Passive DNS</td><td>Historical resolutions and further subdomains</td></tr>
+<tr><td>Passive DNS &amp; urlscan.io</td><td>Historical resolutions, observed live hosts, server banners, ASN and TLS issuers</td></tr>
 <tr><td>Homepage</td><td>The owner’s accounts marked rel=me, profile links, contact address, phone and author</td></tr>
 <tr><td>Microsoft 365 tenant</td><td>The organisation’s name, its tenant and identity provider, and the other domains Microsoft verified for the same owner</td></tr>
 <tr><td>Tracking IDs</td><td>The Google Analytics, Tag Manager, AdSense and Meta Pixel IDs the site embeds, and the other sites that embed the same ones (HackerTarget)</td></tr>
@@ -169,9 +176,9 @@
 <tr><td>libphonenumber (offline)</td><td>Country, the region of the prefix and the range’s original carrier, with no request</td></tr>
 <tr><td>Found on the way</td><td>Numbers on a target’s website or domain registration become leads of their own</td></tr>
 </tbody></table></div>
-<p>Each source is checked daily against a known account, and a source that starts failing is reported on the status page and backed off rather than slowing every scan.</p>
+<p>Each source is checked daily against a known account, and a source that starts failing is reported on the <a href="/status/">status page</a> and backed off rather than slowing every scan.</p>
 
-<div class="cta"><a class="button" href="/">Run a free scan</a></div>
+<div class="cta"><a class="button" href="/">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
@@ -183,6 +190,7 @@
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
 <a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
 <a href="/privacy.html">Privacy</a>

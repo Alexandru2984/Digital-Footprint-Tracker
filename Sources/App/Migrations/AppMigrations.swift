@@ -62,5 +62,7 @@ enum AppMigrations {
         migrations.add(IndexForeignKeys())
         migrations.add(CascadeScansOnUserDelete())
         migrations.add(CreateVerifiedTargets())
+        migrations.add(CreateWebAuthnCredentials())
+        migrations.add(AllowSTIXExportJobFormat())
     }
 }

@@ -85,6 +85,9 @@ enum PluginCanary {
         // key proxycheck.io answers 100 lookups a day: scans can spend them.
         Check(plugin: "ProxyCheck", input: "185.220.101.1", username: nil, alerts: false),
         Check(plugin: "CratesPackages", input: "dtolnay", username: "dtolnay"),
+        Check(plugin: "RubyGems", input: "dhh", username: "dhh"),
+        Check(plugin: "StackExchange", input: "vonc", username: "VonC", alerts: false, reuseFor: 86_400),
+        Check(plugin: "URLScan", input: "example.com", username: nil, alerts: false, reuseFor: 86_400),
         Check(plugin: "CertificateTransparency", input: "example.com", username: nil, alerts: false),
         Check(plugin: "DomainOSINT", input: "example.com", username: nil),
         Check(plugin: "InternetDB", input: "8.8.8.8", username: nil),

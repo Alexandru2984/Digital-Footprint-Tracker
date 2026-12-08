@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Domain OSINT — WHOIS Owner, DNS, Subdomains &amp; Services Used">
 <meta name="twitter:description" content="Domain OSINT in one scan: RDAP/WHOIS registrant, DNS, subdomains from certificate logs, the SaaS services a company uses, exposed files, web security grade and the owner’s accounts.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-02"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "BreadcrumbList",
@@ -113,6 +113,7 @@
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
 <a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
 <a href="/ro/osint-domeniu/" hreflang="ro" lang="ro">Română</a>
@@ -122,7 +123,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Domain OSINT</nav>
 <h1>Domain OSINT</h1>
 <p class="lead">Everything public about a domain in one scan: who registered it, what runs on it, what it exposes and which services and accounts its owner uses.</p>
-<div class="cta"><a class="button" href="/?q=example.com">Run a free scan</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="example.com" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=example.com">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
 <h2>Ownership</h2>
 <p>The registry’s RDAP record gives the registrar and the registration, update and expiry dates. For thin registries such as .com, the registrar’s own RDAP server is asked as well, where the registrant lives — and where it is not redacted, the name, organisation, email, phone and country are extracted. The registrant’s email and phone then become leads of their own.</p>
 <p>A site also gives its owner away through the analytics and advertising accounts it embeds: a Google Analytics, Tag Manager or AdSense ID, or a Meta Pixel. The same ID on another site is the same owner’s — AdSense pays one publisher. The scanner reads them from the homepage and asks HackerTarget which other sites embed them; an ID on dozens of sites belongs to an agency or a platform and ties nothing.</p>
@@ -154,7 +160,7 @@
 <details><summary>How are subdomains found?</summary><p>From Certificate Transparency logs, which record every publicly trusted certificate, and from historical DNS.</p></details>
 <details><summary>Is the scan intrusive?</summary><p>No. It reads public records and fetches a handful of well-known paths, as a browser would.</p></details>
 <details><summary>How is a subdomain takeover detected?</summary><p>From DNS alone, or one page load: the subdomain’s CNAME target no longer exists, or the service it points at answers with its “nothing here” page. Nothing is claimed or registered.</p></details>
-<div class="cta"><a class="button" href="/?q=example.com">Run a free scan</a></div>
+<div class="cta"><a class="button" href="/?q=example.com">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
@@ -166,6 +172,7 @@
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
 <a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
 <a href="/privacy.html">Privacy</a>

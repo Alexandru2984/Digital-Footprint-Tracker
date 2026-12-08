@@ -1,5 +1,8 @@
 User-agent: *
 Disallow: /api/
+Disallow: /admin.html
+Disallow: /share
+Disallow: /docs/
 Allow: /
 
 Sitemap: https://swift.micutu.com/sitemap.xml

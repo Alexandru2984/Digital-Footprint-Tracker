@@ -16,9 +16,15 @@ const pages = [
     { path: '/admin.html', heading: /ADMIN.*DASHBOARD/i, authenticated: true, admin: true },
     { path: '/email-lookup/', heading: /Email OSINT lookup/i, authenticated: false },
     { path: '/sources/', heading: /OSINT sources/i, authenticated: false },
+    { path: '/status/', heading: /Live OSINT source status/i, authenticated: false },
     { path: '/how-it-works/', heading: /How it works/i, authenticated: false },
     { path: '/ro/', heading: /Instrument OSINT gratuit/i, authenticated: false },
+    { path: '/ro/stare/', heading: /Starea live a surselor OSINT/i, authenticated: false },
     { path: '/ro/verificare-bresa-date/', heading: /Verificare breșe de date/i, authenticated: false },
+    { path: '/privacy.html', heading: /Privacy Notice/i, authenticated: false },
+    { path: '/terms.html', heading: /Terms of Service/i, authenticated: false },
+    { path: '/acceptable-use.html', heading: /Acceptable Use Policy/i, authenticated: false },
+    { path: '/404.html', heading: /Page not found/i, authenticated: false },
 ];
 
 for (const pageCase of pages) {

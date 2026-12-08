@@ -24,6 +24,8 @@ struct InvestigationController: RouteCollection {
             one.on(.PUT, body: .collect(maxSize: "1mb"), use: update)
             one.delete(use: remove)
             one.put("watch", use: watch)
+            one.grouped(ScanRateLimiter(anonMax: 10, authedMax: 60, windowSeconds: 60))
+                .get("stix", use: exportSTIX)
         }
     }
 
@@ -182,6 +184,29 @@ struct InvestigationController: RouteCollection {
         }
         try await inv.save(on: req.db)
         return try full(inv)
+    }
+
+    @Sendable
+    func exportSTIX(req: Request) async throws -> Response {
+        let inv = try await owned(req)
+        let name = try inv.name
+        let rawData = try inv.data
+        await AuditLogger.log(req: req, action: "investigation_export_stix", target: name)
+
+        let bundle = try STIXExporter.bundleDataForBoard(
+            boardID: inv.id,
+            name: name,
+            boardJSON: rawData,
+            generatedAt: Date()
+        )
+        let safe = name
+            .replacingOccurrences(of: " ", with: "-")
+            .filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+        let fileStem = safe.isEmpty ? "investigation" : String(safe.prefix(64))
+        var headers = HTTPHeaders()
+        headers.add(name: .contentType, value: STIXExporter.contentType)
+        headers.add(name: .contentDisposition, value: "attachment; filename=\"\(fileStem).stix.json\"")
+        return Response(status: .ok, headers: headers, body: .init(data: bundle))
     }
 
     // MARK: - Helpers

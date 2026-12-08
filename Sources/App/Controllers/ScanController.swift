@@ -20,6 +20,28 @@ struct PluginInfo: Content {
     let available: Bool
 }
 
+struct ScanPreflightRequest: Content {
+    let input: String
+    let plugins: [String]?
+}
+
+struct ScanPreflightResponse: Content {
+    let normalizedTarget: String
+    let targetKind: String
+    let shapes: [String]
+    let eligiblePluginCount: Int
+    let eligiblePlugins: [String]
+    let withheldPlugins: [String]
+    let skipReason: String?
+    let targetVerified: Bool
+    let heavyIncluded: Bool
+    let cachedScanAvailable: Bool
+    let cachedScanID: UUID?
+    let cachedAt: Double?
+    let estimatedDurationSeconds: Int
+    let privacyNotice: String
+}
+
 struct ScanResponse: Content {
     let scanID: UUID
     let input: String
@@ -116,11 +138,13 @@ struct ScanController: RouteCollection {
         NpmPlugin(),
         PyPIPlugin(),
         CratesPlugin(),
+        RubyGemsPlugin(),
         DockerHubPlugin(),
         CodebergPlugin(),
         SSHKeyPlugin(),
         DevToPlugin(),
         LobstersPlugin(),
+        StackExchangePlugin(),
         DuolingoPlugin(),
         WattpadPlugin(),
         CodeforcesPlugin(),
@@ -158,7 +182,8 @@ struct ScanController: RouteCollection {
         ProxyCheckPlugin(),
         VirusTotalPlugin(),
         AbuseIPDBPlugin(),
-        PassiveDNSPlugin()
+        PassiveDNSPlugin(),
+        URLScanPlugin()
     ]
     /// Recurring work runs without the high-fan-out plugins. Monitoring remains
     /// useful while avoiding hundreds of outbound requests per target per cycle.
@@ -174,6 +199,8 @@ struct ScanController: RouteCollection {
         noCache.grouped(ScanRateLimiter(anonMax: 15, authedMax: 200, windowSeconds: 3600))
                .grouped(ScanRateLimiter())
                .post("scan", use: scan)
+        noCache.grouped(ScanRateLimiter(anonMax: 30, authedMax: 120, windowSeconds: 60))
+               .post("scan", "preflight", use: preflight)
         noCache.grouped(ScanRateLimiter(anonMax: 60, authedMax: 120, windowSeconds: 60)).get("results", ":id", use: getResults)
         noCache.grouped(ScanRateLimiter(anonMax: 60, authedMax: 120, windowSeconds: 60)).get("stream", ":id", use: streamResults)
         noCache.get("plugins", use: listPlugins)
@@ -185,6 +212,110 @@ struct ScanController: RouteCollection {
         // old central switch keyed off `.name`, but most names had drifted from
         // its cases, so ~17 of 24 plugins silently fell back to "OSINT plugin".
         return self.plugins.map { PluginInfo(name: $0.name, description: $0.description, available: $0.isConfigured) }
+    }
+
+    @Sendable
+    func preflight(req: Request) async throws -> ScanPreflightResponse {
+        let body = try req.content.decode(ScanPreflightRequest.self)
+        let input = try InputValidator.validateScanInput(body.input)
+        let shapes = TargetShape.shapes(of: input)
+        let targetKind: String
+        if shapes.contains(.email) {
+            targetKind = "email"
+        } else if shapes.contains(.ipv4) {
+            targetKind = "ip"
+        } else if shapes.contains(.domain) {
+            targetKind = "domain"
+        } else if shapes == [.phone] || (shapes.contains(.phone) && input.hasPrefix("+")) {
+            targetKind = "phone"
+        } else {
+            targetKind = "username"
+        }
+
+        let currentUser = try await req.currentUser()
+        let userID = currentUser?.id
+        let requestedPlugins = body.plugins?.map { $0.lowercased() } ?? []
+        let isVerifiedAccount = currentUser?.emailVerified == true
+        let eligibleByTier = isVerifiedAccount
+            ? self.plugins
+            : self.plugins.filter { !$0.heavy }
+        let tierWithheld: [String]
+        if isVerifiedAccount {
+            tierWithheld = []
+        } else {
+            let heavyOnly = self.plugins.filter { $0.heavy }
+            let filteredHeavy = requestedPlugins.isEmpty
+                ? heavyOnly
+                : heavyOnly.filter { requestedPlugins.contains($0.name.lowercased()) }
+            tierWithheld = ScanPluginRunner.applicablePlugins(filteredHeavy, for: input).map(\.name)
+        }
+        let candidatePlugins = requestedPlugins.isEmpty
+            ? eligibleByTier
+            : eligibleByTier.filter { requestedPlugins.contains($0.name.lowercased()) }
+
+        let plan = try await TargetOwnership.plan(candidatePlugins, input: input, user: currentUser, on: req.db)
+        let applicable = ScanPluginRunner.applicablePlugins(plan.plugins, for: input)
+        let heavyIncluded = applicable.contains(where: \.heavy)
+        let combinedWithheld = Array(NSOrderedSet(array: plan.skipped + tierWithheld)) as? [String] ?? (plan.skipped + tierWithheld)
+        let effectiveSkipReason = TargetOwnership.skipReason(for: plan.skipped)
+            ?? (tierWithheld.isEmpty ? nil : "unverified_account")
+
+        // Check whether a fresh completed scan already exists for the caller.
+        let staleThreshold = Date().addingTimeInterval(-7 * 24 * 3600)
+        var reuseQuery = Scan.query(on: req.db)
+            .filterInput(input)
+            .filter(\.$statusRaw == ScanStatus.completed.rawValue)
+        if let userID {
+            reuseQuery = reuseQuery.filter(\.$user.$id == userID)
+        } else {
+            reuseQuery = reuseQuery.filter(\.$user.$id == nil)
+        }
+        let existing = try await reuseQuery.sort(\.$createdAt, .descending).first()
+        let freshCached: Scan?
+        if let existing,
+           let createdAt = existing.createdAt,
+           createdAt > staleThreshold,
+           requestedPlugins.isEmpty,
+           Set(existing.skippedChecks).isSubset(of: Set(plan.skipped)) {
+            freshCached = existing
+        } else {
+            freshCached = nil
+        }
+
+        let estimatedSeconds: Int
+        if freshCached != nil {
+            estimatedSeconds = 1
+        } else if heavyIncluded {
+            estimatedSeconds = min(65, max(12, applicable.count * 2))
+        } else {
+            estimatedSeconds = min(25, max(4, Int(ceil(Double(applicable.count) * 0.65))))
+        }
+
+        let privacyNotice: String
+        if currentUser == nil {
+            privacyNotice = "Anonymous scan: light passive OSINT modules only; results remain capability-accessible via scan ID for 30 days."
+        } else if plan.owned {
+            privacyNotice = "Verified target: full passive and authorized ownership checks are unlocked under your account retention policy."
+        } else {
+            privacyNotice = "Unverified target: passive public-record modules only; intrusive host/signup checks are withheld until ownership is proven."
+        }
+
+        return ScanPreflightResponse(
+            normalizedTarget: input,
+            targetKind: targetKind,
+            shapes: shapes.map(\.rawValue).sorted(),
+            eligiblePluginCount: applicable.count,
+            eligiblePlugins: applicable.map(\.name),
+            withheldPlugins: combinedWithheld,
+            skipReason: effectiveSkipReason,
+            targetVerified: plan.owned,
+            heavyIncluded: heavyIncluded,
+            cachedScanAvailable: freshCached != nil,
+            cachedScanID: freshCached?.id,
+            cachedAt: freshCached?.createdAt.map(\.timeIntervalSince1970),
+            estimatedDurationSeconds: estimatedSeconds,
+            privacyNotice: privacyNotice
+        )
     }
 
     @Sendable

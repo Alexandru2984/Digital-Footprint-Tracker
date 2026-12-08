@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Cum funcționează — scorul de atribuire pentru rezultatele OSINT">
 <meta name="twitter:description" content="Cum transformă scanerul rezultatele brute în profil: derivarea țintelor, pivotare, legături verificate, declarate, observate și deduse, scoruri de atribuire și un scor de risc care cântărește ce s-a scurs.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-11-02"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "BreadcrumbList",
@@ -75,6 +75,7 @@
 <a href="/ro/cautare-telefon/">Telefon</a>
 <a href="/ro/verificare-bresa-date/">Breșe</a>
 <a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
 <a href="/ro/cum-functioneaza/" aria-current="page">Cum funcționează</a>
 <a href="/ro/intrebari/">Întrebări</a>
 <a href="/how-it-works/" hreflang="en" lang="en">English</a>
@@ -84,7 +85,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/ro/">Acasă</a> › Cum funcționează</nav>
 <h1>Cum funcționează</h1>
 <p class="lead">Un instrument OSINT care listează orice cont cu același nume e ușor de făcut și greu de crezut. Acesta ține evidența motivului pentru care fiecare rezultat e legat de țintă și a cât de puternică e legătura.</p>
-<div class="cta"><a class="button" href="/">Scanează gratuit</a><a class="button secondary" href="/ro/cum-functioneaza/">Cum funcționează</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Email, username, domeniu, IP sau telefon de verificat</label>
+<input id="guide-target-input" name="q" type="text" placeholder="email, username, domeniu, IP sau +telefon" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Verifică acum →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/">Deschide scanerul</a><a class="button secondary" href="/ro/cum-functioneaza/">Cum funcționează</a></div>
 <h2>1. De la un input la mai multe</h2>
 <p>O adresă de email e căutată și după partea dinainte de @ ca username, un username cu separatori după variantele lui, iar o adresă pe un domeniu propriu după acel domeniu. Fiecare identificator derivat ține minte cum s-a ajuns la el.</p>
 <h2>2. Urmărirea pistelor</h2>
@@ -109,7 +115,7 @@
 <h2>Confidențialitate</h2>
 <p>Inputurile și rezultatele scanărilor sunt criptate, scanările anonime expiră după 30 de zile, iar site-ul nu are scripturi terțe sau analytics. Vezi <a href="/privacy.html">politica de confidențialitate</a>.</p>
 
-<div class="cta"><a class="button" href="/">Scanează gratuit</a></div>
+<div class="cta"><a class="button" href="/">Deschide scanerul</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
@@ -121,6 +127,7 @@
 <a href="/ro/cautare-telefon/">Telefon</a>
 <a href="/ro/verificare-bresa-date/">Breșe</a>
 <a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
 <a href="/ro/cum-functioneaza/">Cum funcționează</a>
 <a href="/ro/intrebari/">Întrebări</a>
 <a href="/privacy.html">Confidențialitate</a>

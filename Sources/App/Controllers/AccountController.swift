@@ -149,28 +149,10 @@ struct AccountController: RouteCollection {
             "createdAt":  c.createdAt.map { $0.timeIntervalSince1970 } as Any
         ] }
 
-        // API keys — metadata only. Never include the hashed key column; an
-        // attacker with the hash can still brute-force short keys offline.
-        let apiKeys = try await APIKey.query(on: req.db).filter(\.$user.$id == userID).all()
-        let apiKeysPayload: [[String: Any]] = apiKeys.map { k in [
-            "id":         k.id?.uuidString ?? "",
-            "label":      k.label,
-            "createdAt":  k.createdAt.map { $0.timeIntervalSince1970 } as Any,
-            "lastUsedAt": k.lastUsedAt.map { $0.timeIntervalSince1970 } as Any
-        ] }
-
-        // Audit log entries for this user — surface their own action history.
-        let auditLogs = try await AuditLog.query(on: req.db)
-            .filter(\.$userID == userID)
-            .sort(\.$createdAt, .descending)
-            .limit(1000)
-            .all()
-        let auditPayload: [[String: Any]] = try auditLogs.map { l in [
-            "action":    l.action,
-            "target":    try l.target,
-            "ip":        try l.ip,
-            "createdAt": l.createdAt.map { $0.timeIntervalSince1970 } as Any
-        ] }
+        // API keys & WebAuthn passkeys — metadata only (never hashed keys or raw attestation).
+        let apiKeysPayload = try await apiKeyPayloads(userID: userID, on: req.db)
+        let passkeysPayload = try await passkeyPayloads(userID: userID, on: req.db)
+        let auditPayload = try await auditLogPayloads(userID: userID, on: req.db)
 
         let bundle: [String: Any] = [
             "exportedAt":    Date().timeIntervalSince1970,
@@ -186,6 +168,7 @@ struct AccountController: RouteCollection {
             "investigationBoards": investigationExport.boards,
             "darkWebInvestigations": investigationExport.darkWeb,
             "apiKeys":       apiKeysPayload,
+            "passkeys":      passkeysPayload,
             "auditLog":      auditPayload
         ]
 
@@ -198,6 +181,62 @@ struct AccountController: RouteCollection {
         headers.add(name: .contentType, value: "application/json; charset=utf-8")
         headers.add(name: .contentDisposition, value: "attachment; filename=\"account-export-\(safeName)-\(stamp).json\"")
         return Response(status: .ok, headers: headers, body: .init(data: jsonData))
+    }
+
+    private func apiKeyPayloads(
+        userID: UUID,
+        on database: Database
+    ) async throws -> [[String: Any]] {
+        let apiKeys = try await APIKey.query(on: database).filter(\.$user.$id == userID).all()
+        return apiKeys.map { key in
+            [
+                "id": key.id?.uuidString ?? "",
+                "label": key.label,
+                "scopes": key.scopes.map(\.rawValue).sorted(),
+                "expiresAt": key.expiresAt.map { $0.timeIntervalSince1970 } as Any,
+                "createdAt": key.createdAt.map { $0.timeIntervalSince1970 } as Any,
+                "lastUsedAt": key.lastUsedAt.map { $0.timeIntervalSince1970 } as Any,
+            ]
+        }
+    }
+
+    private func passkeyPayloads(
+        userID: UUID,
+        on database: Database
+    ) async throws -> [[String: Any]] {
+        let passkeys = try await WebAuthnCredential.query(on: database)
+            .filter(\.$user.$id == userID)
+            .sort(\.$createdAt, .descending)
+            .all()
+        return passkeys.map { pk in
+            [
+                "id": pk.id?.uuidString ?? "",
+                "label": pk.label,
+                "transports": pk.transports,
+                "signCount": pk.signCount,
+                "createdAt": pk.createdAt.map { $0.timeIntervalSince1970 } as Any,
+                "lastUsedAt": pk.lastUsedAt.map { $0.timeIntervalSince1970 } as Any,
+            ]
+        }
+    }
+
+    private func auditLogPayloads(
+        userID: UUID,
+        on database: Database
+    ) async throws -> [[String: Any]] {
+        let auditLogs = try await AuditLog.query(on: database)
+            .filter(\.$userID == userID)
+            .sort(\.$createdAt, .descending)
+            .limit(1000)
+            .all()
+        return try auditLogs.map { entry in
+            [
+                "action": entry.action,
+                "target": try entry.target,
+                "ip": try entry.ip,
+                "createdAt": entry.createdAt.map { $0.timeIntervalSince1970 } as Any,
+            ]
+        }
     }
 
     private func notificationOutboxPayload(
@@ -317,9 +356,15 @@ struct AccountController: RouteCollection {
         guard body.confirmUsername.caseInsensitiveCompare(user.username) == .orderedSame else {
             throw Abort(.badRequest, reason: "confirmUsername does not match the current account.")
         }
+        let passwordKey = AccountThrottle.usernameKey(user.username)
+        if let retry = await AccountThrottle.passwords.retryAfter(passwordKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
         guard try await req.password.async.verify(body.password, created: user.passwordHash) else {
+            await AccountThrottle.passwords.recordFailure(passwordKey)
             throw Abort(.unauthorized, reason: "Invalid credentials.")
         }
+        await AccountThrottle.passwords.recordSuccess(passwordKey)
 
         // Belt-and-braces: the admin seeded from ADMIN_USERNAME/ADMIN_PASSWORD
         // would lock the operator out of their own box if it were deletable
@@ -392,7 +437,7 @@ struct AccountController: RouteCollection {
             try await user.delete(on: database)
         }
 
-        req.session.destroy()
+        try await SessionSecurity.invalidate(on: req)
         return .noContent
     }
 }
