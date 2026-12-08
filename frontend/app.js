@@ -300,6 +300,8 @@
             if (riskBadge) riskBadge.classList.add('hidden');
             const diffBanner = document.getElementById('exposure-diff-banner');
             if (diffBanner) { diffBanner.classList.add('hidden'); diffBanner.replaceChildren(); }
+            const historyCard = document.getElementById('risk-history-card');
+            if (historyCard) { historyCard.classList.add('hidden'); historyCard.replaceChildren(); }
             const identityPanel = document.getElementById('identity-panel');
             if (identityPanel) { identityPanel.classList.add('hidden'); identityPanel.replaceChildren(); }
             const scorecards = document.getElementById('posture-scorecards');
@@ -656,6 +658,153 @@
 
             if (list.children.length) banner.appendChild(list);
             banner.classList.remove('hidden');
+        }
+
+        function loadRiskHistory(scanID) {
+            const card = document.getElementById('risk-history-card');
+            if (!card || !scanID) return;
+            card.classList.add('hidden');
+            card.replaceChildren();
+            fetch('/api/scans/' + encodeURIComponent(scanID) + '/history', { credentials: 'include' })
+                .then(r => r.ok ? r.json() : null)
+                .then(payload => {
+                    if (payload && Array.isArray(payload.points) && payload.points.length >= 2) {
+                        renderRiskHistory(card, payload);
+                    }
+                })
+                .catch(() => {});
+        }
+
+        function renderRiskHistory(card, payload) {
+            const points = payload.points;
+            const currentIdx = points.findIndex(p => String(p.scanID).toLowerCase() === String(payload.currentScanID).toLowerCase());
+            const activeIdx = currentIdx >= 0 ? currentIdx : points.length - 1;
+            const currentPt = points[activeIdx];
+            const prevPt = activeIdx > 0 ? points[activeIdx - 1] : points[0];
+            const delta = Number(currentPt.riskScore || 0) - Number(prevPt.riskScore || 0);
+
+            card.replaceChildren();
+            card.className = 'bg-dark-800 border border-dark-700 rounded-xl p-3.5';
+
+            const top = document.createElement('div');
+            top.className = 'flex flex-wrap items-center justify-between gap-2 mb-2';
+
+            const titleWrap = document.createElement('div');
+            titleWrap.className = 'flex flex-wrap items-center gap-2';
+            const titleEl = document.createElement('span');
+            titleEl.className = 'text-xs font-bold text-white uppercase tracking-wide';
+            titleEl.textContent = '📈 Historical Risk Trend (' + points.length + ' scans)';
+            titleWrap.appendChild(titleEl);
+
+            const deltaBadge = document.createElement('span');
+            if (delta > 0) {
+                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-red-700/60 text-red-400';
+                deltaBadge.textContent = '↑ +' + delta + ' pts vs previous';
+            } else if (delta < 0) {
+                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-brand-500/50 text-brand-400';
+                deltaBadge.textContent = '↓ −' + Math.abs(delta) + ' pts vs previous';
+            } else {
+                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-dark-600 text-slate-300';
+                deltaBadge.textContent = '= 0 pts vs previous';
+            }
+            titleWrap.appendChild(deltaBadge);
+            top.appendChild(titleWrap);
+
+            if (prevPt && String(prevPt.scanID) !== String(currentPt.scanID)) {
+                const cmpBtn = document.createElement('button');
+                cmpBtn.type = 'button';
+                cmpBtn.id = 'history-compare-prev-btn';
+                cmpBtn.className = 'min-h-6 text-[11px] px-2.5 py-1 bg-dark-700 hover:bg-dark-600 border border-dark-600 text-slate-200 rounded-sm transition-colors font-semibold';
+                cmpBtn.textContent = '⇄ Compare with previous';
+                cmpBtn.addEventListener('click', () => openDiffModal(String(prevPt.scanID), String(currentPt.scanID)));
+                top.appendChild(cmpBtn);
+            }
+            card.appendChild(top);
+
+            // Accessible SVG sparkline
+            const NS = 'http://www.w3.org/2000/svg';
+            const W = 360;
+            const H = 64;
+            const padX = 16;
+            const padY = 10;
+            const svg = document.createElementNS(NS, 'svg');
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+            svg.setAttribute('role', 'img');
+            svg.setAttribute(
+                'aria-label',
+                `Historical risk score trend across ${points.length} scans: from ${points[0].riskScore} to ${currentPt.riskScore} out of 100`
+            );
+            svg.setAttribute('class', 'w-full h-16 bg-dark-900 border border-dark-700 rounded-lg');
+
+            const coords = points.map((pt, idx) => {
+                const x = points.length === 1
+                    ? W / 2
+                    : padX + (idx / (points.length - 1)) * (W - padX * 2);
+                const clamped = Math.max(0, Math.min(100, Number(pt.riskScore || 0)));
+                const y = (H - padY) - (clamped / 100) * (H - padY * 2);
+                return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), pt };
+            });
+
+            // Midline guide (50/100)
+            const guide = document.createElementNS(NS, 'line');
+            guide.setAttribute('x1', String(padX));
+            guide.setAttribute('x2', String(W - padX));
+            guide.setAttribute('y1', String(H / 2));
+            guide.setAttribute('y2', String(H / 2));
+            guide.setAttribute('stroke', '#334155');
+            guide.setAttribute('stroke-dasharray', '3 3');
+            guide.setAttribute('stroke-width', '1');
+            svg.appendChild(guide);
+
+            const polyPoints = coords.map(c => `${c.x},${c.y}`).join(' ');
+            const polyline = document.createElementNS(NS, 'polyline');
+            polyline.setAttribute('fill', 'none');
+            polyline.setAttribute('stroke', '#10b981');
+            polyline.setAttribute('stroke-width', '2.2');
+            polyline.setAttribute('stroke-linecap', 'round');
+            polyline.setAttribute('stroke-linejoin', 'round');
+            polyline.setAttribute('points', polyPoints);
+            svg.appendChild(polyline);
+
+            coords.forEach((c, idx) => {
+                const dot = document.createElementNS(NS, 'circle');
+                const isCurrent = idx === activeIdx;
+                dot.setAttribute('cx', String(c.x));
+                dot.setAttribute('cy', String(c.y));
+                dot.setAttribute('r', isCurrent ? '4.5' : '3');
+                dot.setAttribute('fill', isCurrent ? '#34d399' : '#0f172a');
+                dot.setAttribute('stroke', '#10b981');
+                dot.setAttribute('stroke-width', '2');
+                svg.appendChild(dot);
+            });
+            card.appendChild(svg);
+
+            // Interactive scan history chips (click any older point to compare against current)
+            const chips = document.createElement('div');
+            chips.className = 'flex flex-wrap items-center gap-1.5 mt-2';
+            points.slice(-6).forEach(pt => {
+                const isCurrent = String(pt.scanID).toLowerCase() === String(currentPt.scanID).toLowerCase();
+                const shortDate = pt.scannedAt
+                    ? new Date(pt.scannedAt * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                    : 'Scan';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'min-h-6 text-[10px] font-mono px-2 py-0.5 rounded-sm border transition-colors ' + (
+                    isCurrent
+                        ? 'bg-brand-600 border-brand-500 text-white font-bold cursor-default'
+                        : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
+                );
+                btn.textContent = shortDate + ' · ' + pt.riskScore + '/100' + (isCurrent ? ' (current)' : '');
+                if (!isCurrent) {
+                    btn.title = 'Compare this historical scan with the current scan';
+                    btn.addEventListener('click', () => openDiffModal(String(pt.scanID), String(currentPt.scanID)));
+                } else {
+                    btn.disabled = true;
+                }
+                chips.appendChild(btn);
+            });
+            card.appendChild(chips);
+            card.classList.remove('hidden');
         }
 
         function renderPostureScorecards(scanData) {
@@ -1219,6 +1368,7 @@
             renderPostureScorecards(data);
             loadIdentity(data.scanID);
             loadExposureDiff(data.scanID);
+            loadRiskHistory(data.scanID);
             if (remember) saveToHistory(data.scanID, data.input, data.results ? data.results.length : 0);
             // Refresh graph / surface if the user has that tab open.
             if (activeResultsTab === 'graph') renderD3Graph(data);
@@ -1367,6 +1517,7 @@
                     // Synthesized identity profile & exposure diff.
                     loadIdentity(scanID);
                     loadExposureDiff(scanID);
+                    loadRiskHistory(scanID);
                 } catch (_) {}
             });
 
@@ -1643,6 +1794,16 @@
             if (!lastScanData) return;
             const a = document.createElement('a');
             a.href = '/api/export/' + encodeURIComponent(lastScanData.scanID) + '/graph';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        });
+
+        // ─── EXPORT STIX 2.1 ──────────────────────────────────────────────────────
+        document.getElementById('export-stix-btn')?.addEventListener('click', () => {
+            if (!lastScanData) return;
+            const a = document.createElement('a');
+            a.href = '/api/export/' + encodeURIComponent(lastScanData.scanID) + '/stix';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -2568,7 +2729,7 @@
         // without it. dark-web.js reaches the boards through this too.
         function loadInvestigationBoards() {
             return loadScriptOnce('/d3.min.js?v=f2094bbf6141')
-                .then(() => loadScriptOnce('/investigation.js?v=61c3a8fcaf1c'))
+                .then(() => loadScriptOnce('/investigation.js?v=f93d5fe232d6'))
                 .then(() => window.InvestigationBoards);
         }
         document.getElementById('boards-toggle-btn')?.addEventListener('click', () => {
@@ -2897,6 +3058,10 @@
             if (totpGroup) {
                 totpGroup.classList.toggle('hidden', !(currentUser && currentUser.twoFactorEnabled));
             }
+            const passkeyBtn = document.getElementById('reauth-passkey-btn');
+            if (passkeyBtn) {
+                passkeyBtn.classList.toggle('hidden', typeof window.PublicKeyCredential !== 'function');
+            }
             modal.classList.remove('hidden');
             setTimeout(() => document.getElementById('reauth-password-input')?.focus(), 20);
             return new Promise(resolve => {
@@ -2945,6 +3110,71 @@
                 }
             } finally {
                 if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'CONFIRM & CONTINUE'; }
+            }
+        });
+        document.getElementById('reauth-passkey-btn')?.addEventListener('click', async () => {
+            const btn = document.getElementById('reauth-passkey-btn');
+            const errEl = document.getElementById('reauth-error-msg');
+            if (!btn || typeof window.PublicKeyCredential !== 'function') return;
+            btn.disabled = true;
+            btn.textContent = 'Verifying…';
+            if (errEl) errEl.classList.add('hidden');
+            try {
+                const optRes = await fetch('/api/auth/passkeys/reauth/options', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const opts = await optRes.json().catch(() => ({}));
+                if (!optRes.ok) {
+                    if (errEl) {
+                        errEl.textContent = opts.reason || 'No passkeys available on this account.';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                const publicKey = {
+                    challenge: webauthnB64urlToBytes(opts.challenge),
+                    rpId: opts.rpId,
+                    timeout: opts.timeout || 60000,
+                    userVerification: opts.userVerification || 'preferred',
+                    allowCredentials: (opts.allowCredentials || []).map(d => {
+                        const item = { type: 'public-key', id: webauthnB64urlToBytes(d.id) };
+                        if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                        return item;
+                    })
+                };
+                const cred = await navigator.credentials.get({ publicKey });
+                if (!cred || !cred.response) return;
+                const verRes = await fetch('/api/auth/passkeys/reauth/verify', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        credentialID: webauthnBytesToB64url(cred.rawId),
+                        authenticatorData: webauthnBytesToB64url(cred.response.authenticatorData),
+                        clientDataJSON: webauthnBytesToB64url(cred.response.clientDataJSON),
+                        signature: webauthnBytesToB64url(cred.response.signature)
+                    })
+                });
+                if (verRes.ok) {
+                    closeReauthModal(true);
+                    return;
+                }
+                const verErr = await verRes.json().catch(() => ({}));
+                if (errEl) {
+                    errEl.textContent = verErr.reason || 'Passkey verification failed.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = (err && err.name === 'NotAllowedError')
+                        ? 'Passkey prompt cancelled.'
+                        : 'Passkey verification failed.';
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Use Passkey';
             }
         });
 
@@ -3092,6 +3322,7 @@
             panel.classList.toggle('hidden');
             if (wasHidden && currentUser) {
                 loadAPIKeys();
+                loadPasskeys();
                 loadVerifiedTargets();
                 loadExportJobs();
                 loadActiveSessions();
@@ -3522,7 +3753,18 @@
 
                 if (!items.length) { list.innerHTML = '<p class="text-slate-500 text-xs">No scans yet.</p>'; return; }
                 list.innerHTML = '';
-                items.forEach(s => {
+                items.forEach((s, idx) => {
+                    let prevSameTarget = null;
+                    if (s.status === 'completed' && typeof s.riskScore === 'number' && s.input) {
+                        const norm = String(s.input).toLowerCase();
+                        for (let j = idx + 1; j < items.length; j++) {
+                            const cand = items[j];
+                            if (cand.status === 'completed' && typeof cand.riskScore === 'number' && String(cand.input || '').toLowerCase() === norm) {
+                                prevSameTarget = cand;
+                                break;
+                            }
+                        }
+                    }
                     const date = s.createdAt ? new Date(s.createdAt * 1000).toLocaleString() : '—';
                     const statusColor = s.status === 'completed' ? 'text-green-400' : s.status === 'failed' ? 'text-red-400' : 'text-yellow-400';
                     const riskColors = { Low: 'text-green-400 border-green-800', Medium: 'text-yellow-400 border-yellow-800', High: 'text-orange-400 border-orange-800', Critical: 'text-red-500 border-red-800' };
@@ -3550,6 +3792,16 @@
                         riskEl.className = `text-[10px] border rounded px-1 flex-shrink-0 ${riskCls}`;
                         riskEl.textContent = s.riskLevel + ' ' + s.riskScore;
                         div.appendChild(riskEl);
+                        if (prevSameTarget) {
+                            const rDelta = Number(s.riskScore) - Number(prevSameTarget.riskScore);
+                            const trendEl = document.createElement('span');
+                            trendEl.className = 'text-[10px] font-mono px-1 rounded flex-shrink-0 ' + (
+                                rDelta > 0 ? 'text-red-400' : rDelta < 0 ? 'text-brand-400' : 'text-slate-400'
+                            );
+                            trendEl.textContent = rDelta > 0 ? ('↑+' + rDelta) : rDelta < 0 ? ('↓−' + Math.abs(rDelta)) : '=0';
+                            trendEl.title = 'Risk delta vs previous scan on this page';
+                            div.appendChild(trendEl);
+                        }
                     }
                     div.appendChild(statusEl);
                     div.appendChild(hitsEl);
@@ -4299,6 +4551,192 @@
             loadAPIKeys();
         }
         document.getElementById('generate-api-key-btn')?.addEventListener('click', generateAPIKey);
+
+        function webauthnB64urlToBytes(str) {
+            const pad = '='.repeat((4 - (str.length % 4)) % 4);
+            const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+            const bin = window.atob(b64);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+        function webauthnBytesToB64url(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return window.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+        function passkeysMessage(text, cls) {
+            const el = document.getElementById('passkeys-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.classList.toggle('hidden', !text);
+        }
+        async function loadPasskeys() {
+            const container = document.getElementById('passkeys-list');
+            if (!container) return;
+            const badge = document.getElementById('passkey-support-badge');
+            const supported = typeof window.PublicKeyCredential === 'function';
+            if (badge && !supported) {
+                badge.textContent = 'Not supported in this browser';
+            }
+            const regBtn = document.getElementById('register-passkey-btn');
+            if (regBtn) regBtn.disabled = !supported;
+            try {
+                const res = await fetch('/api/auth/passkeys', { credentials: 'include' });
+                if (!res.ok) {
+                    container.textContent = 'Sign in to view passkeys.';
+                    return;
+                }
+                const list = await res.json();
+                renderPasskeys(Array.isArray(list) ? list : [], container);
+            } catch {
+                container.textContent = 'Could not load passkeys.';
+            }
+        }
+        function renderPasskeys(list, container) {
+            container.replaceChildren();
+            if (!list.length) {
+                const empty = document.createElement('p');
+                empty.className = 'text-[10px] text-slate-500';
+                empty.textContent = 'No passkeys registered yet.';
+                container.appendChild(empty);
+                return;
+            }
+            for (const pk of list) {
+                const row = document.createElement('div');
+                row.className = 'bg-dark-900 border border-dark-700 rounded-sm px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 js-passkey-row';
+
+                const info = document.createElement('div');
+                info.className = 'min-w-0';
+
+                const title = document.createElement('p');
+                title.className = 'text-[11px] text-slate-200 font-semibold truncate';
+                title.textContent = String(pk.label || 'Passkey');
+                info.appendChild(title);
+
+                const meta = document.createElement('p');
+                meta.className = 'text-[10px] text-slate-500';
+                const parts = [];
+                if (Array.isArray(pk.transports) && pk.transports.length) {
+                    parts.push(pk.transports.join(', '));
+                }
+                if (pk.createdAt) {
+                    const dt = new Date(pk.createdAt);
+                    if (!isNaN(dt)) parts.push('Added ' + dt.toLocaleDateString());
+                }
+                if (pk.lastUsedAt) {
+                    parts.push('Used ' + timeAgo(pk.lastUsedAt));
+                } else {
+                    parts.push('Never used');
+                }
+                meta.textContent = parts.join(' · ');
+                info.appendChild(meta);
+
+                const revokeBtn = document.createElement('button');
+                revokeBtn.type = 'button';
+                revokeBtn.className = 'min-h-6 text-[10px] px-2 py-0.5 bg-red-700/80 hover:bg-red-600 text-white rounded-sm transition-colors';
+                revokeBtn.textContent = 'Revoke';
+                revokeBtn.setAttribute('aria-label', 'Revoke passkey ' + String(pk.label || 'Passkey'));
+                revokeBtn.addEventListener('click', () => revokePasskey(String(pk.id || ''), String(pk.label || 'Passkey')));
+
+                row.append(info, revokeBtn);
+                container.appendChild(row);
+            }
+        }
+        async function registerPasskey(ev) {
+            if (ev) ev.preventDefault();
+            if (typeof window.PublicKeyCredential !== 'function') {
+                passkeysMessage('WebAuthn passkeys are not supported in this browser.', 'text-red-400');
+                return;
+            }
+            const btn = document.getElementById('register-passkey-btn');
+            const labelInput = document.getElementById('passkey-label-input');
+            const label = (labelInput?.value || '').trim();
+            if (btn) { btn.disabled = true; btn.textContent = 'Waiting for device…'; }
+            passkeysMessage('', '');
+            try {
+                const optRes = await fetchWithStepUp('/api/auth/passkeys/register/options', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const opts = await optRes.json().catch(() => ({}));
+                if (!optRes.ok) {
+                    passkeysMessage(opts.reason || 'Could not start passkey registration.', 'text-red-400');
+                    return;
+                }
+                const publicKey = {
+                    rp: opts.rp,
+                    user: {
+                        id: webauthnB64urlToBytes(opts.user.id),
+                        name: opts.user.name,
+                        displayName: opts.user.displayName
+                    },
+                    challenge: webauthnB64urlToBytes(opts.challenge),
+                    pubKeyCredParams: opts.pubKeyCredParams,
+                    timeout: opts.timeout || 60000,
+                    attestation: opts.attestation || 'none',
+                    authenticatorSelection: opts.authenticatorSelection,
+                    excludeCredentials: (opts.excludeCredentials || []).map(d => {
+                        const item = { type: 'public-key', id: webauthnB64urlToBytes(d.id) };
+                        if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                        return item;
+                    })
+                };
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred || !cred.response) {
+                    passkeysMessage('No passkey credential created.', 'text-red-400');
+                    return;
+                }
+                const transports = typeof cred.response.getTransports === 'function'
+                    ? cred.response.getTransports()
+                    : [];
+                const verRes = await fetch('/api/auth/passkeys/register/verify', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        label: label || undefined,
+                        attestationObject: webauthnBytesToB64url(cred.response.attestationObject),
+                        clientDataJSON: webauthnBytesToB64url(cred.response.clientDataJSON),
+                        transports
+                    })
+                });
+                const verBody = await verRes.json().catch(() => ({}));
+                if (!verRes.ok) {
+                    passkeysMessage(verBody.reason || 'Passkey verification failed.', 'text-red-400');
+                    return;
+                }
+                if (labelInput) labelInput.value = '';
+                passkeysMessage('✓ Passkey registered.', 'text-green-400');
+                loadPasskeys();
+            } catch (err) {
+                passkeysMessage(
+                    (err && err.name === 'NotAllowedError')
+                        ? 'Passkey registration was cancelled or timed out.'
+                        : 'Passkey registration failed.',
+                    'text-red-400'
+                );
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '+ Register Passkey'; }
+            }
+        }
+        async function revokePasskey(id, label) {
+            if (!id || !confirm('Revoke passkey "' + label + '"?')) return;
+            const res = await fetchWithStepUp(`/api/auth/passkeys/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                passkeysMessage(data.reason || ('Failed to revoke passkey (HTTP ' + res.status + ').'), 'text-red-400');
+                return;
+            }
+            passkeysMessage('✓ Passkey revoked.', 'text-green-400');
+            loadPasskeys();
+        }
+        document.getElementById('passkey-register-form')?.addEventListener('submit', registerPasskey);
         document.getElementById('api-key-copy-btn')?.addEventListener('click', () => {
             const token = document.getElementById('api-key-created-value')?.textContent || '';
             if (!token) return;
@@ -4812,52 +5250,213 @@
             });
         }
 
-        // ── Diff / Comparison ───────────────────────────────────────────────────
+        // ── Diff / Side-by-Side Attack-Surface Comparison ───────────────────────
         async function openDiffModal(scanIDA, scanIDB) {
             const modal = document.getElementById('diff-modal');
             const header = document.getElementById('diff-header');
-            const body   = document.getElementById('diff-body');
-            if (!modal) return;
-            body.innerHTML = '<p class="text-slate-500 text-sm">Loading…</p>';
-            header.textContent = '';
+            const body = document.getElementById('diff-body');
+            if (!modal || !header || !body) return;
+
+            const mkEl = (tag, cls, text) => {
+                const node = document.createElement(tag);
+                if (cls) node.className = cls;
+                if (text !== undefined && text !== null) node.textContent = String(text);
+                return node;
+            };
+
+            header.replaceChildren();
+            body.replaceChildren(mkEl('p', 'text-slate-400 text-sm', 'Loading comparison…'));
             modal.classList.add('active');
+
             try {
                 const res = await fetch(`/api/scans/${encodeURIComponent(scanIDA)}/diff/${encodeURIComponent(scanIDB)}`, {
                     credentials: 'include'
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const diff = await res.json();
-                header.innerHTML = `Comparing scan <b class="text-brand-400">${scanIDA.slice(-6)}</b> vs <b class="text-brand-400">${scanIDB.slice(-6)}</b> — `
-                    + `<span class="text-green-400">+${diff.new.length} new</span> · `
-                    + `<span class="text-red-400">−${diff.removed.length} removed</span> · `
-                    + `<span class="text-slate-400">${diff.unchanged.length} unchanged</span>`;
-                body.innerHTML = '';
-                if (!diff.new.length && !diff.removed.length) {
-                    body.innerHTML = '<p class="text-slate-400 text-sm text-center py-6">No differences found — scans are identical.</p>';
-                    return;
+                const infoA = diff.scanA || {};
+                const infoB = diff.scanB || {};
+                const newItems = Array.isArray(diff.new) ? diff.new : [];
+                const removedItems = Array.isArray(diff.removed) ? diff.removed : [];
+                const unchangedItems = Array.isArray(diff.unchanged) ? diff.unchanged : [];
+                const surfaceA = diff.surfaceA || { openPortCount: 0, cveCount: 0, subdomainCount: 0, hosts: [], cves: [], subdomains: [], grades: {} };
+                const surfaceB = diff.surfaceB || { openPortCount: 0, cveCount: 0, subdomainCount: 0, hosts: [], cves: [], subdomains: [], grades: {} };
+                const expDelta = diff.exposureDelta || {};
+
+                // Header summary + risk delta
+                header.replaceChildren();
+                const summaryRow = mkEl('div', 'flex flex-wrap items-center justify-between gap-2 bg-dark-900 border border-dark-700 rounded-lg p-2.5');
+                const leftMeta = mkEl('div', 'flex flex-wrap items-center gap-1.5 text-xs text-slate-300');
+                leftMeta.append(
+                    mkEl('span', 'font-mono text-brand-400 font-bold', 'A: ' + String(scanIDA).slice(-6)),
+                    mkEl('span', 'text-slate-500', typeof infoA.riskScore === 'number' ? `(${infoA.riskLevel || ''} ${infoA.riskScore}/100)` : ''),
+                    mkEl('span', 'text-slate-500', '→'),
+                    mkEl('span', 'font-mono text-brand-400 font-bold', 'B: ' + String(scanIDB).slice(-6)),
+                    mkEl('span', 'text-slate-500', typeof infoB.riskScore === 'number' ? `(${infoB.riskLevel || ''} ${infoB.riskScore}/100)` : '')
+                );
+                const rightStats = mkEl('div', 'flex flex-wrap items-center gap-2 text-xs');
+                if (typeof infoA.riskScore === 'number' && typeof infoB.riskScore === 'number') {
+                    const rDiff = infoB.riskScore - infoA.riskScore;
+                    const rPill = mkEl(
+                        'span',
+                        'font-bold px-2 py-0.5 rounded-sm border ' + (
+                            rDiff > 0
+                                ? 'border-red-700/60 text-red-400 bg-dark-800'
+                                : rDiff < 0
+                                    ? 'border-brand-500/50 text-brand-400 bg-dark-800'
+                                    : 'border-dark-600 text-slate-300 bg-dark-800'
+                        ),
+                        'Risk ' + (rDiff > 0 ? '+' + rDiff : rDiff < 0 ? '−' + Math.abs(rDiff) : '0')
+                    );
+                    rightStats.appendChild(rPill);
                 }
-                // All API values interpolated into innerHTML go through escapeHtml.
-                // rawData is attacker-controllable (plugin output may include
-                // scan input substituted into URL templates), so unescaped
-                // interpolation here would be stored XSS reachable in the
-                // admin / scan-owner context.
-                const mkSection = (title, color, items) => {
-                    if (!items.length) return '';
-                    return `<div>
-                        <h3 class="text-[10px] uppercase tracking-widest font-bold text-${color}-400 mb-2">${escapeHtml(title)}</h3>
-                        <div class="flex flex-col gap-2">${items.map(r => {
-                            const raw = escapeHtml(r.rawData || r.title || '');
-                            return `<div class="text-xs bg-dark-900 rounded-sm px-3 py-2 border border-${color}-500/30">
-                                <span class="font-semibold text-${color}-300">[${escapeHtml(r.type || '')}]</span>
-                                <span class="text-slate-300 ml-1">${escapeHtml(r.source || '')}</span>
-                                <div class="text-slate-400 mt-0.5 truncate" title="${raw}">${raw}</div>
-                            </div>`;
-                        }).join('')}
-                        </div></div>`;
+                rightStats.append(
+                    mkEl('span', 'text-brand-400 font-semibold', `+${newItems.length} new`),
+                    mkEl('span', 'text-red-400 font-semibold', `−${removedItems.length} removed`),
+                    mkEl('span', 'text-slate-400', `${unchangedItems.length} unchanged`)
+                );
+                summaryRow.append(leftMeta, rightStats);
+                header.appendChild(summaryRow);
+
+                // Filter pills
+                let activeFilter = 'all';
+                const filterBar = mkEl('div', 'flex flex-wrap items-center gap-1.5 mt-2');
+                filterBar.setAttribute('role', 'group');
+                filterBar.setAttribute('aria-label', 'Comparison sections');
+
+                const renderBodyForFilter = () => {
+                    body.replaceChildren();
+
+                    if (activeFilter === 'all' || activeFilter === 'surface') {
+                        const surfWrap = mkEl('section', 'bg-dark-900 border border-dark-700 rounded-lg p-3 space-y-2.5 js-diff-surface');
+                        surfWrap.appendChild(mkEl('h3', 'text-[11px] uppercase tracking-widest font-bold text-slate-200', 'Side-by-Side Attack Surface (A vs B)'));
+
+                        const grid = mkEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
+                        const mkSurfaceCol = (label, info, surf) => {
+                            const col = mkEl('div', 'bg-dark-800 border border-dark-700 rounded-sm p-2.5 space-y-1.5');
+                            const dateStr = info.scannedAt ? new Date(info.scannedAt * 1000).toLocaleString() : '—';
+                            col.appendChild(mkEl('div', 'text-xs font-bold text-white', `${label} · ${info.input || ''}`));
+                            col.appendChild(mkEl('div', 'text-[10px] text-slate-400', `Scanned: ${dateStr} · ${info.resultCount || 0} findings`));
+                            const metrics = mkEl('div', 'grid grid-cols-3 gap-1.5 pt-1');
+                            for (const [mLabel, mVal] of [
+                                ['Ports', surf.openPortCount || 0],
+                                ['CVEs', surf.cveCount || 0],
+                                ['Subdomains', surf.subdomainCount || 0],
+                            ]) {
+                                const box = mkEl('div', 'bg-dark-900 border border-dark-700 rounded-sm px-2 py-1 text-center');
+                                box.append(
+                                    mkEl('div', 'text-xs font-bold text-white font-mono', mVal),
+                                    mkEl('div', 'text-[10px] text-slate-400', mLabel)
+                                );
+                                metrics.appendChild(box);
+                            }
+                            col.appendChild(metrics);
+                            const gradeEntries = Object.entries(surf.grades || {});
+                            if (gradeEntries.length) {
+                                col.appendChild(mkEl(
+                                    'div',
+                                    'text-[11px] text-slate-300 pt-1 break-words',
+                                    'Posture: ' + gradeEntries.map(([d, g]) => `${d} (${g})`).join(', ')
+                                ));
+                            }
+                            return col;
+                        };
+                        grid.append(
+                            mkSurfaceCol('Scan A (Baseline)', infoA, surfaceA),
+                            mkSurfaceCol('Scan B (Comparison)', infoB, surfaceB)
+                        );
+                        surfWrap.appendChild(grid);
+
+                        // Highlight structured exposure delta lines
+                        const deltaList = mkEl('div', 'space-y-1 text-xs pt-1');
+                        const addDeltaLine = (txt, cls) => deltaList.appendChild(mkEl('div', 'break-words ' + cls, txt));
+                        (expDelta.newPorts || []).forEach(h => addDeltaLine(`+ Opened ports on ${h.ip}: ${(h.ports || []).join(', ')}`, 'text-red-400'));
+                        (expDelta.closedPorts || []).forEach(h => addDeltaLine(`− Closed ports on ${h.ip}: ${(h.ports || []).join(', ')}`, 'text-brand-400'));
+                        if ((expDelta.newCVEs || []).length) addDeltaLine(`+ New CVEs: ${expDelta.newCVEs.join(', ')}`, 'text-red-400');
+                        if ((expDelta.resolvedCVEs || []).length) addDeltaLine(`− Resolved CVEs: ${expDelta.resolvedCVEs.join(', ')}`, 'text-brand-400');
+                        if ((expDelta.newSubdomains || []).length) addDeltaLine(`+ New subdomains: ${expDelta.newSubdomains.slice(0, 12).join(', ')}`, 'text-amber-400');
+                        if ((expDelta.removedSubdomains || []).length) addDeltaLine(`− Removed subdomains: ${expDelta.removedSubdomains.slice(0, 12).join(', ')}`, 'text-brand-400');
+                        (expDelta.gradeChanges || []).forEach(g => addDeltaLine(`Posture shift ${g.domain}: ${g.from || '?'} → ${g.to}`, 'text-slate-200'));
+                        if (!deltaList.childNodes.length) {
+                            addDeltaLine('No port, CVE, subdomain, or header-grade delta between Scan A and Scan B.', 'text-slate-400');
+                        }
+                        surfWrap.appendChild(deltaList);
+                        body.appendChild(surfWrap);
+                    }
+
+                    const appendFindingsSection = (title, accentBorder, badgeCls, items) => {
+                        if (!items.length) return;
+                        const sec = mkEl('section', 'space-y-2');
+                        sec.appendChild(mkEl('h3', 'text-[11px] uppercase tracking-widest font-bold ' + badgeCls, `${title} (${items.length})`));
+                        const stack = mkEl('div', 'flex flex-col gap-2');
+                        for (const r of items) {
+                            const card = mkEl('div', `text-xs bg-dark-900 rounded-sm px-3 py-2 border ${accentBorder}`);
+                            const topLine = mkEl('div', 'flex flex-wrap items-center gap-1.5');
+                            topLine.append(
+                                mkEl('span', 'font-semibold ' + badgeCls, `[${r.type || 'finding'}]`),
+                                mkEl('span', 'text-slate-200 font-semibold', r.source || '')
+                            );
+                            const rawText = String(r.rawData || r.title || '');
+                            const rawEl = mkEl('div', 'text-slate-400 mt-1 break-words', rawText);
+                            card.append(topLine, rawEl);
+                            stack.appendChild(card);
+                        }
+                        sec.appendChild(stack);
+                        body.appendChild(sec);
+                    };
+
+                    if (activeFilter === 'all' || activeFilter === 'new') {
+                        appendFindingsSection('+ New Findings in Scan B', 'border-brand-500/40', 'text-brand-400', newItems);
+                    }
+                    if (activeFilter === 'all' || activeFilter === 'removed') {
+                        appendFindingsSection('− Removed Findings in Scan B', 'border-red-700/50', 'text-red-400', removedItems);
+                    }
+                    if ((activeFilter === 'new' && !newItems.length) || (activeFilter === 'removed' && !removedItems.length)) {
+                        body.appendChild(mkEl('p', 'text-slate-400 text-sm text-center py-4', 'No findings in this category.'));
+                    } else if (activeFilter === 'all' && !newItems.length && !removedItems.length) {
+                        body.appendChild(mkEl('p', 'text-slate-400 text-sm text-center py-3', 'No finding-level differences — raw findings are identical.'));
+                    }
                 };
-                body.innerHTML = mkSection('New in B', 'green', diff.new) + mkSection('Removed in B', 'red', diff.removed);
-            } catch(err) {
-                body.innerHTML = `<p class="text-red-400 text-sm">Failed to load diff: ${escapeHtml(String(err && err.message || err))}</p>`;
+
+                for (const [fKey, fLabel] of [
+                    ['all', 'All'],
+                    ['surface', 'Attack Surface'],
+                    ['new', `+ New (${newItems.length})`],
+                    ['removed', `− Removed (${removedItems.length})`],
+                ]) {
+                    const pill = mkEl(
+                        'button',
+                        'min-h-6 text-[11px] px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
+                            fKey === activeFilter
+                                ? 'bg-brand-600 border-brand-500 text-white'
+                                : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
+                        ),
+                        fLabel
+                    );
+                    pill.type = 'button';
+                    pill.dataset.diffFilter = fKey;
+                    pill.setAttribute('aria-pressed', fKey === activeFilter ? 'true' : 'false');
+                    pill.addEventListener('click', () => {
+                        activeFilter = fKey;
+                        for (const other of filterBar.querySelectorAll('button')) {
+                            const on = other.dataset.diffFilter === fKey;
+                            other.setAttribute('aria-pressed', on ? 'true' : 'false');
+                            other.className = 'min-h-6 text-[11px] px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
+                                on
+                                    ? 'bg-brand-600 border-brand-500 text-white'
+                                    : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
+                            );
+                        }
+                        renderBodyForFilter();
+                    });
+                    filterBar.appendChild(pill);
+                }
+                header.appendChild(filterBar);
+                renderBodyForFilter();
+            } catch (err) {
+                body.replaceChildren(
+                    mkEl('p', 'text-red-400 text-sm', 'Failed to load diff: ' + String((err && err.message) || err))
+                );
             }
         }
 
@@ -4922,6 +5521,7 @@
             { label: 'Export Current Scan as JSON', hint: 'Export', run: () => document.getElementById('export-json-btn')?.click() },
             { label: 'Export Current Scan as CSV', hint: 'Export', run: () => document.getElementById('export-csv-btn')?.click() },
             { label: 'Export Relationship Graph as GraphML', hint: 'Export', run: () => document.getElementById('export-graph-btn')?.click() },
+            { label: 'Export Current Scan as STIX 2.1 Bundle', hint: 'STIX', run: () => document.getElementById('export-stix-btn')?.click() },
             { label: 'Open Keyboard Shortcuts Reference', hint: '?', run: () => openKeyboardHelp() },
         ];
         let activeCmdIndex = 0;

@@ -4,7 +4,7 @@
 export const roNav = [
     ['email-lookup', 'Email'], ['username-search', 'Username'], ['domain-osint', 'Domeniu'],
     ['ip-lookup', 'IP'], ['phone-lookup', 'Telefon'], ['data-breach-check', 'Breșe'],
-    ['sources', 'Surse'], ['how-it-works', 'Cum funcționează'], ['faq', 'Întrebări'],
+    ['sources', 'Surse'], ['status', 'Stare'], ['how-it-works', 'Cum funcționează'], ['faq', 'Întrebări'],
 ];
 
 export const roSourceGroups = [
@@ -257,6 +257,28 @@ export const roPages = [
         lead: 'Fiecare scanare interoghează sursele potrivite inputului. Majoritatea sunt gratuite și nu cer cheie; câteva acceptă o cheie API opțională.',
         body: 'SOURCES',
         faq: [],
+    },
+    {
+        key: 'status', slug: 'stare',
+        title: 'Starea live a surselor OSINT — disponibilitate și latență',
+        description: 'Starea operațională în timp real, latența medie de răspuns și verificarea zilnică canary pentru toate cele peste 65 de surse OSINT.',
+        h1: 'Starea live a surselor OSINT',
+        lead: 'Disponibilitatea în timp real, latența medie de răspuns și starea verificărilor zilnice canary pentru fiecare modul OSINT.',
+        script: '/status.js',
+        body: `
+<section id="live-status-app" aria-live="polite">
+<p class="status-loading">Se încarcă starea în timp real a surselor OSINT…</p>
+</section>
+<h2>Cum este măsurată sănătatea surselor</h2>
+<ul>
+<li><strong>Protecție automată (circuit breaker)</strong>: fiecare apel live către o sursă externă înregistrează dacă furnizorul a răspuns, a limitat rata sau a expirat. Dacă o sursă eșuează de trei ori consecutiv, este ocolită temporar pentru a nu încetini scanările.</li>
+<li><strong>Verificare zilnică (canary)</strong>: o dată pe zi, sursele cu înregistrări publice cunoscute sunt verificate automat pentru a detecta schimbările de format sau blocajele înainte să afecteze utilizatorii.</li>
+<li><strong>Telemetrie fără date sensibile</strong>: aici sunt publicate exclusiv starea agregată și latența modulelor — țintele scanate, erorile brute și cheile interne nu sunt expuse niciodată.</li>
+</ul>`,
+        faq: [
+            ['Ce se întâmplă la o scanare dacă o sursă este indisponibilă?', 'Scanarea continuă normal pe toate celelalte surse și marchează explicit modulele indisponibile pe raport, astfel încât o sursă picată să nu pară niciodată un rezultat curat.'],
+            ['Ce înseamnă „Gata (în așteptare)”?', 'Modulul este configurat și activ, fără erori de la ultima repornire; latența medie apare imediat după prima interogare live neacoperită de cache.'],
+        ],
     },
     {
         key: 'how-it-works', slug: 'cum-functioneaza',

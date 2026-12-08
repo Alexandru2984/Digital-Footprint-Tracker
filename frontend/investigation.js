@@ -679,6 +679,116 @@
     status('Exported GraphML.');
   }
 
+  function pseudoUUID4(seedStr) {
+    var h1 = 0x811c9dc5, h2 = 0x01000193, h3 = 0x9e3779b9, h4 = 0x85ebca6b;
+    for (var i = 0; i < seedStr.length; i++) {
+      var c = seedStr.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+      h3 = Math.imul(h3 ^ (c * 31), 0xc2b2ae35) >>> 0;
+      h4 = Math.imul(h4 ^ (c * 17), 0x27d4eb2f) >>> 0;
+    }
+    var hex = (
+      ('00000000' + h1.toString(16)).slice(-8) +
+      ('00000000' + h2.toString(16)).slice(-8) +
+      ('00000000' + h3.toString(16)).slice(-8) +
+      ('00000000' + h4.toString(16)).slice(-8)
+    );
+    return (
+      hex.slice(0, 8) + '-' +
+      hex.slice(8, 12) + '-5' +
+      hex.slice(13, 16) + '-8' +
+      hex.slice(17, 20) + '-' +
+      hex.slice(20, 32)
+    );
+  }
+
+  function exportSTIX() {
+    if (!board.nodes.length) { status('Nothing to export.'); return; }
+    if (board.id && !dirty) {
+      var a = document.createElement('a');
+      a.href = '/api/investigations/' + encodeURIComponent(board.id) + '/stix';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      status('Exported STIX 2.1 bundle.');
+      return;
+    }
+    var nowIso = new Date().toISOString();
+    var producerId = 'identity--' + pseudoUUID4('identity:digital-footprint-tracker');
+    var objects = [{
+      type: 'identity',
+      spec_version: '2.1',
+      id: producerId,
+      created: nowIso,
+      modified: nowIso,
+      name: 'Digital Footprint Tracker',
+      identity_class: 'system'
+    }];
+    var nodeMap = {};
+    board.nodes.forEach(function (n) {
+      var et = String(n.etype || 'unknown').toLowerCase();
+      var val = String(n.label || n.id || '');
+      var obj = null;
+      if (et === 'email') {
+        obj = { type: 'email-addr', spec_version: '2.1', id: 'email-addr--' + pseudoUUID4('email:' + val), value: val.toLowerCase() };
+      } else if (et === 'domain') {
+        obj = { type: 'domain-name', spec_version: '2.1', id: 'domain-name--' + pseudoUUID4('domain:' + val), value: val.toLowerCase() };
+      } else if (et === 'ip') {
+        var ipType = val.indexOf(':') !== -1 ? 'ipv6-addr' : 'ipv4-addr';
+        obj = { type: ipType, spec_version: '2.1', id: ipType + '--' + pseudoUUID4('ip:' + val), value: val.toLowerCase() };
+      } else if (et === 'person' || et === 'org' || et === 'organization') {
+        var cls = et === 'person' ? 'individual' : 'organization';
+        obj = { type: 'identity', spec_version: '2.1', id: 'identity--' + pseudoUUID4(cls + ':' + val), created_by_ref: producerId, created: nowIso, modified: nowIso, name: val, identity_class: cls };
+      } else if (et === 'vuln' || /^CVE-/i.test(val)) {
+        obj = { type: 'vulnerability', spec_version: '2.1', id: 'vulnerability--' + pseudoUUID4('vuln:' + val), created_by_ref: producerId, created: nowIso, modified: nowIso, name: val.toUpperCase() };
+      } else {
+        obj = { type: 'user-account', spec_version: '2.1', id: 'user-account--' + pseudoUUID4('acct:' + et + ':' + val), account_login: val, account_type: et };
+      }
+      nodeMap[n.id] = obj.id;
+      objects.push(obj);
+    });
+    board.edges.forEach(function (e) {
+      var s = typeof e.source === 'object' ? e.source.id : e.source;
+      var t = typeof e.target === 'object' ? e.target.id : e.target;
+      if (nodeMap[s] && nodeMap[t] && nodeMap[s] !== nodeMap[t]) {
+        objects.push({
+          type: 'relationship',
+          spec_version: '2.1',
+          id: 'relationship--' + pseudoUUID4(nodeMap[s] + '|' + nodeMap[t] + '|' + (e.rel || '')),
+          created_by_ref: producerId,
+          created: nowIso,
+          modified: nowIso,
+          relationship_type: 'related-to',
+          source_ref: nodeMap[s],
+          target_ref: nodeMap[t],
+          description: String(e.rel || 'linked'),
+          confidence: 80
+        });
+      }
+    });
+    var refs = objects.map(function (o) { return o.id; });
+    objects.push({
+      type: 'report',
+      spec_version: '2.1',
+      id: 'report--' + pseudoUUID4('report:' + safeName() + ':' + nowIso),
+      created_by_ref: producerId,
+      created: nowIso,
+      modified: nowIso,
+      name: 'OSINT Investigation Case: ' + (board.name || 'Scratch Board'),
+      published: nowIso,
+      report_types: ['observed-data'],
+      object_refs: refs
+    });
+    var bundle = {
+      type: 'bundle',
+      id: 'bundle--' + pseudoUUID4('bundle:' + safeName() + ':' + nowIso),
+      objects: objects
+    };
+    download(JSON.stringify(bundle, null, 2), safeName() + '.stix.json', 'application/stix+json');
+    status('Exported STIX 2.1 bundle.');
+  }
+
   function exportPNG() {
     var svg = document.getElementById('board-svg');
     var W = svg.clientWidth || 800, H = svg.clientHeight || 500;
@@ -1079,6 +1189,8 @@
     document.getElementById('board-save-btn').addEventListener('click', saveBoard);
     document.getElementById('board-delete-btn').addEventListener('click', deleteBoard);
     document.getElementById('board-export-graphml-btn').addEventListener('click', exportGraphML);
+    var stixBtn = document.getElementById('board-export-stix-btn');
+    if (stixBtn) stixBtn.addEventListener('click', exportSTIX);
     document.getElementById('board-export-png-btn').addEventListener('click', exportPNG);
     document.getElementById('board-report-btn').addEventListener('click', generateReport);
     var searchEl = document.getElementById('board-search');

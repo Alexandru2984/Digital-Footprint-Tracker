@@ -18,6 +18,21 @@
     const user = await checkAuth();
     if (!user) return;
 
+    function b64urlToBytes(str) {
+        const pad = '='.repeat((4 - (str.length % 4)) % 4);
+        const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+        const bin = window.atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    }
+    function bytesToB64url(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return window.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
     let reauthInFlight = null;
     function promptAdminStepUp() {
         if (reauthInFlight) return reauthInFlight;
@@ -29,9 +44,13 @@
         const errEl = document.getElementById('admin-reauth-error');
         const cancelBtn = document.getElementById('admin-reauth-cancel');
         const submitBtn = document.getElementById('admin-reauth-submit');
+        const passkeyBtn = document.getElementById('admin-reauth-passkey');
         if (!modal || !form || !pwInput) return Promise.resolve(false);
 
         codeWrap.classList.toggle('hidden', !user.twoFactorEnabled);
+        if (passkeyBtn) {
+            passkeyBtn.classList.toggle('hidden', typeof window.PublicKeyCredential !== 'function');
+        }
         pwInput.value = '';
         if (codeInput) codeInput.value = '';
         errEl.classList.add('hidden');
@@ -45,6 +64,7 @@
                 modal.classList.add('hidden');
                 form.removeEventListener('submit', onSubmit);
                 cancelBtn.removeEventListener('click', onCancel);
+                if (passkeyBtn) passkeyBtn.removeEventListener('click', onPasskey);
                 document.removeEventListener('keydown', onKey);
                 reauthInFlight = null;
                 if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
@@ -52,6 +72,63 @@
             }
             function onCancel() { cleanup(false); }
             function onKey(ev) { if (ev.key === 'Escape') cleanup(false); }
+            async function onPasskey() {
+                if (!passkeyBtn) return;
+                passkeyBtn.disabled = true;
+                passkeyBtn.textContent = 'Verifying…';
+                errEl.classList.add('hidden');
+                try {
+                    const optRes = await fetch('/api/auth/passkeys/reauth/options', {
+                        method: 'POST',
+                        credentials: 'include'
+                    });
+                    const opts = await optRes.json().catch(() => ({}));
+                    if (!optRes.ok) {
+                        errEl.textContent = opts.reason || 'No passkeys registered on this account.';
+                        errEl.classList.remove('hidden');
+                        return;
+                    }
+                    const publicKey = {
+                        challenge: b64urlToBytes(opts.challenge),
+                        rpId: opts.rpId,
+                        timeout: opts.timeout || 60000,
+                        userVerification: opts.userVerification || 'preferred',
+                        allowCredentials: (opts.allowCredentials || []).map(d => {
+                            const item = { type: 'public-key', id: b64urlToBytes(d.id) };
+                            if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                            return item;
+                        })
+                    };
+                    const cred = await navigator.credentials.get({ publicKey });
+                    if (!cred || !cred.response) return;
+                    const verRes = await fetch('/api/auth/passkeys/reauth/verify', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            credentialID: bytesToB64url(cred.rawId),
+                            authenticatorData: bytesToB64url(cred.response.authenticatorData),
+                            clientDataJSON: bytesToB64url(cred.response.clientDataJSON),
+                            signature: bytesToB64url(cred.response.signature)
+                        })
+                    });
+                    if (!verRes.ok) {
+                        const errBody = await verRes.json().catch(() => ({}));
+                        errEl.textContent = errBody.reason || 'Passkey verification failed.';
+                        errEl.classList.remove('hidden');
+                        return;
+                    }
+                    cleanup(true);
+                } catch (err) {
+                    errEl.textContent = (err && err.name === 'NotAllowedError')
+                        ? 'Passkey prompt cancelled.'
+                        : 'Passkey verification failed.';
+                    errEl.classList.remove('hidden');
+                } finally {
+                    passkeyBtn.disabled = false;
+                    passkeyBtn.textContent = 'Use Passkey';
+                }
+            }
             async function onSubmit(ev) {
                 ev.preventDefault();
                 submitBtn.disabled = true;
@@ -83,6 +160,7 @@
             }
             form.addEventListener('submit', onSubmit);
             cancelBtn.addEventListener('click', onCancel);
+            if (passkeyBtn) passkeyBtn.addEventListener('click', onPasskey);
             document.addEventListener('keydown', onKey);
         });
         return reauthInFlight;

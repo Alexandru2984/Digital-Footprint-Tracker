@@ -11,7 +11,7 @@
     <meta name="color-scheme" content="dark light">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/favicon.svg">
-    <link rel="stylesheet" href="/tailwind.css?v=bd3755de5fea" integrity="sha384-Hbz/MwcAyPbIfH/4Es9JrAUcrbbqH82wffNlJZNrFVVarJAkpdYN+lmT0N0mmHe8" crossorigin="anonymous">
+    <link rel="stylesheet" href="/tailwind.css?v=41a55dc695b1" integrity="sha384-eb9duf9lUdA8ZrAwYRArWo30iecfXP/w8k/CCDMYSUdfp3RZU4/NqmHuSye5WTLM" crossorigin="anonymous">
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
     </style>
@@ -58,6 +58,17 @@
                         class="mt-2 w-full text-white bg-brand-600 hover:bg-brand-500 focus:ring-4 focus:ring-brand-500/50 font-bold rounded-lg text-sm px-5 py-3 text-center transition-colors shadow-[0_0_10px_rgba(16,185,129,0.3)]">
                     LOGIN
                 </button>
+                <div id="passkey-login-wrap" class="hidden flex-col gap-2 pt-1">
+                    <div class="flex items-center gap-2 text-[11px] text-slate-500 uppercase tracking-wider">
+                        <span class="grow border-t border-dark-700"></span>
+                        <span>or</span>
+                        <span class="grow border-t border-dark-700"></span>
+                    </div>
+                    <button type="button" id="passkey-login-btn"
+                            class="w-full text-brand-400 bg-dark-900 hover:bg-dark-700 border border-brand-500/40 focus:ring-4 focus:ring-brand-500/30 font-semibold rounded-lg text-sm px-5 py-2.5 text-center transition-colors">
+                        Sign in with a Passkey
+                    </button>
+                </div>
             </form>
 
             <!-- Second factor (shown when the account has 2FA enabled) -->
@@ -70,6 +81,10 @@
                 <button type="submit" id="twofa-btn"
                         class="w-full text-white bg-brand-600 hover:bg-brand-500 focus:ring-4 focus:ring-brand-500/50 font-bold rounded-lg text-sm px-5 py-3 text-center transition-colors">
                     VERIFY
+                </button>
+                <button type="button" id="passkey-2fa-btn"
+                        class="hidden w-full text-brand-400 bg-dark-900 hover:bg-dark-700 border border-brand-500/40 focus:ring-4 focus:ring-brand-500/30 font-semibold rounded-lg text-sm px-5 py-2.5 text-center transition-colors">
+                    Verify with Passkey
                 </button>
             </form>
 
@@ -169,6 +184,93 @@
                 btn.disabled = false;
             }
         });
+
+        function b64urlToBytes(str) {
+            const pad = '='.repeat((4 - (str.length % 4)) % 4);
+            const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+            const bin = window.atob(b64);
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+        function bytesToB64url(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return window.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+        async function signInWithPasskey(btn, idleText) {
+            btn.textContent = 'AUTHENTICATING...';
+            btn.disabled = true;
+            errEl.classList.add('hidden');
+            try {
+                const usernameVal = (document.getElementById('username').value || '').trim();
+                const optRes = await fetch('/api/auth/passkeys/login/options', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(usernameVal ? { username: usernameVal } : {})
+                });
+                const opts = await optRes.json().catch(() => ({}));
+                if (!optRes.ok) {
+                    showErr(opts.reason || 'Could not start passkey authentication.');
+                    return;
+                }
+                const publicKey = {
+                    challenge: b64urlToBytes(opts.challenge),
+                    rpId: opts.rpId,
+                    timeout: opts.timeout || 60000,
+                    userVerification: opts.userVerification || 'preferred'
+                };
+                if (Array.isArray(opts.allowCredentials) && opts.allowCredentials.length > 0) {
+                    publicKey.allowCredentials = opts.allowCredentials.map(d => {
+                        const item = { type: 'public-key', id: b64urlToBytes(d.id) };
+                        if (Array.isArray(d.transports) && d.transports.length) item.transports = d.transports;
+                        return item;
+                    });
+                }
+                const cred = await navigator.credentials.get({ publicKey });
+                if (!cred || !cred.response) {
+                    showErr('No passkey credential returned.');
+                    return;
+                }
+                const verRes = await fetch('/api/auth/passkeys/login/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        credentialID: bytesToB64url(cred.rawId),
+                        authenticatorData: bytesToB64url(cred.response.authenticatorData),
+                        clientDataJSON: bytesToB64url(cred.response.clientDataJSON),
+                        signature: bytesToB64url(cred.response.signature)
+                    })
+                });
+                if (verRes.ok) {
+                    window.location.href = safeNextPath();
+                    return;
+                }
+                const verErr = await verRes.json().catch(() => ({}));
+                showErr(verErr.reason || 'Passkey verification failed.');
+            } catch (err) {
+                if (err && err.name === 'NotAllowedError') {
+                    showErr('Passkey request was cancelled or timed out.');
+                } else {
+                    showErr((err && err.message) ? err.message : 'Passkey authentication failed.');
+                }
+            } finally {
+                btn.textContent = idleText;
+                btn.disabled = false;
+            }
+        }
+        if (typeof window.PublicKeyCredential === 'function') {
+            const wrap = document.getElementById('passkey-login-wrap');
+            const loginBtn = document.getElementById('passkey-login-btn');
+            const twofaBtn = document.getElementById('passkey-2fa-btn');
+            if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+            if (twofaBtn) twofaBtn.classList.remove('hidden');
+            if (loginBtn) loginBtn.addEventListener('click', () => signInWithPasskey(loginBtn, 'Sign in with a Passkey'));
+            if (twofaBtn) twofaBtn.addEventListener('click', () => signInWithPasskey(twofaBtn, 'Verify with Passkey'));
+        }
     </script>
 </body>
 </html>

@@ -74,6 +74,14 @@ enum APIKeyRoutePolicy {
         Rule(.POST, "/auth/2fa/disable", .deny),
         Rule(.POST, "/auth/2fa/recovery-codes", .deny),
         Rule(.POST, "/auth/2fa/verify", .deny),
+        Rule(.GET, "/auth/passkeys", .deny),
+        Rule(.POST, "/auth/passkeys/register/options", .deny),
+        Rule(.POST, "/auth/passkeys/register/verify", .deny),
+        Rule(.DELETE, "/auth/passkeys/:id", .deny),
+        Rule(.POST, "/auth/passkeys/login/options", .deny),
+        Rule(.POST, "/auth/passkeys/login/verify", .deny),
+        Rule(.POST, "/auth/passkeys/reauth/options", .deny),
+        Rule(.POST, "/auth/passkeys/reauth/verify", .deny),
 
         Rule(.GET, "/my-scans", .require(.scansRead)),
         Rule(.GET, "/admin/scans", .deny),
@@ -87,6 +95,7 @@ enum APIKeyRoutePolicy {
 
         Rule(.GET, "/export/:id", .require(.scansRead)),
         Rule(.GET, "/export/:id/graph", .require(.scansRead)),
+        Rule(.GET, "/export/:id/stix", .require(.scansRead)),
         Rule(.GET, "/export/:id/report", .require(.scansRead)),
         Rule(.GET, "/export/:id/report.html", .require(.scansRead)),
         Rule(.POST, "/export-jobs", .require(.scansRead)),
@@ -121,6 +130,7 @@ enum APIKeyRoutePolicy {
         Rule(.GET, "/scans/:scanID/remediation", .require(.scansRead)),
         Rule(.GET, "/scans/:scanID/diff/:otherId", .require(.scansRead)),
         Rule(.GET, "/scans/:scanID/exposure-diff", .require(.scansRead)),
+        Rule(.GET, "/scans/:scanID/history", .require(.scansRead)),
 
         Rule(.GET, "/notifications", .require(.automationRead)),
         Rule(.POST, "/notifications/:id/read", .require(.automationWrite)),
@@ -130,6 +140,7 @@ enum APIKeyRoutePolicy {
         Rule(.DELETE, "/auth/api-keys/:id", .deny),
 
         Rule(.GET, "/health", .allowPublic),
+        Rule(.GET, "/status", .allowPublic),
         Rule(.GET, "/ready", .deny),
         Rule(.GET, "/metrics", .deny),
         Rule(.POST, "/geolocate", .allowPublic),
@@ -150,6 +161,7 @@ enum APIKeyRoutePolicy {
         Rule(.PUT, "/investigations/:id", .require(.investigationsWrite)),
         Rule(.DELETE, "/investigations/:id", .require(.investigationsWrite)),
         Rule(.PUT, "/investigations/:id/watch", .require(.investigationsWrite)),
+        Rule(.GET, "/investigations/:id/stix", .require(.investigationsRead)),
 
         Rule(.GET, "/dark-web/status", .deny),
         Rule(.GET, "/dark-web/investigations", .deny),

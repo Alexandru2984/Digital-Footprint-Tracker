@@ -306,7 +306,7 @@ components:
       properties:
         id: { type: string, format: uuid, nullable: true }
         scanID: { type: string, format: uuid }
-        format: { type: string, enum: [json, graphml, markdown, html, pdf] }
+        format: { type: string, enum: [json, graphml, markdown, html, pdf, stix] }
         status: { type: string, enum: [pending, processing, completed, failed, cancelled] }
         progressCompleted: { type: integer, minimum: 0 }
         progressTotal: { type: integer, minimum: 0 }
@@ -328,7 +328,7 @@ components:
         schemaVersion: { type: integer, enum: [1] }
         jobID: { type: string, format: uuid }
         scanID: { type: string, format: uuid }
-        format: { type: string, enum: [json, graphml, markdown, html, pdf] }
+        format: { type: string, enum: [json, graphml, markdown, html, pdf, stix] }
         sourceStatus: { type: string, enum: [completed, failed] }
         sourceCreatedAt: { type: string, format: date-time, nullable: true }
         sourceCompletedAt: { type: string, format: date-time, nullable: true }
@@ -883,6 +883,174 @@ paths:
         '401': { description: Invalid password or second factor }
         '409': { description: Two-factor authentication is not enabled }
 
+  /auth/passkeys:
+    get:
+      summary: List registered WebAuthn / FIDO2 passkeys
+      description: Returns public passkey metadata (label, transports, signCount, timestamps) for the signed-in session user.
+      tags: [Auth]
+      responses:
+        '200':
+          description: Registered passkeys
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [label, transports, signCount]
+                  properties:
+                    id: { type: string, format: uuid }
+                    label: { type: string, maxLength: 64 }
+                    transports:
+                      type: array
+                      items: { type: string }
+                    signCount: { type: integer, format: int64, minimum: 0 }
+                    createdAt: { type: string, format: date-time, nullable: true }
+                    lastUsedAt: { type: string, format: date-time, nullable: true }
+        '401': { description: Authentication required }
+
+  /auth/passkeys/register/options:
+    post:
+      summary: Issue a WebAuthn passkey registration challenge
+      description: Requires a recently re-authenticated browser session. Stores a single-use 32-byte challenge in the session (5-minute TTL).
+      tags: [Auth]
+      responses:
+        '200':
+          description: PublicKeyCredentialCreationOptions payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': { description: Passkey quota reached or invalid RP origin }
+        '401': { description: Recent browser authentication required }
+
+  /auth/passkeys/register/verify:
+    post:
+      summary: Verify and store a WebAuthn ES256 passkey registration
+      description: Validates attestationObject, clientDataJSON, origin, RP ID hash, UP flag, and P-256 COSE public key, consuming the session challenge immediately.
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attestationObject, clientDataJSON]
+              properties:
+                label: { type: string, maxLength: 64 }
+                attestationObject: { type: string }
+                clientDataJSON: { type: string }
+                transports:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Newly registered passkey metadata
+          content:
+            application/json:
+              schema:
+                type: object
+        '400': { description: Invalid attestation payload }
+        '401': { description: Challenge missing/expired or recent authentication required }
+        '409': { description: Credential ID already registered }
+
+  /auth/passkeys/{id}:
+    delete:
+      summary: Revoke a registered WebAuthn passkey
+      description: Requires a recently re-authenticated browser session and ownership of the passkey.
+      tags: [Auth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Passkey deleted }
+        '401': { description: Recent browser authentication required }
+        '404': { description: Passkey not found }
+
+  /auth/passkeys/login/options:
+    post:
+      summary: Issue a WebAuthn assertion challenge for passwordless or 2FA sign-in
+      description: Supports usernameless resident passkeys, username-scoped passkeys, and pending 2FA completion.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: PublicKeyCredentialRequestOptions payload
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /auth/passkeys/login/verify:
+    post:
+      summary: Verify a WebAuthn assertion to complete passwordless or 2FA login
+      description: Validates ES256 signature, monotonic signCount, origin, RP ID hash, and requires authenticator UV when signing in passwordlessly to a 2FA-enabled account.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credentialID, authenticatorData, clientDataJSON, signature]
+              properties:
+                credentialID: { type: string }
+                authenticatorData: { type: string }
+                clientDataJSON: { type: string }
+                signature: { type: string }
+      responses:
+        '200':
+          description: Authenticated user profile (session rotated)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { description: Assertion verification failed or cloned counter detected }
+
+  /auth/passkeys/reauth/options:
+    post:
+      summary: Issue a WebAuthn assertion challenge for step-up re-authentication
+      tags: [Auth]
+      responses:
+        '200':
+          description: PublicKeyCredentialRequestOptions payload
+          content:
+            application/json:
+              schema:
+                type: object
+        '401': { description: Authentication required }
+        '404': { description: No passkeys registered on account }
+
+  /auth/passkeys/reauth/verify:
+    post:
+      summary: Complete step-up re-authentication using a WebAuthn passkey
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credentialID, authenticatorData, clientDataJSON, signature]
+              properties:
+                credentialID: { type: string }
+                authenticatorData: { type: string }
+                clientDataJSON: { type: string }
+                signature: { type: string }
+      responses:
+        '204': { description: Session marked as recently re-authenticated }
+        '401': { description: Assertion verification failed }
+
   /my-scans:
     get:
       summary: List scans for the authenticated user
@@ -1258,6 +1426,32 @@ paths:
         '404':
           description: Scan not found
 
+  /export/{id}/stix:
+    get:
+      summary: Export scan findings as an OASIS STIX 2.1 threat-intelligence bundle
+      description: >
+        Produces a standards-compliant STIX 2.1 JSON bundle with deterministic UUIDv5
+        cyber-observables, vulnerabilities, notes, attribution relationships, and a
+        top-level report object ready for OpenCTI, MISP, ThreatConnect, and Sentinel.
+      tags: [Scan]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OASIS STIX 2.1 JSON bundle
+          content:
+            application/stix+json:
+              schema:
+                type: object
+        '404':
+          description: Scan not found
+
   /export/{id}/report:
     get:
       summary: Executive report (Markdown)
@@ -1340,7 +1534,7 @@ paths:
               required: [scanID, format]
               properties:
                 scanID: { type: string, format: uuid }
-                format: { type: string, enum: [json, graphml, markdown, html, pdf] }
+                format: { type: string, enum: [json, graphml, markdown, html, pdf, stix] }
       responses:
         '202':
           description: Export accepted
@@ -1981,6 +2175,66 @@ paths:
                   status:    { type: string, example: ok }
                   timestamp: { type: string, format: date-time }
 
+  /status:
+    get:
+      summary: Public sanitized live OSINT source health and latency status
+      description: >
+        Returns live operational status, average upstream latency, and daily canary
+        health across all registered OSINT modules without exposing raw upstream
+        failure strings, canary probe inputs, or internal operator notes.
+      tags: [Meta]
+      security: []
+      responses:
+        '200':
+          description: Sanitized live OSINT module status snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - overallStatus
+                  - checkedAt
+                  - totalSources
+                  - configuredSources
+                  - operationalCount
+                  - idleCount
+                  - degradedCount
+                  - unavailableCount
+                  - unconfiguredCount
+                  - sources
+                properties:
+                  overallStatus:
+                    type: string
+                    enum: [operational, degraded, partial_outage]
+                  checkedAt: { type: string, format: date-time }
+                  totalSources: { type: integer, minimum: 0 }
+                  configuredSources: { type: integer, minimum: 0 }
+                  operationalCount: { type: integer, minimum: 0 }
+                  idleCount: { type: integer, minimum: 0 }
+                  degradedCount: { type: integer, minimum: 0 }
+                  unavailableCount: { type: integer, minimum: 0 }
+                  unconfiguredCount: { type: integer, minimum: 0 }
+                  averageLatencyMs: { type: integer, minimum: 0, nullable: true }
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, description, category, requiresAPIKey, requiresOwnership, status]
+                      properties:
+                        name: { type: string }
+                        description: { type: string }
+                        category:
+                          type: string
+                          enum: [email, username, domain, ip, phone, multi]
+                        requiresAPIKey: { type: boolean }
+                        requiresOwnership: { type: boolean }
+                        status:
+                          type: string
+                          enum: [operational, degraded, unavailable, idle, unconfigured]
+                        averageLatencyMs: { type: integer, minimum: 0, nullable: true }
+                        canaryHealthy: { type: boolean, nullable: true }
+                        lastRunAt: { type: string, format: date-time, nullable: true }
+
   /:
     get:
       summary: API status banner
@@ -2287,14 +2541,51 @@ paths:
 
   /scans/{scanID}/diff/{otherId}:
     get:
-      summary: Compute added, removed, and unchanged findings between two owned scans
+      summary: Compute added, removed, unchanged findings and side-by-side attack-surface delta between two owned scans
       tags: [Scan]
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { name: scanID, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: otherId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Finding diff between scan A and scan B }
+        '200': { description: Enriched finding and attack-surface comparison between scan A and scan B }
+        '404': { description: Scan not found }
+
+  /scans/{scanID}/history:
+    get:
+      summary: Chronological risk score and attack-surface trend across owned scans of the same target
+      description: Returns up to 20 completed owned scans of the target (oldest first) with risk scores, levels, and open-port/CVE/subdomain counts.
+      tags: [Scan]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: scanID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Chronological risk trend series
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [target, currentScanID, points]
+                properties:
+                  target: { type: string }
+                  currentScanID: { type: string, format: uuid }
+                  points:
+                    type: array
+                    maxItems: 20
+                    items:
+                      type: object
+                      required: [scanID, riskScore, riskLevel, resultCount, openPortCount, cveCount, subdomainCount]
+                      properties:
+                        scanID: { type: string, format: uuid }
+                        scannedAt: { type: number, nullable: true }
+                        riskScore: { type: integer, minimum: 0, maximum: 100 }
+                        riskLevel: { type: string }
+                        resultCount: { type: integer, minimum: 0 }
+                        openPortCount: { type: integer, minimum: 0 }
+                        cveCount: { type: integer, minimum: 0 }
+                        subdomainCount: { type: integer, minimum: 0 }
+        '401': { description: Authentication required }
         '404': { description: Scan not found }
 
   /notifications/{id}/read:
@@ -2423,3 +2714,19 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Watch configuration updated }
+
+  /investigations/{id}/stix:
+    get:
+      summary: Export a saved investigation board as an OASIS STIX 2.1 bundle
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OASIS STIX 2.1 JSON bundle
+          content:
+            application/stix+json:
+              schema: { type: object }
+        '401': { description: Authentication required }
+        '404': { description: Investigation board not found }
