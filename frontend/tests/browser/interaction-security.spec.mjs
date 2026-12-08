@@ -594,3 +594,65 @@ test('scan preflight, posture scorecards, one-click pivots, session revocation, 
     await sessions.nth(1).getByRole('button', { name: /Revoke session/i }).click();
     await expect.poll(() => revokedSessionPath).toBe('/api/auth/sessions/00000000-0000-4000-8000-0000000000f2');
 });
+
+test('live bilingual source status, passkey management, STIX 2.1 export controls, risk sparkline, and side-by-side attack-surface diff render safely', async ({ page }) => {
+    const fixture = await mockAPI(page, { authenticated: true });
+    let deletedPasskeyPath = null;
+    page.on('dialog', dialog => dialog.accept());
+    page.on('request', req => {
+        if (req.method() === 'DELETE' && new URL(req.url()).pathname.startsWith('/api/auth/passkeys/')) {
+            deletedPasskeyPath = new URL(req.url()).pathname;
+        }
+    });
+
+    // 1) English & Romanian live status pages render source telemetry as text and support category filtering
+    await page.goto('/status/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#live-status-app .js-status-row')).toHaveCount(4);
+    await expect(page.locator('#live-status-app')).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
+
+    await page.locator('#live-status-app .status-pill[data-category="username"]').click();
+    await expect(page.locator('#live-status-app .js-status-row')).toHaveCount(1);
+    await expect(page.locator('#live-status-app .js-status-row').first()).toContainText('GitHub');
+
+    await page.goto('/ro/stare/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#live-status-app .js-status-row')).toHaveCount(4);
+    await expect(page.locator('#live-status-app')).toContainText('Operațional');
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+
+    // 2) Results view renders STIX 2.1 export button, async STIX queue option, and historical risk sparkline
+    await page.goto('/?scan=00000000-0000-4000-8000-0000000000bb', { waitUntil: 'networkidle' });
+    await expect(page.locator('#export-stix-btn')).toBeVisible();
+    await page.locator('#async-export-btn').click();
+    await expect(page.locator('#async-export-dropdown [data-format="stix"]')).toBeVisible();
+    await page.locator('#async-export-btn').click();
+
+    const historyCard = page.locator('#risk-history-card');
+    await expect(historyCard).toBeVisible();
+    await expect(historyCard).toContainText('Historical Risk Trend (3 scans)');
+    await expect(historyCard.locator('svg[role="img"]')).toBeVisible();
+
+    // 3) Side-by-side Attack-Surface Diff Modal opens from sparkline and escapes all untrusted payloads
+    await page.locator('#history-compare-prev-btn').click();
+    const diffModal = page.locator('#diff-modal');
+    await expect(diffModal).toHaveClass(/active/);
+    await expect(diffModal.locator('.js-diff-surface')).toContainText('Scan A (Baseline)');
+    await expect(diffModal.locator('.js-diff-surface')).toContainText('Scan B (Comparison)');
+    await expect(diffModal).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
+    await page.locator('#diff-modal-close').click();
+
+    // 4) Settings Passkeys management renders untrusted labels as text and revokes passkey
+    const menu = page.locator('#hamburger-btn');
+    if (await menu.isVisible()) await menu.click();
+    await page.locator('#settings-toggle-btn').click();
+    const passkeyRows = page.locator('#passkeys-list .js-passkey-row');
+    await expect(passkeyRows).toHaveCount(2);
+    await expect(passkeyRows.nth(0)).toContainText('YubiKey 5C');
+    await expect(passkeyRows.nth(1)).toContainText(fixture.malicious);
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    await passkeyRows.nth(0).getByRole('button', { name: /Revoke passkey YubiKey 5C/i }).click();
+    await expect.poll(() => deletedPasskeyPath).toBe('/api/auth/passkeys/00000000-0000-4000-8000-0000000000a1');
+});
