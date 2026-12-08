@@ -130,6 +130,7 @@ enum APIKeyRoutePolicy {
         Rule(.GET, "/scans/:scanID/remediation", .require(.scansRead)),
         Rule(.GET, "/scans/:scanID/diff/:otherId", .require(.scansRead)),
         Rule(.GET, "/scans/:scanID/exposure-diff", .require(.scansRead)),
+        Rule(.GET, "/scans/:scanID/history", .require(.scansRead)),
 
         Rule(.GET, "/notifications", .require(.automationRead)),
         Rule(.POST, "/notifications/:id/read", .require(.automationWrite)),

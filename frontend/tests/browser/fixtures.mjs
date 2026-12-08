@@ -84,6 +84,110 @@ export async function mockAPI(page, options = {}) {
                 { id: 'caa:example.com', priority: malicious, target: 'example.com',
                   title: malicious, why: 'A CAA record names the authorities allowed to issue.', steps: [], snippet: null },
             ];
+        } else if (pathname === '/api/scans/00000000-0000-4000-8000-0000000000bb/exposure-diff') {
+            if (!authenticated) {
+                status = 401;
+                body = { reason: 'not_authenticated' };
+            } else {
+                body = { current: null, previous: null, delta: {} };
+            }
+        } else if (pathname === '/api/scans/00000000-0000-4000-8000-0000000000bb/history') {
+            if (!authenticated) {
+                status = 401;
+                body = { reason: 'not_authenticated' };
+            } else {
+                body = {
+                    target: 'alice@example.com',
+                    currentScanID: '00000000-0000-4000-8000-0000000000bb',
+                    points: [
+                        {
+                            scanID: '00000000-0000-4000-8000-0000000000b9',
+                            scannedAt: 1786800000,
+                            riskScore: 38,
+                            riskLevel: 'Medium',
+                            resultCount: 11,
+                            openPortCount: 3,
+                            cveCount: 2,
+                            subdomainCount: 4,
+                        },
+                        {
+                            scanID: '00000000-0000-4000-8000-0000000000ba',
+                            scannedAt: 1786900000,
+                            riskScore: 24,
+                            riskLevel: 'Low',
+                            resultCount: 10,
+                            openPortCount: 2,
+                            cveCount: 1,
+                            subdomainCount: 4,
+                        },
+                        {
+                            scanID: '00000000-0000-4000-8000-0000000000bb',
+                            scannedAt: 1787000000,
+                            riskScore: 10,
+                            riskLevel: 'Low',
+                            resultCount: 9,
+                            openPortCount: 1,
+                            cveCount: 0,
+                            subdomainCount: 3,
+                        },
+                    ],
+                };
+            }
+        } else if (pathname.includes('/diff/')) {
+            body = {
+                scanA: {
+                    scanID: '00000000-0000-4000-8000-0000000000ba',
+                    input: 'alice@example.com',
+                    status: 'completed',
+                    scannedAt: 1786900000,
+                    resultCount: 10,
+                    riskScore: 24,
+                    riskLevel: 'Low',
+                },
+                scanB: {
+                    scanID: '00000000-0000-4000-8000-0000000000bb',
+                    input: 'alice@example.com',
+                    status: 'completed',
+                    scannedAt: 1787000000,
+                    resultCount: 9,
+                    riskScore: 10,
+                    riskLevel: 'Low',
+                },
+                new: [
+                    { source: malicious, type: 'subdomain_takeover', rawData: malicious, risk: 'High' },
+                ],
+                removed: [
+                    { source: 'InternetDB', type: 'open_port', rawData: 'Port 3389 closed ' + malicious, risk: 'Medium' },
+                ],
+                unchanged: [],
+                surfaceA: {
+                    openPortCount: 2,
+                    cveCount: 1,
+                    subdomainCount: 4,
+                    hosts: [{ ip: '203.0.113.9', ports: ['443', '3389'] }],
+                    cves: ['CVE-2024-1234 (203.0.113.9)'],
+                    subdomains: ['api.example.com', 'dev.example.com'],
+                    grades: { 'example.com': 'C' },
+                },
+                surfaceB: {
+                    openPortCount: 1,
+                    cveCount: 0,
+                    subdomainCount: 3,
+                    hosts: [{ ip: '203.0.113.9', ports: ['443'] }],
+                    cves: [],
+                    subdomains: ['api.example.com', malicious],
+                    grades: { 'example.com': 'A' },
+                },
+                exposureDelta: {
+                    newPorts: [],
+                    closedPorts: [{ ip: '203.0.113.9', ports: ['3389'] }],
+                    newCVEs: [],
+                    resolvedCVEs: ['CVE-2024-1234 (203.0.113.9)'],
+                    newSubdomains: [malicious],
+                    removedSubdomains: ['dev.example.com'],
+                    gradeChanges: [{ domain: 'example.com', from: 'C', to: 'A' }],
+                },
+            };
         } else if (pathname === '/api/identity/00000000-0000-4000-8000-0000000000bb') {
             body = {
                 likelyName: null, emails: ['alice@example.com'], handles: [], confirmedAccounts: [], breaches: [], phones: [],

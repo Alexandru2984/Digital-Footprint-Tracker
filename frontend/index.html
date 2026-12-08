@@ -74,7 +74,7 @@
       ]
     }
     </script>
-    <link rel="stylesheet" href="/tailwind.css?v=2e58e61f11c4" integrity="sha384-XD95JD+gJPRLHlSJQPffur2ptJBPci33gmr+GjZnDdGxjF5dQ7wzytuVxHR/Ez/a" crossorigin="anonymous">
+    <link rel="stylesheet" href="/tailwind.css?v=41a55dc695b1" integrity="sha384-eb9duf9lUdA8ZrAwYRArWo30iecfXP/w8k/CCDMYSUdfp3RZU4/NqmHuSye5WTLM" crossorigin="anonymous">
     <style>
         /* ── Theme custom properties (dark default) ───────────────────────── */
         :root {
@@ -954,6 +954,8 @@
                     </div>
                     <span id="results-filter-summary" class="text-[11px] text-slate-400 font-mono"></span>
                 </div>
+                <!-- Historical risk trend sparkline (owner-only; /api/scans/:id/history) -->
+                <div id="risk-history-card" class="hidden"></div>
                 <!-- Exposure delta vs the previous scan (owner-only; /api/scans/:id/exposure-diff) -->
                 <div id="exposure-diff-banner" class="hidden"></div>
                 <!-- Synthesized identity profile (populated from /api/identity/:id) -->
@@ -1164,13 +1166,13 @@
 
     <!-- Diff Modal -->
     <div id="diff-modal" role="dialog" aria-modal="true" aria-label="Scan Comparison">
-        <div class="bg-dark-800 border border-dark-700 rounded-xl p-6 shadow-2xl w-full max-w-3xl mx-4 mb-8">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-base font-bold text-white flex items-center gap-2">🔀 Scan Comparison</h2>
-                <button id="diff-modal-close" class="text-slate-500 hover:text-red-400 transition-colors text-lg" aria-label="Close">✕</button>
+        <div class="bg-dark-800 border border-dark-700 rounded-xl p-4 sm:p-6 shadow-2xl w-full max-w-4xl mx-2 sm:mx-4 mb-4 sm:mb-8 max-h-[calc(100dvh-2rem)] flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base font-bold text-white flex items-center gap-2">🔀 Scan &amp; Attack-Surface Comparison</h2>
+                <button id="diff-modal-close" class="min-h-6 min-w-6 text-slate-400 hover:text-red-400 transition-colors text-lg" aria-label="Close">✕</button>
             </div>
-            <div id="diff-header" class="text-xs text-slate-400 mb-4"></div>
-            <div id="diff-body" class="flex flex-col gap-4 max-h-[60vh] overflow-y-auto pr-1"></div>
+            <div id="diff-header" class="text-xs text-slate-400 mb-3"></div>
+            <div id="diff-body" class="flex flex-col gap-4 overflow-y-auto pr-1"></div>
         </div>
     </div>
 
@@ -1196,7 +1198,7 @@
     <button id="kbd-help-trigger" title="Keyboard shortcuts (?)" aria-label="Show keyboard shortcuts"
         class="fixed bottom-5 right-5 z-[7000] w-9 h-9 rounded-full bg-dark-800 border border-dark-600 text-slate-300 hover:text-brand-400 hover:border-brand-500/50 text-base flex items-center justify-center cursor-pointer transition-colors shadow-lg">?</button>
 
-    <script src="/app.js?v=9f1442e03ae8" integrity="sha384-lLSEHz8bq1ifTtIpnbeYyYqAPepdgQAmov1Z3n8Ekmcf6l765i+B1vc51BZrrYB3"></script>
+    <script src="/app.js?v=84226cf0d1b2" integrity="sha384-RVJ11fmnaRcPJ7ZRrkcTNaafBDKjvkkWgaxCbpzu5U+dIwqhHQwiz25Jh7bR88GI"></script>
 
     <!-- ── Bounded dark-web investigations ──────────────────────────────── -->
     <style>

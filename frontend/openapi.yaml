@@ -2541,14 +2541,51 @@ paths:
 
   /scans/{scanID}/diff/{otherId}:
     get:
-      summary: Compute added, removed, and unchanged findings between two owned scans
+      summary: Compute added, removed, unchanged findings and side-by-side attack-surface delta between two owned scans
       tags: [Scan]
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { name: scanID, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: otherId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Finding diff between scan A and scan B }
+        '200': { description: Enriched finding and attack-surface comparison between scan A and scan B }
+        '404': { description: Scan not found }
+
+  /scans/{scanID}/history:
+    get:
+      summary: Chronological risk score and attack-surface trend across owned scans of the same target
+      description: Returns up to 20 completed owned scans of the target (oldest first) with risk scores, levels, and open-port/CVE/subdomain counts.
+      tags: [Scan]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: scanID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Chronological risk trend series
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [target, currentScanID, points]
+                properties:
+                  target: { type: string }
+                  currentScanID: { type: string, format: uuid }
+                  points:
+                    type: array
+                    maxItems: 20
+                    items:
+                      type: object
+                      required: [scanID, riskScore, riskLevel, resultCount, openPortCount, cveCount, subdomainCount]
+                      properties:
+                        scanID: { type: string, format: uuid }
+                        scannedAt: { type: number, nullable: true }
+                        riskScore: { type: integer, minimum: 0, maximum: 100 }
+                        riskLevel: { type: string }
+                        resultCount: { type: integer, minimum: 0 }
+                        openPortCount: { type: integer, minimum: 0 }
+                        cveCount: { type: integer, minimum: 0 }
+                        subdomainCount: { type: integer, minimum: 0 }
+        '401': { description: Authentication required }
         '404': { description: Scan not found }
 
   /notifications/{id}/read:
