@@ -51,7 +51,7 @@ public func configure(_ app: Application) async throws {
     }
     let corsConfig = CORSMiddleware.Configuration(
         allowedOrigin: allowedOrigin,
-        allowedMethods: [.GET, .POST, .OPTIONS, .DELETE, .PUT],
+        allowedMethods: [.GET, .POST, .PUT, .PATCH, .DELETE, .OPTIONS],
         allowedHeaders: [.accept, .authorization, .contentType, .origin, .xRequestedWith]
     )
     app.middleware.use(CORSMiddleware(configuration: corsConfig), at: .beginning)

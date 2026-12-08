@@ -178,6 +178,33 @@ enum SSRFGuard {
         return parseGreedyIPv4(h) != nil || parseIPv6(h) != nil
     }
 
+    /// Normalizes a public IP literal to its canonical textual form (`a.b.c.d` or
+    /// compressed IPv6). Returns `needsDNSOverride = true` when `host` used a
+    /// non-canonical IPv4 spelling (decimal `134744072`, hex, octal, short `8.8.2056`)
+    /// so HTTP clients that only treat strict dotted-quads as IP literals still
+    /// connect to the exact validated address without falling back to DNS.
+    static func canonicalPublicIPLiteral(_ host: String) -> (canonical: String, needsDNSOverride: Bool)? {
+        var h = host.lowercased()
+        if h.hasPrefix("[") && h.hasSuffix("]") { h = String(h.dropFirst().dropLast()) }
+        if let pct = h.firstIndex(of: "%") { h = String(h[..<pct]) }
+        guard !h.isEmpty else { return nil }
+        if let strictV4 = parseStrictIPv4(h) {
+            guard !isNonGlobalIPv4(strictV4) else { return nil }
+            let formatted = "\((strictV4 >> 24) & 0xff).\((strictV4 >> 16) & 0xff).\((strictV4 >> 8) & 0xff).\(strictV4 & 0xff)"
+            return (formatted, formatted != h)
+        }
+        if let v6 = parseIPv6(h) {
+            guard !isNonGlobalIPv6(v6) else { return nil }
+            return (ipv6String(v6), false)
+        }
+        if let greedyV4 = parseGreedyIPv4(h) {
+            guard !isNonGlobalIPv4(greedyV4) else { return nil }
+            let formatted = "\((greedyV4 >> 24) & 0xff).\((greedyV4 >> 16) & 0xff).\((greedyV4 >> 8) & 0xff).\(greedyV4 & 0xff)"
+            return (formatted, true)
+        }
+        return nil
+    }
+
     private static func ipv6String(_ b: [UInt8]) -> String {
         var addr = in6_addr()
         withUnsafeMutableBytes(of: &addr) { raw in

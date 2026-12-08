@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="FAQ — Digital Footprint Tracker">
 <meta name="twitter:description" content="Answers about the OSINT scanner: what it can find, accuracy, legality, privacy, data retention, cost and API keys.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=233fb4dd6b92">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-10-19"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "BreadcrumbList",
@@ -153,6 +153,7 @@
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
 <a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/" aria-current="page">FAQ</a>
 <a href="/ro/intrebari/" hreflang="ro" lang="ro">Română</a>
@@ -162,7 +163,12 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Frequently asked questions</nav>
 <h1>Frequently asked questions</h1>
 <p class="lead">What the scanner does, what it does not, and how it treats the data.</p>
-<div class="cta"><a class="button" href="/">Run a free scan</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="email, username, domain, IP or +phone" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
 
 <h2>Questions</h2>
 <details><summary>What can I search for?</summary><p>An email address, a username, a domain, an IP address or a phone number in international format. The scanner recognises which one you typed.</p></details>
@@ -174,7 +180,7 @@
 <details><summary>Do I need API keys?</summary><p>No. Shodan, AbuseIPDB, VirusTotal and Have I Been Pwned keys add sources when the operator configures them, but the free sources cover every input type.</p></details>
 <details><summary>Can I use it from scripts?</summary><p>Yes, through the REST API with an API key from your account. See the API documentation.</p></details>
 <details><summary>Is there tracking on this site?</summary><p>No. There are no third-party scripts, analytics or beacons; every asset is served from this origin.</p></details>
-<div class="cta"><a class="button" href="/">Run a free scan</a></div>
+<div class="cta"><a class="button" href="/">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
@@ -186,6 +192,7 @@
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
 <a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
 <a href="/privacy.html">Privacy</a>

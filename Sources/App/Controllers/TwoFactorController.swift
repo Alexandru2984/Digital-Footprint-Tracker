@@ -24,6 +24,7 @@ struct TwoFactorController: RouteCollection {
         sensitive.post("setup", use: setup)
         sensitive.post("enable", use: enable)
         sensitive.post("disable", use: disable)
+        sensitive.post("recovery-codes", use: regenerateRecoveryCodes)
         // The verify step is pre-session; rate-limit it like login to slow code
         // guessing (10^6 space, ±1 step ⇒ brute-forceable without a cap).
         twofa.grouped(AuthRateLimiter(maxAttempts: 10, windowSeconds: 300))
@@ -90,13 +91,25 @@ struct TwoFactorController: RouteCollection {
         guard user.totpEnabled else {
             throw Abort(.conflict, reason: "Two-factor authentication is not enabled.")
         }
+        let passwordKey = AccountThrottle.usernameKey(user.username)
+        if let retry = await AccountThrottle.passwords.retryAfter(passwordKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
+        let secondFactorKey = user.id?.uuidString ?? passwordKey
+        if let retry = await AccountThrottle.secondFactor.retryAfter(secondFactorKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
         let body = try req.content.decode(DisableBody.self)
         guard try await req.password.async.verify(body.password, created: user.passwordHash) else {
+            await AccountThrottle.passwords.recordFailure(passwordKey)
             throw Abort(.unauthorized, reason: "Invalid credentials.")
         }
+        await AccountThrottle.passwords.recordSuccess(passwordKey)
         guard try await Self.verifySecondFactor(body.code, user: user, db: req.db) else {
+            await AccountThrottle.secondFactor.recordFailure(secondFactorKey)
             throw Abort(.unauthorized, reason: "Invalid credentials.")
         }
+        await AccountThrottle.secondFactor.recordSuccess(secondFactorKey)
         user.totpEnabled = false
         user.setTOTPSecret(nil)
         user.totpRecoveryCodes = nil
@@ -108,6 +121,60 @@ struct TwoFactorController: RouteCollection {
         try await SessionSecurity.establishAuthenticated(userID: userID, on: req)
         await AuditLogger.log(req: req, action: "2fa_disabled", target: user.username)
         return try user.toPublic()
+    }
+
+    @Sendable
+    func regenerateRecoveryCodes(req: Request) async throws -> EnableResponse {
+        let user = try await req.requireRecentSessionUser()
+        guard user.totpEnabled, let userID = user.id else {
+            throw Abort(.conflict, reason: "Two-factor authentication is not enabled.")
+        }
+        guard let stored = try user.totpSecret, let secret = Self.readSecret(stored) else {
+            throw Abort(.badRequest, reason: "Two-factor secret is unavailable.")
+        }
+        let passwordKey = AccountThrottle.usernameKey(user.username)
+        if let retry = await AccountThrottle.passwords.retryAfter(passwordKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
+        let secondFactorKey = userID.uuidString
+        if let retry = await AccountThrottle.secondFactor.retryAfter(secondFactorKey) {
+            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+        }
+        let body = try req.content.decode(DisableBody.self)
+        guard try await req.password.async.verify(body.password, created: user.passwordHash) else {
+            await AccountThrottle.passwords.recordFailure(passwordKey)
+            throw Abort(.unauthorized, reason: "Invalid credentials.")
+        }
+        await AccountThrottle.passwords.recordSuccess(passwordKey)
+
+        // Require a live authenticator TOTP step (not an old recovery code) to
+        // replace the recovery code set.
+        let trimmedCode = body.code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let step = TOTP.matchedStep(code: trimmedCode, secret: secret),
+              try await Self.consumeTotpStep(step, userID: userID, db: req.db) else {
+            await AccountThrottle.secondFactor.recordFailure(secondFactorKey)
+            throw Abort(.unauthorized, reason: "A valid authenticator code is required.")
+        }
+        await AccountThrottle.secondFactor.recordSuccess(secondFactorKey)
+
+        let codes = RecoveryCodes.generate()
+        let hashes = codes.map { RecoveryCodes.hash($0) }
+        let encodedHashes = try JSONEncoder().encode(hashes)
+        let hashesJSON = String(decoding: encodedHashes, as: UTF8.self)
+
+        try await req.db.transaction { transaction in
+            if let sql = transaction as? SQLDatabase,
+               sql.dialect.name.lowercased().contains("postgres") {
+                try await sql.raw("SELECT id FROM users WHERE id = \(bind: userID) FOR UPDATE").run()
+            }
+            guard let lockedUser = try await User.find(userID, on: transaction) else {
+                throw Abort(.notFound)
+            }
+            lockedUser.totpRecoveryCodes = hashesJSON
+            try await lockedUser.save(on: transaction)
+        }
+        await AuditLogger.log(req: req, action: "2fa_recovery_regenerated", target: user.username)
+        return EnableResponse(recoveryCodes: codes)
     }
 
     // MARK: - Login second step

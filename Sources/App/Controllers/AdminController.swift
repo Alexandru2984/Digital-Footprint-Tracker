@@ -295,18 +295,26 @@ struct AdminController: RouteCollection {
         let user = try await req.requireRecentSessionUser()
         guard user.isAdmin else { throw Abort(.forbidden, reason: "Admin access required.") }
 
-        let rawStatus = (try? req.query.get(String.self, at: "status"))
-            ?? NotificationDeliveryJobStatus.deadLetter.rawValue
-        guard let status = NotificationDeliveryJobStatus(rawValue: rawStatus) else {
-            throw Abort(.badRequest, reason: "Unknown notification delivery status.")
-        }
+        let rawStatus = (try? req.query.get(String.self, at: "status"))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let requestedLimit = (try? req.query.get(Int.self, at: "limit")) ?? 50
         guard (1...100).contains(requestedLimit) else {
             throw Abort(.badRequest, reason: "limit must be between 1 and 100.")
         }
 
-        let jobs = try await NotificationDeliveryJob.query(on: req.db)
-            .filter(\.$statusRaw == status.rawValue)
+        var query = NotificationDeliveryJob.query(on: req.db)
+        if let rawStatus, !rawStatus.isEmpty {
+            if rawStatus != "all" {
+                guard let status = NotificationDeliveryJobStatus(rawValue: rawStatus) else {
+                    throw Abort(.badRequest, reason: "Unknown notification delivery status.")
+                }
+                query = query.filter(\.$statusRaw == status.rawValue)
+            }
+        } else {
+            query = query.filter(\.$statusRaw == NotificationDeliveryJobStatus.deadLetter.rawValue)
+        }
+
+        let jobs = try await query
             .sort(\.$updatedAt, .descending)
             .limit(requestedLimit)
             .all()

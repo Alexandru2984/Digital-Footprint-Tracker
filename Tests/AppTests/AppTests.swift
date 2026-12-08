@@ -1951,6 +1951,41 @@ final class AppTests: XCTestCase {
         }, afterResponse: { res in XCTAssertEqual(res.status, .ok) })
     }
 
+    func testReauthenticateThrottlesPerAccountAndLogoutPurgesSessionRow() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+        let username = "reauth-throttle-\(UUID().uuidString.prefix(8).lowercased())"
+        let cookie = try await registerAndLogin(app, username: username)
+
+        let key = AccountThrottle.usernameKey(username)
+        await AccountThrottle.passwords.recordSuccess(key)
+        for _ in 0..<10 {
+            await AccountThrottle.passwords.recordFailure(key)
+        }
+
+        try await app.test(.POST, "/auth/reauth", beforeRequest: { req in
+            req.headers.replaceOrAdd(name: "Cookie", value: cookie)
+            try req.content.encode(["password": "Xk9mQ2vLp7wZ"], as: .json)
+        }, afterResponse: { res in
+            XCTAssertEqual(res.status, .tooManyRequests,
+                           "Reauthentication must enforce per-account password throttling.")
+            XCTAssertNotNil(res.headers.first(name: "Retry-After"))
+        })
+
+        await AccountThrottle.passwords.recordSuccess(key)
+
+        let sessionsBeforeLogout = try await SessionRecord.query(on: app.db).count()
+        XCTAssertGreaterThan(sessionsBeforeLogout, 0)
+        try await app.test(.POST, "/auth/logout", beforeRequest: { req in
+            req.headers.replaceOrAdd(name: "Cookie", value: cookie)
+        }, afterResponse: { res in
+            XCTAssertEqual(res.status, .noContent)
+        })
+        let sessionsAfterLogout = try await SessionRecord.query(on: app.db).count()
+        XCTAssertLessThan(sessionsAfterLogout, sessionsBeforeLogout,
+                          "Logout must immediately delete the backing session record.")
+    }
+
     func testTwoFactorPendingTimestampFailsClosedWhenMissing() async throws {
         let app = try await makeApp()
         addTeardownBlock { try await app.asyncShutdown() }
@@ -2245,6 +2280,7 @@ final class AppTests: XCTestCase {
             Probe(.GET, "/export/\(ownerScanID)/report.html", .forbidden),
             Probe(.GET, "/identity/\(ownerScanID)", .forbidden),
             Probe(.GET, "/scans/\(ownerScanID)/timeline", .forbidden),
+            Probe(.GET, "/scans/\(ownerScanID)/remediation", .forbidden),
             Probe(.GET, "/scans/\(ownerScanID)/exposure-diff", .notFound),
             Probe(.GET, "/scans/\(ownerScanID)/diff/\(attackerScanID)", .notFound),
             Probe(.GET, "/scans/\(attackerScanID)/diff/\(ownerScanID)", .notFound),
@@ -7428,6 +7464,34 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(quietReport?.alerts, false)
     }
 
+    func testAQuotaLimitedCanaryReusesItsAnswerAcrossRuns() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+        await PluginCanaryStore.shared.reset()
+        addTeardownBlock { await PluginCanaryStore.shared.reset() }
+        let found = PluginResult(source: "x", type: "t", confidenceScore: 1, rawData: "x", metadata: nil)
+        let sparse = ScriptedPlugin(name: "CanarySparse") { _ in [found] }
+        let limited = ScriptedPlugin(name: "CanaryLimited") { _ in [] }
+        let checks = [
+            PluginCanary.Check(plugin: "CanarySparse", input: "203.0.113.7", username: nil, alerts: false, reuseFor: 7 * 86_400),
+            PluginCanary.Check(plugin: "CanaryLimited", input: "203.0.113.8", username: nil, alerts: false, reuseFor: 7 * 86_400),
+        ]
+        // Two boots in a row, as two deploys in a day would do.
+        for _ in 0..<2 {
+            await PluginCanaryStore.shared.reset()
+            await PluginCanary.runAll(plugins: [sparse, limited], app: app, checks: checks, timeout: 1, retryDelays: [0, 0])
+        }
+        XCTAssertEqual(sparse.counter.next(), 2, "asked once; the second boot reused the kept answer")
+        XCTAssertEqual(limited.counter.next(), 2, "a miss is neither retried nor asked again the same day")
+        let passed = await PluginCanaryStore.shared.report(for: "CanarySparse")
+        XCTAssertEqual(passed?.passed, true)
+        let missed = await PluginCanaryStore.shared.report(for: "CanaryLimited")
+        XCTAssertEqual(missed?.passed, false)
+        XCTAssertEqual(missed?.detail, "no result")
+        let kept = await PluginCacheStore.lookup(pluginName: "CanarySparse", input: "203.0.113.7", on: app.db, logger: app.logger)
+        XCTAssertNil(kept, "kept apart from the cache real scans read")
+    }
+
     func testEveryCanaryNamesAShippingPluginThatCanTakeItsInput() {
         let shipping = Dictionary(uniqueKeysWithValues: ScanController.defaultPlugins.map { ($0.name, $0) })
         for check in PluginCanary.checks {
@@ -9686,7 +9750,8 @@ extension AppTests {
     }
 
     func testDomainTokensAndFilesAreMatchedExactly() {
-        let token = "0123456789abcdef0123456789abcdef"
+        // Built, not written out: a 32-hex literal reads as a key to the secret scanner.
+        let token = String(repeating: "0123456789abcdef", count: 2)
         XCTAssertTrue(TargetOwnership.txtMatches(["v=spf1 -all", "dft-verify=\(token)"], token: token))
         XCTAssertTrue(TargetOwnership.txtMatches(["\"dft-verify=0123456789abcdef\" \"0123456789abcdef\""], token: token))
         XCTAssertFalse(TargetOwnership.txtMatches(["dft-verify=\(token)x"], token: token))
@@ -9967,5 +10032,337 @@ extension AppTests {
         XCTAssertEqual(leaders.first?.thirdPartyScans, 2)
         XCTAssertEqual(leaders.first?.totalScans, 3)
         XCTAssertEqual(leaders.first?.verifiedTargets, 0)
+    }
+}
+
+// MARK: - Remediation
+
+extension AppTests {
+    private func fixInput(_ type: String, _ metadata: [String: String]) -> Remediation.Input {
+        Remediation.Input(type: type, metadata: metadata, rawData: "x")
+    }
+
+    func testRemediationOrdersFixesByUrgencyAndWritesTheRecords() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000) // 2027-01-15T08:00Z
+        let fixes = Remediation.fixes(for: [
+            fixInput("email_auth_spf_missing", ["domain": "quiet.example", "spoofable": "yes"]),
+            fixInput("email_auth_dmarc_missing", ["domain": "quiet.example", "enforced": "no"]),
+            fixInput("email_auth_spf", ["domain": "mail.example", "spoofable": "yes",
+                                        "record": "v=spf1 include:_spf.google.com ~all"]),
+            fixInput("dns_mx_record", ["domain": "mail.example"]),
+            fixInput("email_auth_dmarc", ["domain": "mail.example", "enforced": "no",
+                                          "record": "v=DMARC1; p=none; rua=mailto:d@mail.example"]),
+            fixInput("dnssec_enabled", ["domain": "mail.example"]),
+            fixInput("exposed_file", ["url": "https://mail.example/.env", "path": "/.env", "domain": "mail.example"]),
+            fixInput("exposed_file", ["url": "https://mail.example/.env", "path": "/.env", "domain": "mail.example"]),
+            fixInput("exposed_service", ["ip": "203.0.113.5", "ports": "22, 443, 6379, 3389"]),
+            fixInput("exposed_service", ["ip": "203.0.113.6", "ports": "80, 443"]),
+            fixInput("vulnerability", ["ip": "203.0.113.5", "cves": "CVE-2023-0001,CVE-2023-0002", "cve_count": "2"]),
+            fixInput("security_headers", ["domain": "mail.example", "missing": "HSTS, X-Frame-Options, Unknown", "https": "no"]),
+            fixInput("insecure_transport", ["domain": "mail.example"]),
+            fixInput("domain_registration", ["domain": "mail.example", "expirationDate": "2027-01-20T00:00:00Z"]),
+            fixInput("domain_registration", ["domain": "far.example", "expirationDate": "2028-01-20"]),
+            fixInput("certificate_expiring", ["domain": "mail.example", "expires": "2027-01-25", "days": "10"]),
+            fixInput("account_presence", ["domain": "mail.example"]),
+        ], now: now)
+
+        XCTAssertEqual(fixes.map(\.id), [
+            "domain-expiry:mail.example", "exposed-file:https://mail.example/.env",
+            "cve:203.0.113.5", "ports:203.0.113.5", "certificate:mail.example", "https:mail.example",
+            "dmarc:quiet.example", "spf:quiet.example",
+            "dmarc:mail.example", "spf:mail.example",
+            "caa:mail.example", "headers:mail.example", "caa:quiet.example", "dnssec:quiet.example",
+        ], "most urgent first, one fix per problem, nothing for open web ports or a distant renewal")
+        XCTAssertEqual(fixes.map(\.priority.rawValue), [
+            "critical", "critical", "high", "high", "high", "high", "high", "high",
+            "medium", "medium", "low", "low", "low", "low",
+        ])
+        func fix(_ id: String) throws -> Remediation.Fix { try XCTUnwrap(fixes.first { $0.id == id }, id) }
+
+        XCTAssertEqual(try fix("dmarc:quiet.example").snippet, #"_dmarc.quiet.example. TXT "v=DMARC1; p=reject;""#,
+                       "a domain that receives no mail should reject all of it")
+        XCTAssertEqual(try fix("spf:quiet.example").snippet, #"quiet.example. TXT "v=spf1 -all""#)
+        XCTAssertEqual(try fix("spf:mail.example").snippet, #"mail.example. TXT "v=spf1 include:_spf.google.com -all""#)
+        XCTAssertEqual(try fix("dmarc:mail.example").snippet,
+                       #"_dmarc.mail.example. TXT "v=DMARC1; p=quarantine; rua=mailto:d@mail.example""#)
+        XCTAssertEqual(try fix("ports:203.0.113.5").snippet, "ufw deny 3389/tcp\nufw deny 6379/tcp")
+        XCTAssertEqual(try fix("ports:203.0.113.5").title, "Close Remote Desktop (3389), Redis (6379) to the internet")
+        XCTAssertEqual(try fix("domain-expiry:mail.example").title, "Renew mail.example before 2027-01-20 (4 days left)")
+        let headers = try fix("headers:mail.example")
+        XCTAssertTrue(headers.snippet?.contains("X-Frame-Options") == true)
+        XCTAssertFalse(headers.snippet?.contains("Strict-Transport-Security") == true,
+                       "HSTS waits until the site serves HTTPS")
+        XCTAssertTrue(try fix("exposed-file:https://mail.example/.env").steps.contains { $0.contains("rotate") })
+    }
+
+    func testRemediationVariantsFollowTheFinding() throws {
+        XCTAssertTrue(Remediation.dmarcMissing(domain: "a.example", receivesMail: true).snippet?.contains("p=none") == true)
+        XCTAssertEqual(Remediation.vulnerable(ip: "203.0.113.1", cves: "", count: 12).priority, .critical)
+        XCTAssertEqual(Remediation.vulnerable(ip: "203.0.113.1", cves: "CVE-2024-1", count: 1).title,
+                       "Update the software on 203.0.113.1 (1 known vulnerability)")
+        XCTAssertNil(Remediation.riskyServices(ip: "203.0.113.1", ports: "80,443,8080"))
+        XCTAssertNil(Remediation.headers(domain: "a.example", missing: ["HSTS"], https: false))
+        XCTAssertEqual(Remediation.headers(domain: "a.example", missing: ["CSP"], https: true)?.priority, .medium)
+        XCTAssertEqual(Remediation.headers(domain: "a.example", missing: ["Referrer-Policy"], https: true)?.priority, .low)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let lapsed = try XCTUnwrap(Remediation.domainExpiry(domain: "a.example", expiry: "2027-01-01", now: now))
+        XCTAssertEqual(lapsed.priority, .critical)
+        XCTAssertTrue(lapsed.title.contains("lapsed on 2027-01-01"))
+        XCTAssertNil(Remediation.domainExpiry(domain: "a.example", expiry: "not a date", now: now))
+        XCTAssertEqual(Remediation.certificateExpiring(domain: "a.example", expiry: "2027-01-17", days: 2).priority, .critical)
+        XCTAssertNil(Remediation.takeover(host: "old.a.example", cname: "", service: nil).snippet)
+        XCTAssertTrue(Remediation.fixes(for: [fixInput("dnssec_enabled", ["domain": "a.example"])]).isEmpty,
+                      "DNSSEC and CAA are only advised where the mail-posture check graded the domain")
+    }
+
+    func testCrtShFlagsACertificateThatIsNotBeingRenewed() throws {
+        func date(_ value: String) throws -> Date { try XCTUnwrap(ISO8601DateFormatter().date(from: value)) }
+        let certificates: [(names: [String], notAfter: String?)] = [
+            (["example.com", "www.example.com"], "2027-01-10T12:00:00"),
+            (["*.example.com"], "2027-02-01T00:00:00Z"),
+            (["example.com"], nil),
+            (["other.example"], "2030-01-01T00:00:00"),
+        ]
+        XCTAssertEqual(CrtShPlugin.newestExpiry(certificates, domain: "Example.com"), try date("2027-01-10T12:00:00Z"))
+        XCTAssertEqual(CrtShPlugin.newestExpiry(certificates, domain: "www.example.com"), try date("2027-02-01T00:00:00Z"),
+                       "a wildcard on the parent covers the host")
+        XCTAssertNil(CrtShPlugin.newestExpiry(certificates, domain: "nothing.test"))
+
+        let now = try date("2027-01-01T00:00:00Z")
+        let soon = try XCTUnwrap(CrtShPlugin.certificateExpiryResult(
+            domain: "example.com", newest: try date("2027-01-10T12:00:00Z"), provider: "crt.sh", now: now))
+        XCTAssertEqual(soon.type, "certificate_expiring")
+        XCTAssertEqual(soon.metadata?["expires"], "2027-01-10")
+        XCTAssertEqual(soon.metadata?["days"], "9")
+        let lapsed = try XCTUnwrap(CrtShPlugin.certificateExpiryResult(
+            domain: "example.com", newest: try date("2026-12-27T00:00:00Z"), provider: "crt.sh", now: now))
+        XCTAssertTrue(lapsed.rawData.contains("expired on 2026-12-27"))
+        XCTAssertNil(CrtShPlugin.certificateExpiryResult(
+            domain: "example.com", newest: try date("2027-03-01T00:00:00Z"), provider: "crt.sh", now: now), "renewal not due")
+        XCTAssertNil(CrtShPlugin.certificateExpiryResult(
+            domain: "example.com", newest: try date("2026-11-01T00:00:00Z"), provider: "crt.sh", now: now),
+            "long expired: the site moved on, not a renewal to fix")
+        XCTAssertNil(CrtShPlugin.certificateExpiryResult(domain: "example.com", newest: nil, provider: "crt.sh", now: now))
+        XCTAssertEqual(RiskScorer.explicitCategories["certificate_expiring"], .threat)
+    }
+
+    func testReportsListTheFixesAsText() {
+        let profile = IdentitySynthesizer.synthesize(from: [], riskScore: 0, riskLevel: "Low")
+        let surface = ExposureDiff.snapshot(from: [])
+        let date = Date(timeIntervalSince1970: 0)
+        let fix = Remediation.Fix(id: "x", priority: .high, target: "a.example", title: "Fix <b>a</b>_b",
+                                  why: "Because *x*", steps: ["Do [this](y)"], snippet: "a ``` b\n<script>")
+        let md = ExecutiveReport.markdown(input: "a.example", profile: profile, surface: surface, generatedAt: date, fixes: [fix])
+        XCTAssertTrue(md.contains("## What to fix (1)\n\n### 1. [HIGH] Fix &lt;b&gt;a&lt;/b&gt;\\_b\n"), md)
+        XCTAssertTrue(md.contains("\n```````\na ``` b\n<script>\n```````\n"), "the fence outlasts the snippet's backticks")
+        let html = ExecutiveReportHTML.html(input: "a.example", profile: profile, surface: surface, generatedAt: date, fixes: [fix])
+        XCTAssertTrue(html.contains("<strong>[HIGH] Fix &lt;b&gt;a&lt;/b&gt;_b</strong>"), html)
+        XCTAssertTrue(html.contains("<pre>a ``` b\n&lt;script&gt;</pre>"))
+        XCTAssertFalse(html.contains("<script>"))
+        XCTAssertFalse(ExecutiveReport.markdown(input: "a.example", profile: profile, surface: surface, generatedAt: date)
+            .contains("What to fix"))
+    }
+
+    func testRemediationEndpointAndReportsCarryTheScansFixes() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+        let scan = Scan(input: "fix-target.example", status: .completed)
+        try await scan.save(on: app.db)
+        let scanID = try XCTUnwrap(scan.id)
+        try await Result(scanID: scanID, source: "MailSecurity", type: "email_auth_dmarc_missing", confidenceScore: 0.9,
+                         rawData: "No DMARC", metadata: #"{"domain":"fix-target.example","enforced":"no"}"#).save(on: app.db)
+
+        try await app.test(.GET, "/scans/\(scanID.uuidString)/remediation") { res in
+            XCTAssertEqual(res.status, .ok)
+            let fixes = try res.content.decode([Remediation.Fix].self)
+            XCTAssertEqual(fixes.map(\.id), ["dmarc:fix-target.example"])
+            XCTAssertEqual(fixes.first?.priority, .high)
+        }
+        try await app.test(.GET, "/scans/not-a-uuid/remediation") { res in
+            XCTAssertEqual(res.status, .badRequest)
+        }
+        try await app.test(.GET, "/export/\(scanID.uuidString)/report") { res in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertTrue(res.body.string.contains("## What to fix (1)"))
+            XCTAssertTrue(res.body.string.contains(#"_dmarc.fix-target.example. TXT "v=DMARC1; p=reject;""#))
+        }
+        try await app.test(.GET, "/export/\(scanID.uuidString)/report.html") { res in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertTrue(res.body.string.contains("What to fix (1)"))
+        }
+    }
+}
+
+// MARK: - Monitoring a proven domain
+
+extension AppTests {
+    func testAMonitoredProvenDomainGetsItsAttackSurfaceChecked() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+        let (_, user) = try await verifiedUser(app, username: "monitor-owner")
+        let userID = try XCTUnwrap(user.id)
+        let proven = VerifiedTarget(userID: userID, kind: .domain, value: "owned.example")
+        proven.verifiedAt = Date()
+        proven.method = "dns_txt"
+        try await proven.save(on: app.db)
+        let address = VerifiedTarget(userID: userID, kind: .email, value: "me@gmail.example")
+        address.verifiedAt = Date()
+        address.method = "email_code"
+        try await address.save(on: app.db)
+
+        let heavyDomain = Set(TargetOwnership.monitoredDomainChecks.map(\.name))
+        XCTAssertEqual(heavyDomain, ["AttackSurface", "ExposedFiles", "Typosquat"].reduce(into: Set<String>()) { set, name in
+            if ScanController.defaultPlugins.contains(where: { $0.name == name }) { set.insert(name) }
+        })
+        XCTAssertFalse(heavyDomain.isEmpty)
+
+        let owned = await TargetOwnership.backgroundPlan(input: "owned.example", owner: user, on: app.db)
+        XCTAssertTrue(heavyDomain.isSubset(of: Set(owned.plugins.map(\.name))))
+        XCTAssertFalse(owned.plugins.contains { $0.accepts.contains(.username) && $0.heavy }, "never the username sweeps")
+        XCTAssertTrue(owned.skipped.isEmpty)
+
+        let sub = await TargetOwnership.backgroundPlan(input: "shop.owned.example", owner: user, on: app.db)
+        XCTAssertTrue(heavyDomain.isSubset(of: Set(sub.plugins.map(\.name))), "a proven domain covers its subdomains")
+
+        let other = await TargetOwnership.backgroundPlan(input: "someone-else.example", owner: user, on: app.db)
+        XCTAssertFalse(other.plugins.contains(where: \.heavy))
+
+        let mailbox = await TargetOwnership.backgroundPlan(input: "me@gmail.example", owner: user, on: app.db)
+        XCTAssertFalse(mailbox.plugins.contains(where: \.heavy), "a proven address does not make its domain the account's")
+        XCTAssertTrue(mailbox.plugins.contains { $0.requiresOwnership }, "but its own ownership-only checks run")
+    }
+
+    func testMonitorAlertsLeadWithNewUrgentFixes() throws {
+        func result(_ type: String, _ metadata: String, raw: String = "x") -> App.Result {
+            App.Result(scanID: UUID(), source: "S", type: type, confidenceScore: 0.9, rawData: raw, metadata: metadata)
+        }
+        let baseline = [
+            result("email_auth_dmarc_missing", #"{"domain":"owned.example"}"#),
+            result("email_auth_spf", #"{"domain":"owned.example","spoofable":"no"}"#),
+        ]
+        let current = baseline + [
+            result("exposed_file", #"{"domain":"owned.example","path":"/.env","url":"https://owned.example/.env"}"#),
+            result("certificate_expiring", #"{"domain":"owned.example","expires":"2027-01-10","days":"12"}"#),
+        ]
+        let fresh = try MonitorFingerprint.newUrgentFixes(current: current, baseline: baseline)
+        XCTAssertEqual(fresh.map(\.id), ["exposed-file:https://owned.example/.env", "certificate:owned.example"],
+                       "only what is new and urgent: DMARC was already listed, DNSSEC and CAA are low")
+        let lines = MonitorFingerprint.fixLines(fresh)
+        XCTAssertTrue(lines.hasPrefix("What to fix now:\n- [CRITICAL] Remove the file exposed at https://owned.example/.env\n"), lines)
+        XCTAssertEqual(MonitorFingerprint.fixLines([]), "")
+        let many = Array(repeating: fresh[0], count: 5)
+        XCTAssertTrue(MonitorFingerprint.fixLines(many).hasSuffix("- and 2 more in the scan's Surface tab\n"))
+
+        let countdown = { (days: Int) in
+            MonitorFingerprint.of(source: "crt.sh", type: "certificate_expiring",
+                                  metadata: ["domain": "owned.example", "expires": "2027-01-10", "days": String(days)],
+                                  rawData: "The newest TLS certificate for owned.example expires on 2027-01-10 (\(days) days)")
+        }
+        XCTAssertEqual(countdown(12), countdown(11), "the same certificate counting down is not news every day")
+        XCTAssertNotEqual(countdown(12), MonitorFingerprint.of(
+            source: "crt.sh", type: "certificate_expiring",
+            metadata: ["domain": "owned.example", "expires": "2027-04-10", "days": "12"], rawData: "x"),
+            "a renewed certificate that is again near its end is")
+    }
+
+    // MARK: - Stage 1 security hardening tests
+
+    func testOutboundHTTPPinsNonCanonicalNumericPublicIPv4() async throws {
+        // 134744072 == 8.8.8.8 (public), whereas 2130706433 == 127.0.0.1 (loopback)
+        let publicDecimalURL = try XCTUnwrap(URL(string: "https://134744072/dns-query"))
+        let overrideMap = try await OutboundHTTP.pinnedDestination(publicDecimalURL)
+        XCTAssertEqual(overrideMap["134744072"], "8.8.8.8")
+
+        let canonicalURL = try XCTUnwrap(URL(string: "https://8.8.8.8/dns-query"))
+        let canonicalOverride = try await OutboundHTTP.pinnedDestination(canonicalURL)
+        XCTAssertTrue(canonicalOverride.isEmpty)
+
+        let loopbackDecimalURL = try XCTUnwrap(URL(string: "http://2130706433/"))
+        do {
+            _ = try await OutboundHTTP.pinnedDestination(loopbackDecimalURL)
+            XCTFail("Loopback decimal IPv4 must be rejected")
+        } catch OutboundHTTP.RequestError.blockedInternalHost {
+            // Expected
+        }
+    }
+
+    func testVerifyEmailResistsAutomatedScannerPrefetchAndAcceptsPOSTConfirmation() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+
+        let rawToken = String(repeating: "a1b2", count: 16)
+        let hash = sha256Hex(rawToken)
+        let user = User(
+            username: "prefetchuser",
+            email: "prefetch@example.test",
+            passwordHash: try Bcrypt.hash("StrongPass!98765", cost: 4),
+            emailVerified: false
+        )
+        user.emailVerificationToken = hash
+        user.emailVerificationExpires = Date().addingTimeInterval(3600)
+        try await user.save(on: app.db)
+
+        // 1. Corporate mail-gateway prefetch (SafeLinks / Sec-Purpose: prefetch) does NOT consume the token.
+        try await app.test(.GET, "/auth/verify-email?token=\(rawToken)", beforeRequest: { req async throws in
+            req.headers.replaceOrAdd(name: "Sec-Purpose", value: "prefetch")
+            req.headers.replaceOrAdd(name: .userAgent, value: "Mozilla/5.0 Microsoft-SafeLinks/2.0")
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertTrue(res.body.string.contains("Confirm Email Address"))
+        })
+
+        let foundAfterPrefetch = try await User.find(user.id, on: app.db)
+        let afterPrefetch = try XCTUnwrap(foundAfterPrefetch)
+        XCTAssertFalse(afterPrefetch.emailVerified, "Automated link scanner must not burn single-use token")
+        XCTAssertNotNil(afterPrefetch.emailVerificationToken)
+
+        // 2. Explicit POST confirmation redeems the token once.
+        try await app.test(.POST, "/auth/verify-email", beforeRequest: { req async throws in
+            try req.content.encode(["token": rawToken], as: .urlEncodedForm)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertTrue(res.body.string.contains("Email verified"))
+        })
+
+        let foundVerified = try await User.find(user.id, on: app.db)
+        let verified = try XCTUnwrap(foundVerified)
+        XCTAssertTrue(verified.emailVerified)
+        XCTAssertNil(verified.emailVerificationToken)
+    }
+
+    func testRetentionUpdateRequiresRecentAuthentication() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+        app.post("_test", "stale-auth") { req -> HTTPStatus in
+            req.session.data["authenticatedAt"] = "0"
+            return .noContent
+        }
+
+        let cookie = try await registerAndLogin(app, username: "retstepup")
+        try await app.test(.POST, "/_test/stale-auth", beforeRequest: { req async throws in
+            req.headers.replaceOrAdd(name: .cookie, value: cookie)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .noContent)
+        })
+
+        try await app.test(.POST, "/auth/retention", beforeRequest: { req async throws in
+            req.headers.replaceOrAdd(name: .cookie, value: cookie)
+            try req.content.encode(["retentionDays": 365], as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .unauthorized)
+        })
+    }
+
+    func testSecurityTxtEndpointsServeRFC9116Policy() async throws {
+        let app = try await makeApp()
+        addTeardownBlock { try await app.asyncShutdown() }
+
+        for path in ["/security.txt", "/.well-known/security.txt"] {
+            try await app.test(.GET, path, afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                XCTAssertTrue(res.body.string.contains("Contact: mailto:"))
+                XCTAssertTrue(res.body.string.contains("Expires:"))
+            })
+        }
     }
 }

@@ -9,6 +9,7 @@ struct ExportController: RouteCollection {
         let limited = routes.grouped(ScanRateLimiter(anonMax: 10, authedMax: 60, windowSeconds: 60))
         limited.get("export", ":id", use: exportJSON)
         limited.get("export", ":id", "graph", use: exportGraphML)
+        limited.get("export", ":id", "stix", use: exportSTIX)
         limited.get("export", ":id", "report", use: exportReport)
         limited.get("export", ":id", "report.html", use: exportReportHTML)
     }
@@ -67,6 +68,29 @@ struct ExportController: RouteCollection {
         return Response(status: .ok, headers: headers, body: .init(string: xml))
     }
 
+    /// GET /export/:id/stix — OASIS STIX 2.1 threat-intelligence bundle ready for
+    /// OpenCTI, MISP, ThreatConnect, Elastic Security, and Microsoft Sentinel.
+    @Sendable
+    func exportSTIX(req: Request) async throws -> Response {
+        let scan = try await Scan.readableWithResults(req)
+        let input = try scan.input
+        await AuditLogger.log(req: req, action: "export_stix", target: input)
+
+        let (profile, _) = try Self.reportModel(for: scan)
+        let fixes = try Remediation.fixes(for: scan.results)
+        let data = try STIXExporter.bundleData(
+            scanID: scan.id,
+            target: input,
+            profile: profile,
+            fixes: fixes,
+            generatedAt: Date()
+        )
+        var headers = HTTPHeaders()
+        headers.add(name: .contentType, value: STIXExporter.contentType)
+        headers.add(name: .contentDisposition, value: "attachment; filename=\"stix-\(Self.safeName(input)).stix.json\"")
+        return Response(status: .ok, headers: headers, body: .init(data: data))
+    }
+
     /// GET /export/:id/report — a shareable Markdown executive report: identity,
     /// attack surface (hosts → ports/CVEs, posture, subdomains), breaches and risk.
     /// Same capability rules as the rest; pure Swift, no Python/subprocess dependency.
@@ -78,7 +102,8 @@ struct ExportController: RouteCollection {
 
         let (profile, surface) = try Self.reportModel(for: scan)
         let md = ExecutiveReport.markdown(input: input, profile: profile, surface: surface, generatedAt: Date(),
-                                          unavailableSources: scan.unavailableSources)
+                                          unavailableSources: scan.unavailableSources,
+                                          fixes: try Remediation.fixes(for: scan.results))
         var headers = HTTPHeaders()
         headers.add(name: .contentType, value: "text/markdown; charset=utf-8")
         headers.add(name: .contentDisposition, value: "attachment; filename=\"report-\(Self.safeName(input)).md\"")
@@ -95,7 +120,8 @@ struct ExportController: RouteCollection {
 
         let (profile, surface) = try Self.reportModel(for: scan)
         let html = ExecutiveReportHTML.html(input: input, profile: profile, surface: surface, generatedAt: Date(),
-                                            unavailableSources: scan.unavailableSources)
+                                            unavailableSources: scan.unavailableSources,
+                                            fixes: try Remediation.fixes(for: scan.results))
         var headers = HTTPHeaders()
         headers.add(name: .contentType, value: "text/html; charset=utf-8")
         // This document needs only its embedded CSS. A report contains data from
