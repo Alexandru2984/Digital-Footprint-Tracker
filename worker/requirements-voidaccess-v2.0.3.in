@@ -10,7 +10,7 @@ alembic==1.20.1
 beautifulsoup4==4.15.0
 click==8.5.1
 feedparser==6.0.14
-filelock==4.3.3
+filelock==4.5.0
 langdetect==1.0.9
 lxml_html_clean>=0.4.7
 networkx==3.7
@@ -20,7 +20,7 @@ python-dotenv==1.2.4
 python-socks[asyncio]==3.2.2
 requests==2.34.2
 rich==15.0.0
-spacy==3.8.18
+spacy==3.8.21
 sqlalchemy[asyncio]==2.1.10
 tldextract==5.4.0
 trafilatura==2.4.0
@@ -29,6 +29,6 @@ urllib3==2.8.0
 
 # Build tooling is installed inside the isolated venv and pinned as part of
 # the same hash-locked supply-chain boundary.
-pip==26.3
+pip==26.3.1
 setuptools==84.2.1
 wheel==0.48.0
