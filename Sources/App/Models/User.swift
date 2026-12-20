@@ -30,6 +30,33 @@ final class User: Model {
         webhookURLCipher = encryptOptional(newValue, field: .userWebhookURL)
     }
 
+    /// HMAC-SHA256 signing secret for outbound generic webhooks (encrypted at rest).
+    @OptionalField(key: "webhook_signing_secret")
+    var webhookSigningSecretCipher: String?
+    var webhookSigningSecret: String? {
+        get throws {
+            try decryptOptional(webhookSigningSecretCipher, field: .userWebhookSigningSecret)
+        }
+    }
+    func setWebhookSigningSecret(_ newValue: String?) {
+        webhookSigningSecretCipher = encryptOptional(newValue, field: .userWebhookSigningSecret)
+    }
+
+    /// Previous HMAC signing secret retained during a 24h rotation grace window.
+    @OptionalField(key: "webhook_previous_secret")
+    var webhookPreviousSecretCipher: String?
+    var webhookPreviousSecret: String? {
+        get throws {
+            try decryptOptional(webhookPreviousSecretCipher, field: .userWebhookPreviousSecret)
+        }
+    }
+    func setWebhookPreviousSecret(_ newValue: String?) {
+        webhookPreviousSecretCipher = encryptOptional(newValue, field: .userWebhookPreviousSecret)
+    }
+
+    @OptionalField(key: "webhook_previous_secret_expires_at")
+    var webhookPreviousSecretExpiresAt: Date?
+
     @OptionalField(key: "retention_days")
     var retentionDays: Int?
 
@@ -185,6 +212,8 @@ extension User {
         let createdAt: Date?
         // Webhook URL: masked to avoid leaking the full URL (may contain secrets/tokens)
         let webhookURL: String?
+        let webhookSigningConfigured: Bool
+        let webhookSigningGraceUntil: Double?
         // Boolean flags so the UI can show "configured" without leaking credentials
         let discordConfigured: Bool
         let telegramConfigured: Bool
@@ -199,10 +228,17 @@ extension User {
 
     func toPublic() throws -> Public {
         let webhookURL = try webhookURL
+        let webhookSigningSecret = try webhookSigningSecret
         let discordWebhookURL = try discordWebhookURL
         let telegramBotToken = try telegramBotToken
         let slackWebhookURL = try slackWebhookURL
         let telegramChatID = try telegramChatID
+        let graceUntil: Double?
+        if let exp = webhookPreviousSecretExpiresAt, exp > Date(), webhookPreviousSecretCipher != nil {
+            graceUntil = exp.timeIntervalSince1970
+        } else {
+            graceUntil = nil
+        }
         let remainingCodes: Int?
         if totpEnabled {
             if let raw = totpRecoveryCodes,
@@ -223,6 +259,8 @@ extension User {
             retentionDays: retentionDays,
             createdAt: createdAt,
             webhookURL: webhookURL.map { maskSecret($0) },
+            webhookSigningConfigured: webhookSigningSecret != nil,
+            webhookSigningGraceUntil: graceUntil,
             discordConfigured: discordWebhookURL != nil,
             telegramConfigured: telegramBotToken != nil,
             slackConfigured: slackWebhookURL != nil,

@@ -2964,10 +2964,11 @@
                     }
                     // Show scheduled-scan option in search form.
                     document.getElementById('repeat-section').classList.remove('hidden');
-                    // Pre-fill webhook URL in settings.
+                    // Pre-fill webhook URL & signing status in settings.
                     if (currentUser.webhookURL) {
                         document.getElementById('webhook-url-input').value = currentUser.webhookURL;
                     }
+                    refreshWebhookSigningUI();
                     // Load user tags.
                     loadUserTags();
                     // Start notification polling.
@@ -3555,6 +3556,113 @@
             setTimeout(() => msg.classList.add('hidden'), 3000);
         });
 
+        function refreshWebhookSigningUI() {
+            const statusEl = document.getElementById('webhook-signing-status');
+            const revokeBtn = document.getElementById('revoke-webhook-secret-btn');
+            if (!statusEl || !currentUser) return;
+            if (currentUser.webhookSigningConfigured) {
+                let text = 'HMAC-SHA256 signing: active';
+                if (currentUser.webhookSigningGraceUntil) {
+                    const until = new Date(currentUser.webhookSigningGraceUntil * 1000).toLocaleString();
+                    text += ' (previous key grace until ' + until + ')';
+                }
+                statusEl.textContent = text;
+                statusEl.className = 'text-[10px] text-green-400';
+                if (revokeBtn) revokeBtn.classList.remove('hidden');
+            } else {
+                statusEl.textContent = 'HMAC-SHA256 signing: not configured';
+                statusEl.className = 'text-[10px] text-slate-400';
+                if (revokeBtn) revokeBtn.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('rotate-webhook-secret-btn')?.addEventListener('click', async () => {
+            const msg = document.getElementById('webhook-secret-msg');
+            const banner = document.getElementById('webhook-secret-created-banner');
+            const valueEl = document.getElementById('webhook-secret-created-value');
+            try {
+                const res = await fetchWithStepUp('/api/auth/webhook/secret/rotate', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    if (msg) {
+                        msg.textContent = err.reason || 'Failed to generate signing secret.';
+                        msg.className = 'text-[10px] mt-1 text-red-400';
+                        msg.classList.remove('hidden');
+                    }
+                    return;
+                }
+                const data = await res.json();
+                if (currentUser) {
+                    currentUser.webhookSigningConfigured = true;
+                    currentUser.webhookSigningGraceUntil = data.graceUntil || null;
+                    refreshWebhookSigningUI();
+                }
+                if (valueEl && banner) {
+                    valueEl.textContent = data.secret;
+                    banner.classList.remove('hidden');
+                }
+                if (msg) {
+                    msg.textContent = data.graceUntil
+                        ? 'Secret rotated. Previous secret remains accepted for 24 hours.'
+                        : 'Webhook signing secret generated.';
+                    msg.className = 'text-[10px] mt-1 text-green-400';
+                    msg.classList.remove('hidden');
+                }
+            } catch {
+                if (msg) {
+                    msg.textContent = 'Network error while rotating signing secret.';
+                    msg.className = 'text-[10px] mt-1 text-red-400';
+                    msg.classList.remove('hidden');
+                }
+            }
+        });
+
+        document.getElementById('webhook-secret-copy-btn')?.addEventListener('click', async () => {
+            const val = document.getElementById('webhook-secret-created-value')?.textContent || '';
+            if (!val) return;
+            try {
+                await navigator.clipboard.writeText(val);
+                const btn = document.getElementById('webhook-secret-copy-btn');
+                if (btn) {
+                    btn.textContent = 'Copied';
+                    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+                }
+            } catch {}
+        });
+
+        document.getElementById('webhook-secret-dismiss-btn')?.addEventListener('click', () => {
+            const banner = document.getElementById('webhook-secret-created-banner');
+            const val = document.getElementById('webhook-secret-created-value');
+            if (val) val.textContent = '';
+            if (banner) banner.classList.add('hidden');
+        });
+
+        document.getElementById('revoke-webhook-secret-btn')?.addEventListener('click', async () => {
+            const msg = document.getElementById('webhook-secret-msg');
+            try {
+                const res = await fetchWithStepUp('/api/auth/webhook/secret', {
+                    method: 'DELETE',
+                    credentials: 'include'
+                });
+                if (res.ok) {
+                    if (currentUser) {
+                        currentUser.webhookSigningConfigured = false;
+                        currentUser.webhookSigningGraceUntil = null;
+                        refreshWebhookSigningUI();
+                    }
+                    document.getElementById('webhook-secret-created-banner')?.classList.add('hidden');
+                    if (msg) {
+                        msg.textContent = 'Webhook signing secret revoked.';
+                        msg.className = 'text-[10px] mt-1 text-slate-400';
+                        msg.classList.remove('hidden');
+                    }
+                }
+            } catch {}
+        });
+
         // ─── D3: NOTIFICATION CHANNEL SETTINGS ───────────────────────────────────
         document.getElementById('save-notification-settings-btn').addEventListener('click', async () => {
             const btn = document.getElementById('save-notification-settings-btn');
@@ -4018,26 +4126,51 @@
         }
 
         // ─── SCHEDULED SCANS ──────────────────────────────────────────────────────
+        function summarizeAlertPolicy(policy) {
+            if (!policy) return 'Any new';
+            const parts = [];
+            if (policy.minRiskScore != null) parts.push('Risk ≥ ' + policy.minRiskScore);
+            if (policy.alertOnAnyNew) {
+                parts.push('Any new');
+            } else {
+                if (policy.alertOnNewPort) parts.push('Ports');
+                if (policy.alertOnNewCVE) parts.push('CVEs');
+                if (policy.alertOnNewBreach) parts.push('Breaches');
+            }
+            return parts.length ? parts.join(' · ') : 'Urgent fixes';
+        }
+
         async function loadScheduledScans() {
             const el = document.getElementById('scheduled-scans-list');
             if (!el || !currentUser) return;
-            el.innerHTML = '<span class="text-slate-600">Loading…</span>';
+            el.textContent = 'Loading…';
             try {
                 const res = await fetch('/api/scheduled-scans', { credentials: 'include' });
                 if (!res.ok) { el.textContent = 'Failed to load.'; return; }
                 const items = await res.json();
                 if (!items.length) { el.textContent = 'No scheduled scans.'; return; }
-                el.innerHTML = '';
+                el.textContent = '';
                 items.forEach(ss => {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'bg-dark-900 rounded px-2 py-1.5 border border-dark-700 text-[10px] flex flex-col gap-1.5';
+
                     const row = document.createElement('div');
-                    row.className = 'flex items-center gap-2 bg-dark-900 rounded px-2 py-1 border border-dark-700 text-[10px]';
+                    row.className = 'flex flex-wrap items-center gap-2';
                     const input = document.createElement('span');
                     input.className = 'font-mono text-slate-300 flex-grow truncate';
                     input.textContent = ss.input;
                     const intv = document.createElement('span');
                     intv.className = 'text-slate-500';
                     intv.textContent = ss.interval;
+                    const policyBadge = document.createElement('span');
+                    policyBadge.className = 'text-[9px] px-1.5 py-0.5 rounded bg-dark-800 border border-dark-700 text-slate-400';
+                    policyBadge.textContent = summarizeAlertPolicy(ss.alertPolicy);
+                    const policyBtn = document.createElement('button');
+                    policyBtn.type = 'button';
+                    policyBtn.className = 'text-brand-400 hover:text-brand-300';
+                    policyBtn.textContent = 'Policy';
                     const toggle = document.createElement('button');
+                    toggle.type = 'button';
                     toggle.className = ss.isActive ? 'text-green-400 hover:text-yellow-400' : 'text-slate-600 hover:text-green-400';
                     toggle.textContent = ss.isActive ? '● ON' : '○ OFF';
                     toggle.addEventListener('click', async () => {
@@ -4045,17 +4178,78 @@
                         loadScheduledScans();
                     });
                     const del = document.createElement('button');
+                    del.type = 'button';
                     del.className = 'text-slate-600 hover:text-red-400';
+                    del.setAttribute('aria-label', 'Delete scheduled scan');
                     del.textContent = '✕';
                     del.addEventListener('click', async () => {
                         await fetch('/api/scheduled-scans/' + encodeURIComponent(ss.id), { method: 'DELETE', credentials: 'include' });
                         loadScheduledScans();
                     });
-                    row.appendChild(input);
-                    row.appendChild(intv);
-                    row.appendChild(toggle);
-                    row.appendChild(del);
-                    el.appendChild(row);
+                    row.append(input, intv, policyBadge, policyBtn, toggle, del);
+                    wrap.appendChild(row);
+
+                    const editor = document.createElement('div');
+                    editor.className = 'hidden pt-1.5 border-t border-dark-700/70 flex flex-wrap items-center gap-2 text-[10px] text-slate-300';
+                    const pol = ss.alertPolicy || { minRiskScore: null, alertOnNewPort: true, alertOnNewCVE: true, alertOnNewBreach: true, alertOnAnyNew: true };
+
+                    const minLabel = document.createElement('label');
+                    minLabel.className = 'flex items-center gap-1';
+                    minLabel.textContent = 'Min risk:';
+                    const minInput = document.createElement('input');
+                    minInput.type = 'number';
+                    minInput.min = '0';
+                    minInput.max = '100';
+                    minInput.placeholder = 'off';
+                    minInput.value = pol.minRiskScore != null ? String(pol.minRiskScore) : '';
+                    minInput.className = 'w-14 bg-dark-800 border border-dark-700 rounded px-1.5 py-0.5 text-slate-200';
+                    minLabel.appendChild(minInput);
+
+                    function makeCheck(labelText, checked) {
+                        const lbl = document.createElement('label');
+                        lbl.className = 'flex items-center gap-1 cursor-pointer';
+                        const cb = document.createElement('input');
+                        cb.type = 'checkbox';
+                        cb.checked = !!checked;
+                        cb.className = 'accent-brand-500';
+                        lbl.append(cb, document.createTextNode(labelText));
+                        return { lbl, cb };
+                    }
+                    const anyNew = makeCheck('Any new', pol.alertOnAnyNew);
+                    const ports = makeCheck('Ports', pol.alertOnNewPort);
+                    const cves = makeCheck('CVEs', pol.alertOnNewCVE);
+                    const breaches = makeCheck('Breaches', pol.alertOnNewBreach);
+
+                    const saveBtn = document.createElement('button');
+                    saveBtn.type = 'button';
+                    saveBtn.className = 'px-2 py-0.5 bg-brand-600 hover:bg-brand-500 text-white rounded';
+                    saveBtn.textContent = 'Save policy';
+                    saveBtn.addEventListener('click', async () => {
+                        const rawMin = minInput.value.trim();
+                        const patch = {
+                            alertOnAnyNew: anyNew.cb.checked,
+                            alertOnNewPort: ports.cb.checked,
+                            alertOnNewCVE: cves.cb.checked,
+                            alertOnNewBreach: breaches.cb.checked
+                        };
+                        if (rawMin === '') {
+                            patch.clearMinRiskScore = true;
+                        } else {
+                            patch.minRiskScore = Math.max(0, Math.min(100, parseInt(rawMin, 10) || 0));
+                        }
+                        const r = await fetch('/api/scheduled-scans/' + encodeURIComponent(ss.id), {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            credentials: 'include',
+                            body: JSON.stringify({ alertPolicy: patch })
+                        });
+                        if (r.ok) loadScheduledScans();
+                    });
+
+                    editor.append(minLabel, anyNew.lbl, ports.lbl, cves.lbl, breaches.lbl, saveBtn);
+                    policyBtn.addEventListener('click', () => editor.classList.toggle('hidden'));
+                    wrap.appendChild(editor);
+                    el.appendChild(wrap);
                 });
             } catch { el.textContent = 'Error loading.'; }
         }

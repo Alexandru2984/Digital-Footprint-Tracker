@@ -32,6 +32,8 @@ enum FieldCrypto {
         case auditIP = "audit_logs.ip"
         case tagName = "tags.name"
         case userWebhookURL = "users.webhook_url"
+        case userWebhookSigningSecret = "users.webhook_signing_secret"
+        case userWebhookPreviousSecret = "users.webhook_previous_secret"
         case userDiscordWebhookURL = "users.discord_webhook_url"
         case userTelegramBotToken = "users.telegram_bot_token"
         case userTelegramChatID = "users.telegram_chat_id"

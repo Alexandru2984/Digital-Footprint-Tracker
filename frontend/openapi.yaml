@@ -2407,6 +2407,24 @@ paths:
         '400': { description: Invalid or private/internal webhook URL }
         '401': { description: Recent authentication required }
 
+  /auth/webhook/secret/rotate:
+    post:
+      summary: Generate or rotate HMAC-SHA256 webhook signing secret (24h grace window)
+      tags: [Auth]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: One-time signing secret and grace expiry timestamp }
+        '401': { description: Recent authentication required }
+
+  /auth/webhook/secret:
+    delete:
+      summary: Revoke configured webhook HMAC-SHA256 signing secrets
+      tags: [Auth]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '204': { description: Signing secrets cleared }
+        '401': { description: Recent authentication required }
+
   /auth/retention:
     post:
       summary: Configure automatic scan data retention window
@@ -2520,6 +2538,33 @@ paths:
         '204': { description: Tag detached }
 
   /scheduled-scans/{id}:
+    patch:
+      summary: Update recurring scan interval or alert policy thresholds
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                interval: { type: string, enum: [daily, weekly] }
+                alertPolicy:
+                  type: object
+                  properties:
+                    minRiskScore: { type: integer, minimum: 0, maximum: 100, nullable: true }
+                    clearMinRiskScore: { type: boolean }
+                    alertOnNewPort: { type: boolean }
+                    alertOnNewCVE: { type: boolean }
+                    alertOnNewBreach: { type: boolean }
+                    alertOnAnyNew: { type: boolean }
+      responses:
+        '200': { description: Updated scheduled scan }
+        '400': { description: Invalid interval or alert policy }
+        '404': { description: Scheduled scan not found }
     delete:
       summary: Delete a recurring scheduled scan
       tags: [User]

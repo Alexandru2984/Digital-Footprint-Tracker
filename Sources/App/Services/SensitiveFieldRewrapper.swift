@@ -576,12 +576,16 @@ private extension SensitiveFieldRewrapper {
         for row in rows {
             do {
                 let webhookURL = try row.webhookURL
+                let webhookSigningSecret = try row.webhookSigningSecret
+                let webhookPreviousSecret = try row.webhookPreviousSecret
                 let discordWebhookURL = try row.discordWebhookURL
                 let telegramBotToken = try row.telegramBotToken
                 let telegramChatID = try row.telegramChatID
                 let slackWebhookURL = try row.slackWebhookURL
                 let totpSecret = try row.totpSecret
                 row.setWebhookURL(webhookURL)
+                row.setWebhookSigningSecret(webhookSigningSecret)
+                row.setWebhookPreviousSecret(webhookPreviousSecret)
                 row.setDiscordWebhookURL(discordWebhookURL)
                 row.setTelegramBotToken(telegramBotToken)
                 row.setTelegramChatID(telegramChatID)
@@ -669,6 +673,8 @@ private extension SensitiveFieldRewrapper {
             let rows = try await userBatch(after: cursor, limit: limit, on: database)
             for row in rows {
                 try verifyOptional(row.webhookURLCipher, field: .userWebhookURL, phase: phase, id: row.id)
+                try verifyOptional(row.webhookSigningSecretCipher, field: .userWebhookSigningSecret, phase: phase, id: row.id)
+                try verifyOptional(row.webhookPreviousSecretCipher, field: .userWebhookPreviousSecret, phase: phase, id: row.id)
                 try verifyOptional(row.discordWebhookURLCipher, field: .userDiscordWebhookURL, phase: phase, id: row.id)
                 try verifyOptional(row.telegramBotTokenCipher, field: .userTelegramBotToken, phase: phase, id: row.id)
                 try verifyOptional(row.telegramChatIDCipher, field: .userTelegramChatID, phase: phase, id: row.id)

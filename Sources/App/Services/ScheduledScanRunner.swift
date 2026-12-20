@@ -106,6 +106,7 @@ func runDueScheduledScansOnce(app: Application) async {
 
         // Detach so we can keep dispatching other due scans without waiting
         // for plugin execution to finish.
+        let policy = ss.alertPolicy
         Task {
             await finishScheduledScan(
                 scanID: scanID,
@@ -113,6 +114,7 @@ func runDueScheduledScansOnce(app: Application) async {
                 plugins: plan.plugins,
                 userID: userID,
                 scheduleID: scheduleID,
+                policy: policy,
                 app: app
             )
         }
@@ -125,6 +127,7 @@ private func finishScheduledScan(
     plugins: [any FootprintPlugin],
     userID: UUID,
     scheduleID: String,
+    policy: ScheduledScan.AlertPolicy = .default,
     app: Application
 ) async {
     let db = app.db
@@ -182,7 +185,18 @@ private func finishScheduledScan(
             )
             let exposureLine = exposureDelta.hasExposureChange ? exposureDelta.headline : ""
             let newFixes = try MonitorFingerprint.newUrgentFixes(current: allResults, baseline: baselineResults)
-            if !newResults.isEmpty {
+            let risk = try RiskScorer.compute(results: allResults)
+            let newBreachesCount = newResults.filter { RiskScorer.category(for: $0.type) == .breach }.count
+            let newPortsCount = exposureDelta.newPorts.reduce(0) { $0 + $1.ports.count }
+            let shouldAlert = policy.shouldAlert(
+                riskScore: risk.value,
+                newResultsCount: newResults.count,
+                newPortsCount: newPortsCount,
+                newCVEsCount: exposureDelta.newCVEs.count,
+                newBreachesCount: newBreachesCount,
+                newUrgentFixesCount: newFixes.count
+            )
+            if shouldAlert {
                 var seen = Set<String>()
                 let distinctSources = newResults
                     .map { $0.source }
@@ -209,7 +223,6 @@ private func finishScheduledScan(
                 try? await notification.save(on: db)
 
                 if (try? await User.find(userID, on: db)) != nil {
-                    let risk = try RiskScorer.compute(results: allResults)
                     var body = "Your monitored target '\(input)' has \(newResults.count) new result(s).\n"
                     if !exposureLine.isEmpty { body += "New exposure: \(exposureLine)\n" }
                     body += MonitorFingerprint.fixLines(newFixes)

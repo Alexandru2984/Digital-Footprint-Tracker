@@ -358,7 +358,7 @@ enum RiskScorer {
     /// Maps a result `type` to a risk category: the explicit table above, then
     /// substring heuristics so a type from a plugin added after this file was
     /// last touched still lands somewhere sane rather than nowhere.
-    private static func category(for type: String) -> Category {
+    static func category(for type: String) -> Category {
         let normalized = type.lowercased()
         if let known = explicitCategories[normalized] { return known }
         if normalized.contains("breach") || normalized.contains("leak")

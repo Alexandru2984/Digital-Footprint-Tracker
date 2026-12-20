@@ -28,6 +28,7 @@ struct AccountController: RouteCollection {
         // Profile — never include the password hash or the encrypted Telegram
         // token. Both are at-rest secrets that should never leave the box.
         let webhookURL = try user.webhookURL
+        let webhookSigningConfigured = (try user.webhookSigningSecret) != nil
         let discordWebhookURL = try user.discordWebhookURL
         let telegramBotToken = try user.telegramBotToken
         let slackWebhookURL = try user.slackWebhookURL
@@ -41,6 +42,7 @@ struct AccountController: RouteCollection {
             "retentionDays":    user.retentionDays as Any,
             "verboseAlerts":    user.verboseAlerts,
             "webhookURL":       webhookURL as Any,
+            "webhookSigningConfigured": webhookSigningConfigured,
             "discordConfigured":  discordWebhookURL != nil,
             "telegramConfigured": telegramBotToken != nil,
             "slackConfigured":    slackWebhookURL != nil,
@@ -85,7 +87,14 @@ struct AccountController: RouteCollection {
             "interval":   s.interval.rawValue,
             "isActive":   s.isActive,
             "lastRunAt":  s.lastRunAt.map { $0.timeIntervalSince1970 } as Any,
-            "nextRunAt":  s.nextRunAt.timeIntervalSince1970
+            "nextRunAt":  s.nextRunAt.timeIntervalSince1970,
+            "alertPolicy": [
+                "minRiskScore": s.minRiskScore as Any,
+                "alertOnNewPort": s.alertOnNewPort,
+                "alertOnNewCVE": s.alertOnNewCVE,
+                "alertOnNewBreach": s.alertOnNewBreach,
+                "alertOnAnyNew": s.alertOnAnyNew
+            ]
         ] }
 
         let tags = try await Tag.query(on: req.db).filter(\.$user.$id == userID).all()

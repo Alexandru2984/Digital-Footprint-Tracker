@@ -65,6 +65,8 @@ enum APIKeyRoutePolicy {
         Rule(.POST, "/auth/verify-email", .deny),
         Rule(.POST, "/auth/resend-verification", .deny),
         Rule(.POST, "/auth/webhook", .deny),
+        Rule(.POST, "/auth/webhook/secret/rotate", .deny),
+        Rule(.DELETE, "/auth/webhook/secret", .deny),
         Rule(.POST, "/auth/retention", .deny),
         Rule(.PATCH, "/auth/settings", .deny),
         Rule(.POST, "/auth/notifications/test", .deny),
@@ -122,6 +124,7 @@ enum APIKeyRoutePolicy {
 
         Rule(.GET, "/scheduled-scans", .require(.automationRead)),
         Rule(.POST, "/scheduled-scans", .require(.automationWrite)),
+        Rule(.PATCH, "/scheduled-scans/:id", .require(.automationWrite)),
         Rule(.DELETE, "/scheduled-scans/:id", .require(.automationWrite)),
         Rule(.PATCH, "/scheduled-scans/:id/toggle", .require(.automationWrite)),
         Rule(.GET, "/correlations", .require(.scansRead)),

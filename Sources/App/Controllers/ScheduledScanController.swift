@@ -8,6 +8,7 @@ struct ScheduledScanDTO: Content {
     let isActive: Bool
     let lastRunAt: Double?
     let nextRunAt: Double
+    let alertPolicy: ScheduledScan.AlertPolicy
     init(_ s: ScheduledScan) throws {
         self.id = s.id?.uuidString ?? ""
         self.input = try s.input
@@ -15,6 +16,7 @@ struct ScheduledScanDTO: Content {
         self.isActive = s.isActive
         self.lastRunAt = s.lastRunAt.map { $0.timeIntervalSince1970 }
         self.nextRunAt = s.nextRunAt.timeIntervalSince1970
+        self.alertPolicy = s.alertPolicy
     }
 }
 
@@ -24,9 +26,19 @@ struct ScheduledScanController: RouteCollection {
         ss.get(use: list)
         ss.post(use: create)
         ss.group(":id") { r in
+            r.patch(use: update)
             r.delete(use: delete)
             r.patch("toggle", use: toggle)
         }
+    }
+
+    struct PolicyPatch: Content {
+        let minRiskScore: Int?
+        let clearMinRiskScore: Bool?
+        let alertOnNewPort: Bool?
+        let alertOnNewCVE: Bool?
+        let alertOnNewBreach: Bool?
+        let alertOnAnyNew: Bool?
     }
 
     @Sendable
@@ -51,7 +63,11 @@ struct ScheduledScanController: RouteCollection {
         guard existingCount < 20 else {
             throw Abort(.tooManyRequests, reason: "Maximum 20 scheduled scans per account.")
         }
-        struct Body: Content { var input: String; var interval: String }
+        struct Body: Content {
+            var input: String
+            var interval: String
+            var alertPolicy: PolicyPatch?
+        }
         let body = try req.content.decode(Body.self)
         // Apply the same SSRF + charset + length checks as `/scan` — without
         // this, a user could schedule recurring scans against private/internal
@@ -60,6 +76,7 @@ struct ScheduledScanController: RouteCollection {
         guard let interval = ScheduledScan.Interval(rawValue: body.interval) else {
             throw Abort(.badRequest, reason: "Interval must be 'daily' or 'weekly'.")
         }
+        let policy = try Self.mergedPolicy(base: .default, patch: body.alertPolicy)
         // Recurring monitoring is for one's own footprint: your account address,
         // or an address or domain proven under Settings → Verified targets.
         // Watching someone else on a timer is the pattern this rules out.
@@ -70,7 +87,31 @@ struct ScheduledScanController: RouteCollection {
         let nextRun: Date = interval == .daily
             ? Date().addingTimeInterval(86400)
             : Date().addingTimeInterval(604800)
-        let ss = ScheduledScan(userID: user.id!, input: input, interval: interval, nextRunAt: nextRun)
+        let ss = ScheduledScan(userID: user.id!, input: input, interval: interval, nextRunAt: nextRun, policy: policy)
+        try await ss.save(on: req.db)
+        return try ScheduledScanDTO(ss)
+    }
+
+    @Sendable
+    func update(req: Request) async throws -> ScheduledScanDTO {
+        guard let user = try await req.currentUser() else { throw Abort(.unauthorized) }
+        guard let idStr = req.parameters.get("id"), let id = UUID(uuidString: idStr) else { throw Abort(.badRequest) }
+        guard let ss = try await ScheduledScan.find(id, on: req.db), ss.$user.id == user.id else { throw Abort(.notFound) }
+        struct Body: Content {
+            var interval: String?
+            var alertPolicy: PolicyPatch?
+        }
+        let body = try req.content.decode(Body.self)
+        if let rawInterval = body.interval {
+            guard let parsed = ScheduledScan.Interval(rawValue: rawInterval) else {
+                throw Abort(.badRequest, reason: "Interval must be 'daily' or 'weekly'.")
+            }
+            ss.interval = parsed
+        }
+        if let patch = body.alertPolicy {
+            let updated = try Self.mergedPolicy(base: ss.alertPolicy, patch: patch)
+            ss.applyPolicy(updated)
+        }
         try await ss.save(on: req.db)
         return try ScheduledScanDTO(ss)
     }
@@ -95,5 +136,30 @@ struct ScheduledScanController: RouteCollection {
         ss.isActive.toggle()
         try await ss.save(on: req.db)
         return try ScheduledScanDTO(ss)
+    }
+
+    static func mergedPolicy(
+        base: ScheduledScan.AlertPolicy,
+        patch: PolicyPatch?
+    ) throws -> ScheduledScan.AlertPolicy {
+        guard let patch else { return base }
+        let minRisk: Int?
+        if patch.clearMinRiskScore == true {
+            minRisk = nil
+        } else if let score = patch.minRiskScore {
+            guard (0...100).contains(score) else {
+                throw Abort(.badRequest, reason: "minRiskScore must be between 0 and 100.")
+            }
+            minRisk = score
+        } else {
+            minRisk = base.minRiskScore
+        }
+        return ScheduledScan.AlertPolicy(
+            minRiskScore: minRisk,
+            alertOnNewPort: patch.alertOnNewPort ?? base.alertOnNewPort,
+            alertOnNewCVE: patch.alertOnNewCVE ?? base.alertOnNewCVE,
+            alertOnNewBreach: patch.alertOnNewBreach ?? base.alertOnNewBreach,
+            alertOnAnyNew: patch.alertOnAnyNew ?? base.alertOnAnyNew
+        )
     }
 }

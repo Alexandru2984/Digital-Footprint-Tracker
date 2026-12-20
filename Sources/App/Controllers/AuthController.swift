@@ -60,6 +60,8 @@ struct AuthController: RouteCollection {
         limited.post("verify-email", use: confirmVerifyEmail)
         limited.post("resend-verification", use: resendVerification)
         auth.post("webhook", use: setWebhook)
+        auth.post("webhook", "secret", "rotate", use: rotateWebhookSecret)
+        auth.delete("webhook", "secret", use: revokeWebhookSecret)
         auth.post("retention", use: setRetention)
         auth.patch("settings", use: updateSettings)
         // Each call sends a real request to whatever URL the account configured,
@@ -486,6 +488,54 @@ struct AuthController: RouteCollection {
         try await user.save(on: req.db)
         await AuditLogger.log(req: req, action: "update_webhook", target: user.username)
         return try user.toPublic()
+    }
+
+    struct WebhookSecretResponse: Content {
+        let secret: String
+        let graceUntil: Double?
+        let headerName: String
+        let timestampHeader: String
+    }
+
+    /// Generates a new 256-bit HMAC-SHA256 signing secret for outbound webhooks.
+    /// When a secret already exists, it stays active as a secondary verification key
+    /// for 24 hours so receivers can rotate without dropping alerts.
+    @Sendable
+    func rotateWebhookSecret(req: Request) async throws -> WebhookSecretResponse {
+        let user = try await req.requireRecentSessionUser()
+        let previous = try user.webhookSigningSecret
+        let newSecret = "whsec_" + [UInt8].random(count: 32).map { String(format: "%02x", $0) }.joined()
+        let graceUntil: Date?
+        if let previous, !previous.isEmpty {
+            let expiry = Date().addingTimeInterval(24 * 60 * 60)
+            user.setWebhookPreviousSecret(previous)
+            user.webhookPreviousSecretExpiresAt = expiry
+            graceUntil = expiry
+        } else {
+            user.setWebhookPreviousSecret(nil)
+            user.webhookPreviousSecretExpiresAt = nil
+            graceUntil = nil
+        }
+        user.setWebhookSigningSecret(newSecret)
+        try await user.save(on: req.db)
+        await AuditLogger.log(req: req, action: "rotate_webhook_secret", target: user.username)
+        return WebhookSecretResponse(
+            secret: newSecret,
+            graceUntil: graceUntil.map { $0.timeIntervalSince1970 },
+            headerName: "X-DFT-Signature-256",
+            timestampHeader: "X-DFT-Timestamp"
+        )
+    }
+
+    @Sendable
+    func revokeWebhookSecret(req: Request) async throws -> HTTPStatus {
+        let user = try await req.requireRecentSessionUser()
+        user.setWebhookSigningSecret(nil)
+        user.setWebhookPreviousSecret(nil)
+        user.webhookPreviousSecretExpiresAt = nil
+        try await user.save(on: req.db)
+        await AuditLogger.log(req: req, action: "revoke_webhook_secret", target: user.username)
+        return .noContent
     }
     @Sendable
     func setRetention(req: Request) async throws -> User.Public {

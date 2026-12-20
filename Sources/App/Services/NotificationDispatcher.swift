@@ -1,4 +1,5 @@
 import Vapor
+import Crypto
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -105,8 +106,15 @@ struct NotificationDispatcher {
                     result = .failed(.permanent, code: "invalid_payload_or_destination")
                     break
                 }
+                let signingHeaders = signatureHeaders(
+                    body: data,
+                    primarySecret: try user.webhookSigningSecret,
+                    previousSecret: try user.webhookPreviousSecret,
+                    previousExpiresAt: user.webhookPreviousSecretExpiresAt
+                )
                 result = await sendWebhook(
-                    url: url, data: data, deliveryID: deliveryID, app: app
+                    url: url, data: data, deliveryID: deliveryID,
+                    extraHeaders: signingHeaders, app: app
                 )
 
             case .discord:
@@ -191,10 +199,68 @@ struct NotificationDispatcher {
         return result
     }
 
+    /// Builds cryptographic HMAC-SHA256 signing headers for outbound generic webhooks.
+    /// The MAC covers `"\(timestamp)."` + raw UTF-8 body bytes so both payload tampering
+    /// and replay attacks are detectable. During key rotation, the previous secret also
+    /// signs under `X-DFT-Signature-Previous-256` until its grace window expires.
+    static func signatureHeaders(
+        body: Data,
+        primarySecret: String?,
+        previousSecret: String? = nil,
+        previousExpiresAt: Date? = nil,
+        now: Date = Date()
+    ) -> [String: String] {
+        guard let primarySecret, !primarySecret.isEmpty else { return [:] }
+        let timestamp = String(Int(now.timeIntervalSince1970))
+        var signedPayload = Data("\(timestamp).".utf8)
+        signedPayload.append(body)
+        var headers: [String: String] = [
+            "X-DFT-Timestamp": timestamp,
+            "X-DFT-Signature-256": "sha256=\(hmacHex(payload: signedPayload, secret: primarySecret))"
+        ]
+        if let previousSecret, !previousSecret.isEmpty,
+           let previousExpiresAt, previousExpiresAt > now {
+            headers["X-DFT-Signature-Previous-256"] = "sha256=\(hmacHex(payload: signedPayload, secret: previousSecret))"
+        }
+        return headers
+    }
+
+    /// Constant-time verification helper matching `signatureHeaders(...)`.
+    static func verifySignature(
+        body: Data,
+        timestampHeader: String,
+        signatureHeader: String,
+        secret: String,
+        now: Date = Date(),
+        maxSkewSeconds: TimeInterval = 300
+    ) -> Bool {
+        guard !secret.isEmpty,
+              let ts = Int(timestampHeader),
+              abs(now.timeIntervalSince1970 - Double(ts)) <= maxSkewSeconds,
+              signatureHeader.hasPrefix("sha256=") else {
+            return false
+        }
+        var signedPayload = Data("\(timestampHeader).".utf8)
+        signedPayload.append(body)
+        let expected = Data("sha256=\(hmacHex(payload: signedPayload, secret: secret))".utf8)
+        let provided = Data(signatureHeader.utf8)
+        guard expected.count == provided.count else { return false }
+        var diff: UInt8 = 0
+        for (a, b) in zip(expected, provided) { diff |= a ^ b }
+        return diff == 0
+    }
+
+    private static func hmacHex(payload: Data, secret: String) -> String {
+        let key = SymmetricKey(data: Data(secret.utf8))
+        let mac = HMAC<SHA256>.authenticationCode(for: payload, using: key)
+        return mac.map { String(format: "%02x", $0) }.joined()
+    }
+
     private static func sendWebhook(
         url: URL,
         data: Data,
         deliveryID: UUID?,
+        extraHeaders: [String: String] = [:],
         app: Application
     ) async -> NotificationAttemptResult {
         let destination = redactedDestination(url)
@@ -205,7 +271,7 @@ struct NotificationDispatcher {
             return .failed(.permanent, code: "blocked_destination")
         }
         do {
-            var headers: [String: String] = [:]
+            var headers = extraHeaders
             if let deliveryID {
                 headers["Idempotency-Key"] = deliveryID.uuidString.lowercased()
                 headers["X-Notification-Delivery-ID"] = deliveryID.uuidString.lowercased()
