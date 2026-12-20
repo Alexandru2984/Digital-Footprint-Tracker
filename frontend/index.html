@@ -75,7 +75,7 @@
       ]
     }
     </script>
-    <link rel="stylesheet" href="/tailwind.css?v=979dd6bb5860" integrity="sha384-H9gtRi/0DIXpiY109u0MuNdkf90+ClUHJ0UwAKCoOxcePMb09EWzqz4fnlFa64me" crossorigin="anonymous">
+    <link rel="stylesheet" href="/tailwind.css?v=db9138739773" integrity="sha384-ie9NQFcYo9dSGN+ZQZ/EljaV/aSkxmVd0bZbg3zndP6sT8nrjiFFxL85JWgN5iS1" crossorigin="anonymous">
     <style>
         /* ── Theme custom properties (dark default) ───────────────────────── */
         :root {
@@ -751,6 +751,7 @@
                         <button type="button" data-example-target="example.com" class="js-example-target min-h-6 px-2 py-0.5 text-[10px] bg-dark-900 hover:bg-dark-700 border border-dark-700 rounded-sm text-slate-300 font-mono transition-colors">example.com</button>
                         <button type="button" data-example-target="1.1.1.1" class="js-example-target min-h-6 px-2 py-0.5 text-[10px] bg-dark-900 hover:bg-dark-700 border border-dark-700 rounded-sm text-slate-300 font-mono transition-colors">1.1.1.1</button>
                         <button type="button" data-example-target="security@example.com" class="js-example-target min-h-6 px-2 py-0.5 text-[10px] bg-dark-900 hover:bg-dark-700 border border-dark-700 rounded-sm text-slate-300 font-mono transition-colors">security@example.com</button>
+                        <button id="demo-report-btn" type="button" title="Preview a rich offline sample OSINT report instantly" class="min-h-6 px-2.5 py-0.5 text-[10px] bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-sm transition-colors">✨ Demo Report</button>
                     </div>
                     <button id="cmd-palette-open-btn" type="button" title="Open Command Palette (Ctrl+K)" class="min-h-6 px-2.5 py-1 text-[10px] bg-dark-900 hover:bg-dark-700 border border-dark-700 rounded-sm text-slate-300 font-mono transition-colors flex items-center gap-1.5">
                         <span>⌘K</span>
@@ -971,6 +972,8 @@
 
             <!-- Results Tab Content -->
             <div id="results-tab-content" role="tabpanel" aria-labelledby="tab-results" class="flex flex-col gap-4 pt-2">
+                <!-- Sample demo report banner (hidden on real scans) -->
+                <div id="sample-report-banner" role="status" class="hidden"></div>
                 <!-- Interactive security posture scorecards -->
                 <div id="posture-scorecards" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
                 <!-- Embeddable SVG security posture badge (domain scans) -->
@@ -1056,6 +1059,36 @@
                     <div id="leaflet-map"></div>
                     <p class="text-[10px] text-slate-600">Offline first-party GeoIP database · Map tiles © OpenStreetMap contributors</p>
                 </div>
+            </div>
+        </section>
+
+        <!-- Crawlable platform overview & guide hub -->
+        <section id="platform-overview" aria-labelledby="platform-overview-heading" class="mt-8 bg-dark-800 border border-dark-700 rounded-xl p-5 shadow-xl">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+                <h2 id="platform-overview-heading" class="text-sm font-bold text-white uppercase tracking-widest">What 69 OSINT Sources Correlate in One Scan</h2>
+                <a href="/sources/" class="text-xs text-brand-400 hover:underline font-semibold">Browse all 69 sources →</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <article class="bg-dark-900 border border-dark-700 rounded-lg p-3.5">
+                    <h3 class="font-bold text-white mb-1"><a href="/how-it-works/" class="hover:text-brand-400 transition-colors">Identity &amp; Breach Attribution</a></h3>
+                    <p class="text-slate-400 leading-relaxed">Correlates emails, 480+ username sites, PGP/SSH keys, GitHub commits and deduplicated data breaches — weighting every link from verified (98%) to inferred (35%).</p>
+                    <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]"><a href="/email-lookup/" class="text-brand-400 hover:underline">Email lookup</a><a href="/username-search/" class="text-brand-400 hover:underline">Username search</a><a href="/data-breach-check/" class="text-brand-400 hover:underline">Breach check</a></p>
+                </article>
+                <article class="bg-dark-900 border border-dark-700 rounded-lg p-3.5">
+                    <h3 class="font-bold text-white mb-1"><a href="/email-security-check/" class="hover:text-brand-400 transition-colors">Domain &amp; Email Security Posture</a></h3>
+                    <p class="text-slate-400 leading-relaxed">Passively audits SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI and SMTP DANE TLSA with copy-paste fixes and embeddable SVG README posture badges.</p>
+                    <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]"><a href="/email-security-check/" class="text-brand-400 hover:underline">Email security checker</a><a href="/domain-osint/" class="text-brand-400 hover:underline">Domain OSINT</a></p>
+                </article>
+                <article class="bg-dark-900 border border-dark-700 rounded-lg p-3.5">
+                    <h3 class="font-bold text-white mb-1"><a href="/rpki-bgp-check/" class="hover:text-brand-400 transition-colors">Cloud Stack, BGP &amp; RPKI ROA</a></h3>
+                    <p class="text-slate-400 leading-relaxed">Validates BGP Route Origin Authorisations via RIPEstat, detects open ports/CVEs, and maps Cloudflare, AWS, Fastly, Vercel and Okta infrastructure passively.</p>
+                    <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]"><a href="/rpki-bgp-check/" class="text-brand-400 hover:underline">RPKI &amp; BGP check</a><a href="/ip-lookup/" class="text-brand-400 hover:underline">IP lookup</a><a href="/status/" class="text-brand-400 hover:underline">Live source status</a></p>
+                </article>
+                <article class="bg-dark-900 border border-dark-700 rounded-lg p-3.5">
+                    <h3 class="font-bold text-white mb-1"><a href="/easm-ci-gate/" class="hover:text-brand-400 transition-colors">DevSecOps EASM &amp; CI/CD Gate</a></h3>
+                    <p class="text-slate-400 leading-relaxed">Enforce exposure policies in GitHub Actions with OASIS SARIF 2.1.0, STIX 2.1 threat bundles, finding triage suppressions and HMAC-SHA256 signed webhooks.</p>
+                    <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]"><a href="/easm-ci-gate/" class="text-brand-400 hover:underline">EASM CI / SARIF gate</a><a href="/osint-alternatives/" class="text-brand-400 hover:underline">Compare tools</a><a href="/faq/" class="text-brand-400 hover:underline">FAQ</a></p>
+                </article>
             </div>
         </section>
 
@@ -1182,6 +1215,10 @@
             <a href="/email-lookup/" class="hover:text-slate-400 transition-colors underline">Email lookup</a> &middot;
             <a href="/username-search/" class="hover:text-slate-400 transition-colors underline">Username search</a> &middot;
             <a href="/domain-osint/" class="hover:text-slate-400 transition-colors underline">Domain OSINT</a> &middot;
+            <a href="/email-security-check/" class="hover:text-slate-400 transition-colors underline">Email security</a> &middot;
+            <a href="/rpki-bgp-check/" class="hover:text-slate-400 transition-colors underline">RPKI &amp; BGP</a> &middot;
+            <a href="/easm-ci-gate/" class="hover:text-slate-400 transition-colors underline">EASM CI / SARIF</a> &middot;
+            <a href="/osint-alternatives/" class="hover:text-slate-400 transition-colors underline">Alternatives</a> &middot;
             <a href="/ip-lookup/" class="hover:text-slate-400 transition-colors underline">IP lookup</a> &middot;
             <a href="/phone-lookup/" class="hover:text-slate-400 transition-colors underline">Phone lookup</a> &middot;
             <a href="/data-breach-check/" class="hover:text-slate-400 transition-colors underline">Breach check</a> &middot;
@@ -1237,7 +1274,7 @@
     <button id="kbd-help-trigger" title="Keyboard shortcuts (?)" aria-label="Show keyboard shortcuts"
         class="fixed bottom-5 right-5 z-[7000] w-9 h-9 rounded-full bg-dark-800 border border-dark-600 text-slate-300 hover:text-brand-400 hover:border-brand-500/50 text-base flex items-center justify-center cursor-pointer transition-colors shadow-lg">?</button>
 
-    <script src="/app.js?v=68f5bbbbfa67" integrity="sha384-RfJkg5D/UfmkqtlbqZub2oS2hiaQLkaKQgBQbztbCK1E9BsW5XQgY2H2ipXLmu5y"></script>
+    <script src="/app.js?v=b04310b32545" integrity="sha384-5BqY0RqpZawNfEo6rCGj9IcGCIplIVWu4+wbRr3z8wGinxG/+zwP803kobTN7gtF"></script>
 
     <!-- ── Bounded dark-web investigations ──────────────────────────────── -->
     <style>

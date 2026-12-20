@@ -308,6 +308,8 @@
             if (scorecards) { scorecards.classList.add('hidden'); scorecards.replaceChildren(); }
             const badgeCard = document.getElementById('domain-badge-card');
             if (badgeCard) { badgeCard.classList.add('hidden'); badgeCard.replaceChildren(); }
+            const sampleBanner = document.getElementById('sample-report-banner');
+            if (sampleBanner) { sampleBanner.classList.add('hidden'); sampleBanner.replaceChildren(); }
             const preflightCard = document.getElementById('preflight-card');
             if (preflightCard) preflightCard.classList.add('hidden');
             const filterSummary = document.getElementById('results-filter-summary');
@@ -606,6 +608,140 @@
                 input.focus();
             });
         });
+
+        function openSampleDemoReport() {
+            resetUI();
+            const nowSec = Math.floor(Date.now() / 1000);
+            const sampleData = {
+                scanID: 'sample-demo-report',
+                input: 'demo.example.com',
+                status: 'completed',
+                isSample: true,
+                scannedAt: nowSec,
+                completedAt: nowSec,
+                unavailableSources: [],
+                riskScore: 46,
+                riskLevel: 'Medium',
+                results: [
+                    {
+                        id: null, source: 'MailSecurity', type: 'email_spoofable', confidenceScore: 0.92,
+                        rawData: 'MailSecurity posture for demo.example.com: Grade B (SPF -all enforced; DMARC p=quarantine; MTA-STS published; DNSSEC enabled).',
+                        metadata: { domain: 'demo.example.com', grade: 'B', spf: '-all', dmarc: 'quarantine' }
+                    },
+                    {
+                        id: null, source: 'BIMIDane', type: 'email_auth_bimi', confidenceScore: 0.85,
+                        rawData: 'BIMI published at default._bimi.demo.example.com (v=BIMI1) with SVG brand indicator.',
+                        metadata: { domain: 'demo.example.com', record: 'v=BIMI1; l=https://demo.example.com/logo.svg' }
+                    },
+                    {
+                        id: null, source: 'CloudInfra', type: 'cloud_infrastructure', confidenceScore: 0.9,
+                        rawData: 'Detected passive stack for demo.example.com: DNS/CDN Cloudflare, Identity Okta, Mail Google Workspace.',
+                        metadata: { domain: 'demo.example.com', providers: 'Cloudflare,Okta,Google Workspace' }
+                    },
+                    {
+                        id: null, source: 'WebPosture', type: 'security_headers', confidenceScore: 0.9,
+                        rawData: 'HTTPS security headers for demo.example.com: Grade A (HSTS preload, strict CSP, X-Content-Type-Options nosniff).',
+                        metadata: { domain: 'demo.example.com', grade: 'A' }
+                    },
+                    {
+                        id: null, source: 'BGPRPKI', type: 'rpki_valid', confidenceScore: 0.9,
+                        rawData: 'Prefix 93.184.216.0/24 (AS15133) passes RIPEstat RPKI Route Origin Validation (valid ROA).',
+                        metadata: { ip: '93.184.216.34', asn: '15133', prefix: '93.184.216.0/24', rpki: 'valid' }
+                    },
+                    {
+                        id: null, source: 'crt.sh', type: 'subdomain', confidenceScore: 0.85,
+                        rawData: 'Certificate Transparency discovered subdomains: api.demo.example.com, status.demo.example.com, docs.demo.example.com.',
+                        metadata: { domain: 'demo.example.com', subdomain: 'api.demo.example.com', linked: 'web:api.demo.example.com' }
+                    },
+                    {
+                        id: null, source: 'InternetDB', type: 'open_ports', confidenceScore: 0.88,
+                        rawData: 'Host 93.184.216.34 exposes TCP ports 80, 443, 8443.',
+                        metadata: { ip: '93.184.216.34', ports: '80,443,8443', domain: 'demo.example.com' }
+                    },
+                    {
+                        id: null, source: 'GitHub', type: 'developer_identity', confidenceScore: 0.98,
+                        rawData: 'Verified organisation repository and security contact linked to demo.example.com.',
+                        metadata: { domain: 'demo.example.com', username: 'example-sec', linked: 'github:example-sec' }
+                    }
+                ],
+                sampleFixes: [
+                    {
+                        id: 'dmarc:demo.example.com',
+                        priority: 'high',
+                        target: 'demo.example.com',
+                        title: 'Upgrade DMARC policy from p=quarantine to p=reject',
+                        why: 'Quarantine still delivers spoofed email into spam folders instead of rejecting it at SMTP time.',
+                        steps: [
+                            'Review aggregate DMARC reports (rua) to confirm all legitimate senders pass SPF/DKIM.',
+                            'Update the _dmarc.demo.example.com TXT record to p=reject.'
+                        ],
+                        snippet: '_dmarc.demo.example.com. TXT "v=DMARC1; p=reject; rua=mailto:dmarc@demo.example.com; adkim=s; aspf=s"'
+                    },
+                    {
+                        id: 'dane:demo.example.com',
+                        priority: 'medium',
+                        target: 'demo.example.com',
+                        title: 'Publish SMTP DANE TLSA records for mail exchangers',
+                        why: 'DANE TLSA pins MX TLS certificates in DNSSEC to prevent downgrade attacks on inbound email.',
+                        steps: [
+                            'Generate a 3 1 1 TLSA hash for your MX server leaf public key.',
+                            'Publish the record at _25._tcp.mx.demo.example.com.'
+                        ],
+                        snippet: '_25._tcp.mx.demo.example.com. TLSA 3 1 1 <sha256-spki-hex>'
+                    }
+                ]
+            };
+
+            if (input) {
+                input.value = sampleData.input;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+
+            const sampleBanner = document.getElementById('sample-report-banner');
+            if (sampleBanner) {
+                const box = document.createElement('div');
+                box.className = 'bg-dark-800 border border-brand-500/50 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs';
+                const txt = document.createElement('p');
+                txt.className = 'text-slate-200';
+                const strong = document.createElement('strong');
+                strong.className = 'text-brand-400 mr-1.5';
+                strong.textContent = 'SAMPLE REPORT';
+                txt.append(strong, document.createTextNode('Instant offline preview for demo.example.com — switch to Surface or Graph to explore, or run any real target above.'));
+                const runReal = document.createElement('button');
+                runReal.type = 'button';
+                runReal.className = 'min-h-6 px-2.5 py-1 text-[11px] bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-sm transition-colors shrink-0';
+                runReal.textContent = 'Scan your own target ↑';
+                runReal.addEventListener('click', () => {
+                    if (input) { input.value = ''; input.focus(); input.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+                });
+                box.append(txt, runReal);
+                sampleBanner.replaceChildren(box);
+                sampleBanner.classList.remove('hidden');
+            }
+
+            lastScanData = sampleData;
+            resultsPanel.classList.remove('hidden');
+            scanIdDisplay.textContent = 'SAMPLE PREVIEW';
+            const ageEl = document.getElementById('scan-age-display');
+            if (ageEl) {
+                ageEl.textContent = 'Static interactive preview (no network request)';
+                ageEl.classList.remove('hidden');
+            }
+            let badge = document.getElementById('risk-score-badge');
+            if (!badge) {
+                badge = document.createElement('div');
+                badge.id = 'risk-score-badge';
+                resultsGrid.parentNode.insertBefore(badge, resultsGrid);
+            }
+            badge.className = 'text-xs font-semibold uppercase tracking-wide mb-2 text-yellow-400';
+            badge.textContent = '⚠ Exposure Risk: Medium — 46/100';
+
+            reRenderGrid();
+            renderPostureScorecards(sampleData);
+            resultsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        document.getElementById('demo-report-btn')?.addEventListener('click', openSampleDemoReport);
 
         // Fetches the attack-surface delta vs the previous scan of this target and
         // renders a banner. Owner-only endpoint: 401/404 (anonymous or shared view)
@@ -2500,6 +2636,10 @@
         // (a shared view, an error) just leaves the list out.
         function loadRemediation(box, scanID) {
             if (!box || !scanID) return;
+            if (lastScanData && lastScanData.isSample && Array.isArray(lastScanData.sampleFixes)) {
+                renderRemediation(box, lastScanData.sampleFixes, null);
+                return;
+            }
             fetch('/api/scans/' + encodeURIComponent(scanID) + '/remediation', { credentials: 'include' })
                 .then(r => r.ok ? r.json() : null)
                 .then(fixes => { if (box.isConnected && Array.isArray(fixes)) renderRemediation(box, fixes, scanID); })
