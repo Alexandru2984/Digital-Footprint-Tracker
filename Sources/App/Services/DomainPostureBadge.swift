@@ -8,7 +8,7 @@ import Vapor
 /// `/api/badge/<domain>.svg` cannot reveal whether any user scanned a domain
 /// or disclose private scan state.
 enum DomainPostureBadge {
-    static let cachePluginName = "domain_posture_badge"
+    static let cachePluginName = "domain_posture_badge_v2"
     static let cacheTTL: TimeInterval = 24 * 3600
 
     private static let disallowedTLDs: Set<String> = [
@@ -182,6 +182,26 @@ enum DomainPostureBadge {
         )
     }
 
+    /// Applies RFC-defined DNS hierarchy inheritance from a parent zone onto
+    /// a subdomain's direct signals:
+    /// - DMARC (RFC 7489 §6.6.3): falls back to parent using `sp=` if present.
+    /// - DNSSEC (RFC 4035): non-delegated subdomains inherit parent zone DS.
+    /// - CAA (RFC 8659 §3): CAs climb the DNS tree to the nearest CAA set.
+    /// SPF, MTA-STS, BIMI, and DANE are intentionally NOT inherited.
+    static func mergeParentFallback(direct: Signals, parent: Signals) -> Signals {
+        var merged = direct
+        if merged.dmarc == nil, let parentDMARC = parent.dmarc {
+            merged.dmarc = EmailAuth.subdomainView(parentDMARC)
+        }
+        if !merged.dnssec && parent.dnssec {
+            merged.dnssec = true
+        }
+        if !merged.hasCAA && parent.hasCAA {
+            merged.hasCAA = true
+        }
+        return merged
+    }
+
     /// Fetches cached DNS posture signals for `domain`, falling back to
     /// concurrent DoH queries and storing the result for 24 hours.
     static func fetchSignals(for domain: String, on app: Application) async -> Signals {
@@ -214,7 +234,7 @@ enum DomainPostureBadge {
 
         let spf = txt.first { $0.lowercased().hasPrefix("v=spf1") }
         let dmarc = dmarcList.first { $0.lowercased().hasPrefix("v=dmarc1") }
-        let signals = Signals(
+        var signals = Signals(
             spf: spf,
             dmarc: dmarc,
             dnssec: !ds.isEmpty,
@@ -223,6 +243,28 @@ enum DomainPostureBadge {
             hasBIMI: bimi.contains { $0.lowercased().contains("v=bimi1") },
             hasDANE: hasDANE
         )
+
+        // Walk parent domains per RFC 7489 (DMARC), RFC 8659 (CAA), and
+        // RFC 4035 (zone-apex DS) when a subdomain omits its own records.
+        for parent in EmailAuth.dmarcParents(of: domain) {
+            if signals.dmarc != nil && signals.dnssec && signals.hasCAA { break }
+            async let parentDMARC = signals.dmarc == nil
+                ? DoHResolver.resolve("_dmarc.\(parent)", type: "TXT", on: app)
+                : []
+            async let parentDS = !signals.dnssec
+                ? DoHResolver.resolve(parent, type: "DS", on: app)
+                : []
+            async let parentCAA = !signals.hasCAA
+                ? DoHResolver.resolve(parent, type: "CAA", on: app)
+                : []
+            let (pDMARC, pDS, pCAA) = await (parentDMARC, parentDS, parentCAA)
+            let fallback = Signals(
+                dmarc: pDMARC.first { $0.lowercased().hasPrefix("v=dmarc1") },
+                dnssec: !pDS.isEmpty,
+                hasCAA: !pCAA.isEmpty
+            )
+            signals = mergeParentFallback(direct: signals, parent: fallback)
+        }
 
         if let encoded = encodeCachedSignals(signals) {
             await PluginCacheStore.store(

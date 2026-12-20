@@ -68,6 +68,30 @@ final class Phase4GrowthTests: XCTestCase {
         XCTAssertTrue(svg.contains("A+"))
         XCTAssertTrue(svg.contains("100/100"))
         XCTAssertFalse(svg.contains("<script"))
+
+        // Subdomains inherit DMARC (with sp= override), DNSSEC, and CAA from
+        // their parent zone per RFC 7489 / 4035 / 8659, but never SPF.
+        let inherited = DomainPostureBadge.mergeParentFallback(
+            direct: .init(),
+            parent: .init(
+                spf: "v=spf1 -all",
+                dmarc: "v=DMARC1; p=none; sp=reject",
+                dnssec: true,
+                hasCAA: true,
+                hasMTASTS: true,
+                hasBIMI: true,
+                hasDANE: true
+            )
+        )
+        XCTAssertNil(inherited.spf)
+        XCTAssertFalse(inherited.hasMTASTS)
+        XCTAssertFalse(inherited.hasBIMI)
+        XCTAssertFalse(inherited.hasDANE)
+        XCTAssertTrue(inherited.dnssec)
+        XCTAssertTrue(inherited.hasCAA)
+        let inheritedScore = DomainPostureBadge.evaluate(inherited)
+        XCTAssertEqual(inheritedScore.score, 50)
+        XCTAssertEqual(inheritedScore.grade, .gradeC)
     }
 
     func testBadgeEndpointServesCachedSVGWithHardenedHeadersAndRejectsInvalidDomains() async throws {

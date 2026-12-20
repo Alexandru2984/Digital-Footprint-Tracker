@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Swift](https://img.shields.io/badge/swift-6.2-orange.svg)](https://swift.org)
 [![Live Demo](https://img.shields.io/badge/demo-swift.micutu.com-success.svg)](https://swift.micutu.com)
-[![Security Posture](https://swift.micutu.com/api/badge/swift.micutu.com.svg)](https://swift.micutu.com/?q=swift.micutu.com)
+[![Security Posture](https://swift.micutu.com/api/badge/micutu.com.svg)](https://swift.micutu.com/?q=micutu.com)
 
 **Privacy-first OSINT & EASM platform** that correlates an email address,
 username, domain, IP, or phone number across **69 passive sources (500+ sites)**

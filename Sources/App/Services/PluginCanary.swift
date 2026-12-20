@@ -85,7 +85,9 @@ enum PluginCanary {
         // key proxycheck.io answers 100 lookups a day: scans can spend them.
         Check(plugin: "ProxyCheck", input: "185.220.101.1", username: nil, alerts: false),
         Check(plugin: "CratesPackages", input: "dtolnay", username: "dtolnay"),
-        Check(plugin: "RubyGems", input: "dhh", username: "dhh"),
+        // Aaron Patterson (Rails/Ruby core, 190+ gems); `dhh` no longer lists
+        // public gems under the owners API.
+        Check(plugin: "RubyGems", input: "tenderlove", username: "tenderlove"),
         Check(plugin: "StackExchange", input: "vonc", username: "VonC", alerts: false, reuseFor: 86_400),
         Check(plugin: "URLScan", input: "example.com", username: nil, alerts: false, reuseFor: 86_400),
         Check(plugin: "CertificateTransparency", input: "example.com", username: nil, alerts: false),
