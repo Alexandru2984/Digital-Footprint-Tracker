@@ -74,7 +74,7 @@
       ]
     }
     </script>
-    <link rel="stylesheet" href="/tailwind.css?v=f016674c4e91" integrity="sha384-YzgsRpYkotAxl49cce46R+sDVV5Bni0y+E/amBHuik/0ZzguB2jFTn58li5pfY+S" crossorigin="anonymous">
+    <link rel="stylesheet" href="/tailwind.css?v=cae298e6bcc2" integrity="sha384-gc0PN5UiEjV2svW6SY4tWAomq88E/c66JMmRnu0JkwaHhW2zuphYtPuSN1wQphMG" crossorigin="anonymous">
     <style>
         /* ── Theme custom properties (dark default) ───────────────────────── */
         :root {
@@ -1074,6 +1074,16 @@
                         </select>
                     </div>
                     <div>
+                        <label for="share-max-views-select" class="block text-[10px] text-slate-500 uppercase tracking-wide mb-1">View Limit</label>
+                        <select id="share-max-views-select" class="w-full bg-dark-900 border border-dark-700 text-slate-300 text-xs rounded-sm px-3 py-1.5 focus:outline-hidden focus:border-brand-500">
+                            <option value="" selected>Unlimited views until expiry</option>
+                            <option value="1">1 view (burn after reading)</option>
+                            <option value="5">5 views</option>
+                            <option value="10">10 views</option>
+                            <option value="25">25 views</option>
+                        </select>
+                    </div>
+                    <div>
                         <label for="share-password-input" class="block text-[10px] text-slate-500 uppercase tracking-wide mb-1">Password (optional)</label>
                         <input type="password" id="share-password-input" autocomplete="new-password" minlength="8" maxlength="72" placeholder="8–72 UTF-8 bytes" class="w-full bg-dark-900 border border-dark-700 text-white text-xs rounded-sm px-3 py-1.5 focus:outline-hidden focus:border-brand-500 placeholder-slate-600">
                     </div>
@@ -1224,7 +1234,7 @@
     <button id="kbd-help-trigger" title="Keyboard shortcuts (?)" aria-label="Show keyboard shortcuts"
         class="fixed bottom-5 right-5 z-[7000] w-9 h-9 rounded-full bg-dark-800 border border-dark-600 text-slate-300 hover:text-brand-400 hover:border-brand-500/50 text-base flex items-center justify-center cursor-pointer transition-colors shadow-lg">?</button>
 
-    <script src="/app.js?v=697b2bb397d8" integrity="sha384-1cG/9oUWQAKvT8oaMg2iwNnyLdBjKWcFxVR5S5ZJ9wl6AzKa3AZGNPEs+1A7lVqo"></script>
+    <script src="/app.js?v=699d4f6d6afa" integrity="sha384-lyHG06s/2IffPr7mU4JE8av8Q+OO5naaUKxWcSa/WBqNgo7+qtLXT0N+f3cEHo8e"></script>
 
     <!-- ── Bounded dark-web investigations ──────────────────────────────── -->
     <style>
@@ -1425,9 +1435,11 @@
             <input id="board-import-file" type="file" accept=".graphml,.xml,.json,application/xml,application/json" class="hidden">
             <button id="board-export-graphml-btn" title="Export as GraphML (Maltego / Gephi / yEd)" class="text-xs px-3 py-1.5 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm">⬇ GraphML</button>
             <button id="board-export-stix-btn" title="Export as OASIS STIX 2.1 threat-intelligence bundle (OpenCTI / MISP)" class="text-xs px-3 py-1.5 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm">⬇ STIX 2.1</button>
+            <button id="board-share-btn" title="Create a read-only share link for this saved board" class="text-xs px-3 py-1.5 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm">🔗 Share</button>
             <button id="board-export-png-btn" title="Export as PNG" class="text-xs px-3 py-1.5 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm">⬇ PNG</button>
             <button id="board-report-btn" title="Print-ready case-file report (Save as PDF)" class="text-xs px-3 py-1.5 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm">📄 Report</button>
         </div>
+        <div id="board-readonly-banner" role="status" class="hidden px-3 py-1.5 bg-brand-950/60 border-b border-brand-500/40 text-xs text-brand-300 flex items-center justify-between gap-2"></div>
         <!-- Legend + type filters (chips are injected by investigation.js) -->
         <div id="board-filters" class="flex flex-wrap gap-1.5 px-3 py-2 border-b border-dark-700 bg-dark-900"></div>
 

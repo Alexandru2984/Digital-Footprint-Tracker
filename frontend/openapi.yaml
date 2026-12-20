@@ -2847,3 +2847,84 @@ paths:
               schema: { type: object }
         '401': { description: Authentication required }
         '404': { description: Investigation board not found }
+
+  /investigations/{id}/share:
+    post:
+      summary: Create an expiring, optionally password- and max-views-limited share link for an investigation board
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expiresIn: { type: integer, minimum: 300, maximum: 2592000 }
+                password: { type: string, minLength: 8, maxLength: 72, nullable: true }
+                maxViews: { type: integer, minimum: 1, maximum: 1000, nullable: true }
+      responses:
+        '200': { description: Created board share capability URL }
+        '404': { description: Investigation board not found }
+
+  /investigations/{id}/shares:
+    get:
+      summary: List share links for an owned investigation board
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Share metadata list }
+
+  /investigation-shares/{shareID}:
+    delete:
+      summary: Immediately revoke an investigation board share link
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: shareID, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Board share revoked }
+
+  /share/board:
+    post:
+      summary: Resolve a read-only investigation board share token in the request body
+      tags: [Scan]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+                password: { type: string, nullable: true }
+      responses:
+        '200': { description: Read-only shared investigation board snapshot }
+        '401': { description: Password required or incorrect }
+        '404': { description: Share token not found }
+        '410': { description: Share link expired or reached its view limit }
+
+  /share/board/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Resolve an unprotected investigation board share token
+      tags: [Scan]
+      security: []
+      responses:
+        '200': { description: Read-only shared investigation board snapshot }
+        '410': { description: Share link expired or reached its view limit }
+    post:
+      summary: Resolve a password-protected investigation board share token
+      tags: [Scan]
+      security: []
+      responses:
+        '200': { description: Read-only shared investigation board snapshot }
+        '401': { description: Password required or incorrect }
+        '410': { description: Share link expired or reached its view limit }

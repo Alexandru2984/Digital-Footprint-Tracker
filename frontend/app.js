@@ -1878,9 +1878,13 @@
                 const metadata = document.createElement('p');
                 metadata.className = 'text-[9px] text-slate-500 mt-0.5';
                 const views = Number.isFinite(Number(share.viewCount)) ? Number(share.viewCount) : 0;
+                const maxV = share.maxViews != null && Number.isFinite(Number(share.maxViews)) ? Number(share.maxViews) : null;
+                const viewsText = maxV !== null
+                    ? `${views}/${maxV} view${maxV === 1 ? ' (burn)' : 's'}`
+                    : `${views} view${views === 1 ? '' : 's'}`;
                 const created = share.createdAt !== null && share.createdAt !== undefined && Number.isFinite(Number(share.createdAt))
                     ? `Created ${formatShareDate(share.createdAt)} · ` : '';
-                metadata.textContent = `${created}${views} view${views === 1 ? '' : 's'}${share.hasPassword ? ' · Password protected' : ''}`;
+                metadata.textContent = `${created}${viewsText}${share.hasPassword ? ' · Password protected' : ''}`;
                 details.append(headline, metadata);
                 row.appendChild(details);
 
@@ -1941,6 +1945,8 @@
             document.getElementById('share-expiry-output').textContent = '';
             document.getElementById('share-password-input').value = '';
             document.getElementById('share-expires-select').value = SHARE_DEFAULT_EXPIRY;
+            const mvSel = document.getElementById('share-max-views-select');
+            if (mvSel) mvSel.value = '';
             shareModal.classList.remove('hidden');
             document.body.classList.add('overflow-hidden');
             loadShareLinks();
@@ -1972,6 +1978,7 @@
         document.getElementById('share-create-btn').addEventListener('click', async () => {
             if (!lastScanData) return;
             const expiresIn = document.getElementById('share-expires-select').value;
+            const maxViewsRaw = document.getElementById('share-max-views-select')?.value || '';
             const password = document.getElementById('share-password-input').value.trim();
             const btn = document.getElementById('share-create-btn');
             if (password) {
@@ -1985,6 +1992,7 @@
             btn.disabled = true;
             try {
                 const body = { expiresIn: parseInt(expiresIn, 10) };
+                if (maxViewsRaw) body.maxViews = parseInt(maxViewsRaw, 10);
                 if (password) body.password = password;
                 const resp = await fetch('/api/scans/' + encodeURIComponent(lastScanData.scanID) + '/share', {
                     method: 'POST',
@@ -1995,8 +2003,12 @@
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 const data = await resp.json();
                 document.getElementById('share-url-output').value = data.url;
-                document.getElementById('share-expiry-output').textContent = Number.isFinite(Number(data.expiresAt))
+                const expText = Number.isFinite(Number(data.expiresAt))
                     ? 'Expires ' + formatShareDate(data.expiresAt) : '';
+                const burnText = data.maxViews === 1
+                    ? ' · Burn after reading (1 view)'
+                    : data.maxViews ? ' · Limit: ' + data.maxViews + ' views' : '';
+                document.getElementById('share-expiry-output').textContent = expText + burnText;
                 document.getElementById('share-result').classList.remove('hidden');
                 await loadShareLinks();
             } catch(err) {
@@ -2865,7 +2877,7 @@
         // without it. dark-web.js reaches the boards through this too.
         function loadInvestigationBoards() {
             return loadScriptOnce('/d3.min.js?v=f2094bbf6141')
-                .then(() => loadScriptOnce('/investigation.js?v=f93d5fe232d6'))
+                .then(() => loadScriptOnce('/investigation.js?v=94f2be584454'))
                 .then(() => window.InvestigationBoards);
         }
         document.getElementById('boards-toggle-btn')?.addEventListener('click', () => {
@@ -4412,16 +4424,51 @@
             }
         })();
 
-        // New links use /share#TOKEN: URL fragments never reach HTTP access
-        // logs or Referer headers. Legacy /share/TOKEN links remain readable.
+        // New links use /share#TOKEN (or /share#board:TOKEN for investigation
+        // boards): URL fragments never reach HTTP access logs or Referer headers.
         const pathParts = window.location.pathname.split('/');
         const legacyShareToken = pathParts[1] === 'share' && pathParts[2] ? pathParts[2] : '';
-        const fragmentShareToken = pathParts[1] === 'share' && window.location.hash.length > 1
+        const rawFragment = pathParts[1] === 'share' && window.location.hash.length > 1
             ? window.location.hash.slice(1) : '';
+        const boardShareMatch = /^board:([A-Za-z0-9_-]{32})$/.exec(rawFragment);
+        const fragmentShareToken = boardShareMatch ? '' : rawFragment;
         const shareToken = fragmentShareToken || legacyShareToken;
-        if (/^[A-Za-z0-9_-]{32}$/.test(shareToken)) {
-            // Remove the capability from browser history/address bar as soon as
-            // it has been captured in this closure.
+
+        if (boardShareMatch) {
+            const boardToken = boardShareMatch[1];
+            window.history.replaceState(null, '', '/share');
+            (async () => {
+                try {
+                    async function requestSharedBoard(password) {
+                        const body = { token: boardToken };
+                        if (password) body.password = password;
+                        return fetch('/api/share/board', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(body)
+                        });
+                    }
+                    let resp = await requestSharedBoard();
+                    if (resp.status === 401) {
+                        const pw = prompt('This investigation board is password-protected. Enter password:');
+                        if (!pw) return;
+                        resp = await requestSharedBoard(pw);
+                    }
+                    if (!resp.ok) {
+                        if (resp.status === 401) { alert('Wrong password.'); return; }
+                        alert(resp.status === 410 ? 'This board share link has expired or reached its view limit.' : 'Board share link not found.');
+                        return;
+                    }
+                    const sharedBoard = await resp.json();
+                    await loadInvestigationBoards();
+                    if (window.InvestigationBoards && typeof window.InvestigationBoards.openShared === 'function') {
+                        window.InvestigationBoards.openShared(sharedBoard);
+                    }
+                } catch (e) {
+                    logStatus('Failed to load shared board: ' + e.message, 'text-red-500');
+                }
+            })();
+        } else if (/^[A-Za-z0-9_-]{32}$/.test(shareToken)) {
             window.history.replaceState(null, '', '/share');
             (async () => {
                 try {
@@ -4433,9 +4480,6 @@
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(body)
                         });
-                        // Temporary compatibility with a backend that predates
-                        // body-based token exchange. Fragment links never fall
-                        // back to a token-bearing request URL.
                         if (!legacyShareToken || (response.status !== 404 && response.status !== 405)) return response;
                         return fetch('/api/share/' + encodeURIComponent(shareToken), password ? {
                             method: 'POST',
@@ -4452,7 +4496,7 @@
                     }
                     if (!resp.ok) {
                         if (resp.status === 401) { alert('Wrong password.'); return; }
-                        alert(resp.status === 410 ? 'This share link has expired.' : 'Share link not found.');
+                        alert(resp.status === 410 ? 'This share link has expired or reached its view limit.' : 'Share link not found.');
                         return;
                     }
                     const data = await resp.json();
@@ -4461,11 +4505,22 @@
                         scanID: data.scan.id,
                         input: data.scan.input,
                         status: data.scan.status,
+                        riskScore: data.scan.riskScore,
+                        riskLevel: data.scan.riskLevel,
+                        riskFactors: data.riskFactors || [],
+                        dossier: data.dossier || null,
                         results: data.results || [],
                         completedAt: data.scan.completedAt,
                         unavailableSources: data.scan.unavailableSources,
                     }, { remember: false });
-                    logStatus('Viewing shared report for: ' + data.scan.input + ' (' + (data.results || []).length + ' results)');
+                    if (Array.isArray(data.fixes) && data.fixes.length) {
+                        const fixesBox = document.getElementById('surface-fixes');
+                        if (fixesBox) renderRemediation(fixesBox, data.fixes, null);
+                    }
+                    const viewsNote = data.maxViews
+                        ? ' · view ' + data.viewCount + '/' + data.maxViews + (data.remainingViews === 0 ? ' (burned)' : '')
+                        : '';
+                    logStatus('Viewing shared executive snapshot for: ' + data.scan.input + ' (' + (data.results || []).length + ' results' + viewsNote + ')');
                     document.getElementById('results-panel').classList.remove('hidden');
                 } catch(e) {
                     logStatus('Failed to load shared report: ' + e.message, 'text-red-500');

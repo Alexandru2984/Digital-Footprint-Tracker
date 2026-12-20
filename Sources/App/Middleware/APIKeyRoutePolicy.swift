@@ -157,6 +157,9 @@ enum APIKeyRoutePolicy {
         Rule(.GET, "/share/:token", .allowPublic),
         Rule(.POST, "/share", .allowPublic),
         Rule(.POST, "/share/:token", .allowPublic),
+        Rule(.GET, "/share/board/:token", .allowPublic),
+        Rule(.POST, "/share/board", .allowPublic),
+        Rule(.POST, "/share/board/:token", .allowPublic),
         Rule(.POST, "/scan/bulk", .require(.scansWrite)),
 
         Rule(.GET, "/account/export", .deny),
@@ -169,6 +172,9 @@ enum APIKeyRoutePolicy {
         Rule(.DELETE, "/investigations/:id", .require(.investigationsWrite)),
         Rule(.PUT, "/investigations/:id/watch", .require(.investigationsWrite)),
         Rule(.GET, "/investigations/:id/stix", .require(.investigationsRead)),
+        Rule(.POST, "/investigations/:id/share", .require(.investigationsWrite)),
+        Rule(.GET, "/investigations/:id/shares", .require(.investigationsRead)),
+        Rule(.DELETE, "/investigation-shares/:shareID", .require(.investigationsWrite)),
 
         Rule(.GET, "/dark-web/status", .deny),
         Rule(.GET, "/dark-web/investigations", .deny),

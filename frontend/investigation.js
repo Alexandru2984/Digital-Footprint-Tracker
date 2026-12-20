@@ -10,6 +10,7 @@
   'use strict';
 
   var board = { id: null, name: '', nodes: [], edges: [] };
+  var readOnlyMode = false;
   var sim = null, dirty = false, saveTimer = null;
   var hiddenTypes = Object.create(null); // etype -> true when filtered out of the view
   var hasOwn = Object.prototype.hasOwnProperty;
@@ -1166,7 +1167,86 @@
   }
 
   // ── wiring ────────────────────────────────────────────────────────────────
+  function setReadOnlyUI(enabled, bannerText) {
+    readOnlyMode = !!enabled;
+    var banner = document.getElementById('board-readonly-banner');
+    if (banner) {
+      banner.textContent = bannerText || '';
+      banner.classList.toggle('hidden', !enabled);
+    }
+    ['board-save-btn', 'board-new-btn', 'board-delete-btn', 'board-watch-btn', 'board-import-btn', 'board-share-btn', 'board-add-btn', 'board-add-input', 'board-link-btn', 'board-list-select'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !!enabled);
+    });
+    var nameInp = document.getElementById('board-name-input');
+    if (nameInp) nameInp.readOnly = !!enabled;
+  }
+
+  async function shareBoard() {
+    if (!board.id) {
+      status('Save this board first before sharing.');
+      return;
+    }
+    var rawMax = prompt('Max views (leave blank for unlimited, or enter 1 for burn-after-reading):', '');
+    if (rawMax === null) return;
+    var payload = { expiresIn: 604800 };
+    var trimmedMax = rawMax.trim();
+    if (trimmedMax) {
+      var parsed = parseInt(trimmedMax, 10);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 1000) {
+        status('Max views must be between 1 and 1000.');
+        return;
+      }
+      payload.maxViews = parsed;
+    }
+    var pw = prompt('Optional password (8–72 characters, or leave blank):', '');
+    if (pw === null) return;
+    if (pw.trim()) payload.password = pw.trim();
+    try {
+      var res = await api('POST', '/investigations/' + encodeURIComponent(board.id) + '/share', payload);
+      if (!res.ok) {
+        var err = await res.json().catch(function () { return {}; });
+        status('Share failed: ' + (err.reason || ('HTTP ' + res.status)));
+        return;
+      }
+      var created = await res.json();
+      if (navigator.clipboard && created.url) {
+        navigator.clipboard.writeText(created.url).catch(function () {});
+      }
+      var burnLabel = created.maxViews === 1 ? ' (burn after 1 view)' : created.maxViews ? ' (max ' + created.maxViews + ' views)' : '';
+      status('Read-only board link copied' + burnLabel + ': ' + created.url);
+    } catch (e) {
+      status('Share failed: ' + e.message);
+    }
+  }
+
+  function openShared(shared) {
+    var parsed = { nodes: [], edges: [] };
+    try {
+      var raw = JSON.parse(shared.data || '{}');
+      if (Array.isArray(raw.nodes)) parsed.nodes = raw.nodes;
+      if (Array.isArray(raw.edges)) parsed.edges = raw.edges;
+    } catch (_) {}
+    board = { id: null, name: String(shared.name || 'Shared Investigation'), nodes: parsed.nodes, edges: parsed.edges };
+    dirty = false;
+    hiddenTypes = Object.create(null);
+    linkMode = false; linkSource = null; refreshLinkUI();
+    pathMode = false; clearPath(); refreshPathUI();
+    hubMode = false; refreshHubUI();
+    var nameInp = document.getElementById('board-name-input');
+    if (nameInp) nameInp.value = board.name;
+    var viewsInfo = shared.maxViews
+      ? ' · View ' + shared.viewCount + '/' + shared.maxViews + (shared.remainingViews === 0 ? ' (burned)' : '')
+      : ' · Views: ' + (shared.viewCount || 1);
+    setReadOnlyUI(true, 'Read-only shared investigation board: ' + board.name + viewsInfo);
+    document.getElementById('board-overlay').classList.remove('hidden');
+    document.getElementById('board-overlay').classList.add('flex');
+    render();
+    setTimeout(render, 60);
+  }
+
   function open() {
+    setReadOnlyUI(false, '');
     linkMode = false; linkSource = null; refreshLinkUI();
     pathMode = false; clearPath(); refreshPathUI();
     hubMode = false; refreshHubUI();
@@ -1178,7 +1258,8 @@
     setTimeout(render, 60);
   }
   function close() {
-    if (dirty) saveBoard();
+    if (dirty && !readOnlyMode) saveBoard();
+    if (readOnlyMode) setReadOnlyUI(false, '');
     document.getElementById('board-overlay').classList.add('hidden');
     document.getElementById('board-overlay').classList.remove('flex');
   }
@@ -1191,6 +1272,8 @@
     document.getElementById('board-export-graphml-btn').addEventListener('click', exportGraphML);
     var stixBtn = document.getElementById('board-export-stix-btn');
     if (stixBtn) stixBtn.addEventListener('click', exportSTIX);
+    var shareBtn = document.getElementById('board-share-btn');
+    if (shareBtn) shareBtn.addEventListener('click', shareBoard);
     document.getElementById('board-export-png-btn').addEventListener('click', exportPNG);
     document.getElementById('board-report-btn').addEventListener('click', generateReport);
     var searchEl = document.getElementById('board-search');
@@ -1268,7 +1351,7 @@
   }
 
   // Small public surface so the page can drive the board too.
-  window.InvestigationBoards = { open: open, seedFromScan: seedFromScan, seedFromDarkWeb: seedFromDarkWeb };
+  window.InvestigationBoards = { open: open, openShared: openShared, seedFromScan: seedFromScan, seedFromDarkWeb: seedFromDarkWeb };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 })();

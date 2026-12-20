@@ -68,5 +68,7 @@ enum AppMigrations {
         migrations.add(AllowSTIXExportJobFormat())
         migrations.add(CreateFindingDecisions())
         migrations.add(AllowSARIFExportJobFormat())
+        migrations.add(AddMaxViewsToSharedReports())
+        migrations.add(CreateSharedInvestigations())
     }
 }
