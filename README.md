@@ -4,21 +4,27 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Swift](https://img.shields.io/badge/swift-6.2-orange.svg)](https://swift.org)
 [![Live Demo](https://img.shields.io/badge/demo-swift.micutu.com-success.svg)](https://swift.micutu.com)
+[![Security Posture](https://swift.micutu.com/api/badge/swift.micutu.com.svg)](https://swift.micutu.com/?q=swift.micutu.com)
 
-**OSINT aggregation engine** that scans an email address, username, domain, IP,
-or phone number across 500+ sources in parallel, streams results live via
-Server-Sent Events, and renders them as an interactive force-directed identity
-graph.
+**Privacy-first OSINT & EASM platform** that correlates an email address,
+username, domain, IP, or phone number across **69 passive sources (500+ sites)**
+in parallel, streams results live via Server-Sent Events, scores every identity
+link by provenance, and exports to **OASIS SARIF 2.1.0**, **STIX 2.1**, GraphML,
+Markdown, HTML, and PDF.
 
-🔗 **Live demo:** <https://swift.micutu.com>  ·  **Interactive API:** <https://swift.micutu.com/docs/>
+🔗 **Live demo:** <https://swift.micutu.com>  ·  **Live source status:** <https://swift.micutu.com/status/>  ·  **Interactive API:** <https://swift.micutu.com/docs/>
 
 **Guides:** [email OSINT lookup](https://swift.micutu.com/email-lookup/) ·
 [username search across 480+ sites](https://swift.micutu.com/username-search/) ·
 [domain OSINT](https://swift.micutu.com/domain-osint/) ·
+[email security & DMARC/BIMI/DANE checker](https://swift.micutu.com/email-security-check/) ·
+[BGP/RPKI & cloud stack checker](https://swift.micutu.com/rpki-bgp-check/) ·
+[EASM CI/CD & SARIF 2.1.0 gate](https://swift.micutu.com/easm-ci-gate/) ·
 [IP address lookup](https://swift.micutu.com/ip-lookup/) ·
 [phone number lookup](https://swift.micutu.com/phone-lookup/) ·
 [free data breach check](https://swift.micutu.com/data-breach-check/) ·
-[all OSINT sources](https://swift.micutu.com/sources/) ·
+[all 69 OSINT sources](https://swift.micutu.com/sources/) ·
+[comparing OSINT tools](https://swift.micutu.com/osint-alternatives/) ·
 [how attribution scoring works](https://swift.micutu.com/how-it-works/) ·
 [în română](https://swift.micutu.com/ro/)
 
@@ -26,22 +32,36 @@ graph.
 
 ## Highlights
 
-- **Production-hosted** on Ubuntu behind nginx + Cloudflare. The hardened
-  systemd, backup and atomic-release configuration is prepared in the repository,
-  but the live recovery/configuration gaps are rollout blockers—not completed
-  controls. See the current
-  [`security audit`](docs/SECURITY_AUDIT_2026-08-24.md),
-  [`live delta`](docs/SECURITY_AUDIT_2026-08-24_LIVE_DELTA.md),
-  [`rollout runbook`](docs/PRODUCTION_ROLLOUT.md) and
-  [`roadmap`](docs/ROADMAP.md).
-- **63 OSINT plugins** orchestrated by a `TaskGroup` with a hard 120 s
-  deadline; results streamed live via SSE as each plugin completes.
+- **69 OSINT & EASM plugins** orchestrated by a `TaskGroup` with a hard 120 s
+  deadline; results streamed live via SSE with per-source circuit breakers,
+  daily canary checks, and a public live status dashboard (`/status/`).
+- **Email & network posture hardening** — passive checks for SPF, DMARC, DKIM,
+  MTA-STS, DNSSEC, CAA, **BIMI**, **SMTP DANE TLSA**, **Cloud/Edge/SSO stack**,
+  and **BGP/RPKI ROA validation** via RIPEstat.
+- **Embeddable SVG Security Posture Badges** — drop a live passive-DNS grade
+  badge (`A+`–`F`) into any `README.md` via
+  `GET /api/badge/<domain>.svg` (24 h `PluginCache`, strict CSP/sandbox, zero
+  access to private scans).
+- **DevSecOps EASM CI/CD gate** — zero-dependency CLI (`scripts/dft-cli.mjs`)
+  with `--fail-on` / `--min-risk-score`, native **OASIS SARIF 2.1.0** export for
+  GitHub Code Scanning (`docs/examples/github-actions-easm-sarif.yml`),
+  **OASIS STIX 2.1** bundles for OpenCTI/MISP, and finding triage
+  (`accepted_risk` / `mitigated` with snooze expiry and automatic SARIF &
+  monitor alert suppression).
+- **Signed webhooks & alert policies** — outbound webhooks carry
+  `X-DFT-Timestamp` and `X-DFT-Signature-256` HMAC-SHA256 headers with 24 h
+  key-rotation grace windows and per-schedule trigger policies (`minRiskScore`,
+  new ports, new CVEs, new breaches).
+- **Interactive Investigation Boards & Executive Sharing** — D3 force-directed
+  graph, shareable read-only boards (`/share#board:<token>`), executive share
+  snapshots with optional password and `maxViews` burn-after-reading links.
+- **Strong authentication & privacy** — Passkeys (WebAuthn/FIDO2), TOTP 2FA
+  with recovery codes, step-up re-authentication, field-level encryption at rest
+  with blind indexes, zero third-party scripts, strict CSP + SRI, and
+  self-service GDPR export/delete.
 - **Cross-plugin result cache** with per-plugin TTL (1 h for volatile threat
   intel, 24 h for breach data) — cuts external API calls dramatically on
   repeated scans of the same target.
-- **GDPR self-service** — every user can request an account data bundle
-  (`GET /account/export`) or permanently delete it with confirmation-gated
-  `DELETE /account`.
 - **Prometheus `/metrics`** endpoint (text exposition 0.0.4) — scan counts by
   status, cache hit/miss ratio, notification attempts, queue depth and DLQ. Bearer
   token auth via `METRICS_TOKEN` env var so scrapers don't need an admin
@@ -51,28 +71,46 @@ graph.
   that list which sources surfaced new findings. Automatic delivery uses an
   encrypted PostgreSQL outbox, cross-process leases, bounded retry and an
   operator-visible dead-letter queue.
-- **Bounded asynchronous exports** — owner-scoped JSON, GraphML, Markdown, HTML
-  and PDF jobs use paged reads, encrypted artifacts/manifests, cross-process
-  leases, hard quotas, integrity-checked downloads, cancellation and expiry.
+- **Bounded asynchronous exports** — owner-scoped JSON, GraphML, STIX, SARIF,
+  Markdown, HTML and PDF jobs use paged reads, encrypted artifacts/manifests,
+  cross-process leases, hard quotas, integrity-checked downloads, cancellation
+  and expiry.
 - **Executable authorization inventory** — every Vapor method/path has an exact
   API-key decision, unknown routes fail closed, and CI exercises a randomized
-  37-request cross-tenant mutation/read matrix plus 11 collection leak checks.
-- **Blocking supply-chain gate** — full-history redacted secret scanning,
-  local/offline SAST rules with positive controls, dependency-diff policy,
-  grouped Dependabot coverage, and validated SPDX + CycloneDX SBOM artifacts.
-  See the [`supply-chain runbook`](docs/SUPPLY_CHAIN_SECURITY.md).
-- **Real-browser quality gate** — Chromium + axe-core exercise WCAG 2.2 AA,
-  keyboard/focus, reduced motion, DOM-XSS fixtures, production CSP and overflow
-  at 320, 375, 768 and 1440 px. See the
-  [`browser runbook`](docs/BROWSER_QUALITY.md).
+  cross-tenant mutation/read matrix plus collection leak checks.
+- **Blocking supply-chain & browser quality gates** — full-history secret
+  scanning, offline SAST rules with positive controls, OSV-Scanner, SPDX +
+  CycloneDX SBOM artifacts, pinned SwiftLint, OpenAPI 100% route parity, and
+  150+ Chromium + axe-core WCAG 2.2 AA / CSP / DOM-XSS browser tests across
+  320, 375, 768, and 1440 px. See [`supply-chain runbook`](docs/SUPPLY_CHAIN_SECURITY.md)
+  and [`browser runbook`](docs/BROWSER_QUALITY.md).
 - **Timeline intelligence** — normalized RDAP, certificate-transparency,
   Wayback, breach and account-creation events with bounded provenance,
-  confidence, recurrence and conflicting-date review. The responsive UI is
-  category-filterable and DOM-XSS safe; see the
+  confidence, recurrence and conflicting-date review; see
   [`timeline contract`](docs/TIMELINE_INTELLIGENCE.md).
-- **Hermetic test suite** running on every push (`swift test` in CI with
-  in-memory SQLite; 209 tests at the August 2026 audit), SwiftLint enforced, OpenAPI 3 spec
-  rendered as a hosted Swagger UI.
+
+## Quick Start: CI/CD EASM Gate & README Badge
+
+Run an automated passive attack-surface gate in CI with a scoped API key
+(`scans:read`, `scans:write`):
+
+```bash
+export DFT_API_KEY="dft_..."
+node scripts/dft-cli.mjs \
+  --base-url https://swift.micutu.com/api \
+  --target example.com \
+  --fail-on high \
+  --min-risk-score 75 \
+  --sarif reports/dft.sarif
+```
+
+See [`docs/examples/github-actions-easm-sarif.yml`](docs/examples/github-actions-easm-sarif.yml)
+for a complete GitHub Code Scanning workflow, and embed a live DNS posture badge
+for any public domain:
+
+```markdown
+[![Security Posture](https://swift.micutu.com/api/badge/example.com.svg)](https://swift.micutu.com/?q=example.com)
+```
 
 ---
 
@@ -144,7 +182,7 @@ PostgreSQL
 
 ## Features
 
-### OSINT Engine (35 plugins, 500+ sources)
+### OSINT Engine (69 plugins, 500+ sources)
 - **Email** — Gravatar, HaveIBeenPwned (breaches + pastes), Pastebin, holehe (400+ sites)
 - **Username** — GitHub (enriched: name/bio/location/Twitter), GitLab, Keybase, Telegram, Mastodon, Bluesky, Codeberg, Docker Hub, HackerNews, Steam, npm, PyPI, crates.io (publisher ↔ GitHub login), Sherlock (481 sites)
 - **Domain / IP** — DNS A/MX/TXT/SPF + reverse PTR + WHOIS + IP geolocation, **certificate transparency (crt.sh)**, **Bluesky domain handles** (a domain verified as someone's handle), **passive DNS**, **Shodan**, **VirusTotal**, **AbuseIPDB**, **subdomain takeover** (dangling CNAMEs to GitHub Pages, S3, Heroku, Azure…), domains served by an IP (reverse IP), CDN edges named instead of scanned

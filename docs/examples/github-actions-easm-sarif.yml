@@ -1,0 +1,64 @@
+# Copy this workflow into `.github/workflows/easm-sarif.yml` in any repository
+# whose public domain or edge IP you want to continuously monitor.
+#
+# Required repository secret:
+#   DFT_API_KEY — Scoped API key (`scans:read`, `scans:write`) created in
+#                 Digital Footprint Tracker Settings.
+name: External Attack Surface Gate
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Weekly Monday 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Domain or IP to scan"
+        required: true
+        default: "example.com"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  easm-gate:
+    name: Passive EASM & SARIF 2.1.0 Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run Digital Footprint Tracker EASM Gate
+        id: easm
+        continue-on-error: true
+        env:
+          DFT_API_KEY: ${{ secrets.DFT_API_KEY }}
+        run: |
+          TARGET="${{ github.event.inputs.target || 'example.com' }}"
+          mkdir -p reports
+          node scripts/dft-cli.mjs \
+            --base-url https://swift.micutu.com/api \
+            --target "$TARGET" \
+            --fail-on high \
+            --min-risk-score 75 \
+            --sarif reports/dft.sarif \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload OASIS SARIF 2.1.0 to GitHub Code Scanning
+        if: always() && hashFiles('reports/dft.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: reports/dft.sarif
+          category: digital-footprint-tracker-easm
+
+      - name: Enforce policy gate outcome
+        if: steps.easm.outcome == 'failure'
+        run: |
+          echo "::error::External attack surface policy gate failed — inspect Job Summary or Security tab."
+          exit 1
