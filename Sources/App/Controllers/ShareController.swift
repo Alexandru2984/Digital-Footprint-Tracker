@@ -215,9 +215,11 @@ struct ShareController: RouteCollection {
         await AuditLogger.log(req: req, action: "share_deleted", target: share.scanID.uuidString)
         return .noContent
     }
+}
 
-    // MARK: - Investigation Board Shares
+// MARK: - Investigation Board Shares & Public Viewers
 
+extension ShareController {
     @Sendable
     func createBoardShare(req: Request) async throws -> ShareResponse {
         let user = try await mutationUser(req)
@@ -366,6 +368,7 @@ struct ShareController: RouteCollection {
 
     private func sharedReport(req: Request, rawToken: String, password: String?) async throws -> SharedReportResponse {
         let hash = sha256Hex(rawToken)
+        // swiftlint:disable:next first_where
         guard let share = try await SharedReport.query(on: req.db).filter(\.$tokenHash == hash).first() else {
             throw Abort(.notFound)
         }
@@ -447,6 +450,7 @@ struct ShareController: RouteCollection {
 
     private func sharedBoard(req: Request, rawToken: String, password: String?) async throws -> SharedBoardResponse {
         let hash = sha256Hex(rawToken)
+        // swiftlint:disable:next first_where
         guard let share = try await SharedInvestigation.query(on: req.db).filter(\.$tokenHash == hash).first() else {
             throw Abort(.notFound)
         }

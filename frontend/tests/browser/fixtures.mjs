@@ -415,6 +415,43 @@ export async function mockAPI(page, options = {}) {
                     isp: malicious,
                 },
             ];
+        } else if (pathname === '/api/auth/webhook/secret/rotate' && route.request().method() === 'POST') {
+            body = {
+                secret: 'whsec_test_fixture_0123456789abcdef',
+                graceUntil: 1787086400,
+                headerName: 'X-DFT-Signature-256',
+                timestampHeader: 'X-DFT-Timestamp',
+            };
+        } else if (pathname === '/api/auth/webhook/secret' && route.request().method() === 'DELETE') {
+            status = 204;
+            body = null;
+        } else if (pathname === '/api/scans/00000000-0000-4000-8000-0000000000bb/decisions' && route.request().method() === 'PUT') {
+            body = {
+                id: '00000000-0000-4000-8000-0000000000d1',
+                fingerprint: 'takeover:old.example.com',
+                status: 'accepted_risk',
+                note: 'Accepted in test',
+                expiresAt: 1794776000,
+                active: true,
+                updatedAt: 1787000000,
+            };
+        } else if (pathname === '/api/share/board' && route.request().method() === 'POST') {
+            body = {
+                name: 'Incident 42 ' + malicious,
+                data: JSON.stringify({
+                    nodes: [
+                        { id: 'domain:example.com', label: 'example.com', etype: 'domain' },
+                        { id: 'email:sec@example.com', label: malicious, etype: 'email' },
+                    ],
+                    edges: [
+                        { source: 'domain:example.com', target: 'email:sec@example.com', label: 'contact' },
+                    ],
+                }),
+                sharedAt: 1787000000,
+                viewCount: 1,
+                maxViews: 1,
+                remainingViews: 0,
+            };
         } else if (pathname === '/api/scan/preflight') {
             let inputTarget = 'example.com';
             try {

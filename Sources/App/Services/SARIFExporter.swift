@@ -58,66 +58,105 @@ enum SARIFExporter {
         var results: [[String: Any]] = []
 
         for fix in fixes {
-            let ruleID = ruleIdentifier(forFixID: fix.id)
-            if rulesByID[ruleID] == nil {
-                rulesByID[ruleID] = makeRule(
-                    id: ruleID,
-                    name: ruleName(for: ruleID),
-                    shortDescription: fix.title,
-                    fullDescription: fix.why,
-                    steps: fix.steps,
-                    priority: fix.priority
-                )
-            }
-            let level = sarifLevel(for: fix.priority)
-            let locationURI = artifactURI(for: fix.target.isEmpty ? target : fix.target)
-            let fingerprint = sha256Hex("\(target.lowercased())|\(fix.id)")
-
-            var messageText = "\(fix.title): \(fix.why)"
-            if !fix.steps.isEmpty {
-                messageText += " Recommended action: \(fix.steps[0])"
-            }
-
-            var item: [String: Any] = [
-                "ruleId": ruleID,
-                "level": level,
-                "message": ["text": messageText],
-                "locations": [[
-                    "physicalLocation": [
-                        "artifactLocation": ["uri": locationURI],
-                        "region": ["startLine": 1]
-                    ]
-                ]],
-                "partialFingerprints": [
-                    "primaryLocationLineHash": fingerprint
-                ],
-                "properties": [
-                    "fixId": fix.id,
-                    "priority": fix.priority.rawValue,
-                    "target": fix.target
-                ]
-            ]
-
-            if let decision = fix.decision,
-               decision.active,
-               decision.status == FindingDecision.Status.acceptedRisk.rawValue
-                || decision.status == FindingDecision.Status.mitigated.rawValue {
-                var suppression: [String: Any] = [
-                    "kind": "external",
-                    "status": "accepted"
-                ]
-                let justification = (decision.note?.isEmpty == false)
-                    ? decision.note!
-                    : "Marked \(decision.status) in Digital Footprint Tracker"
-                suppression["justification"] = justification
-                item["suppressions"] = [suppression]
-            }
-
-            results.append(item)
+            appendFixResult(fix, target: target, rulesByID: &rulesByID, results: &results)
         }
+        appendBreachResults(findings, target: target, rulesByID: &rulesByID, results: &results)
 
-        // Confirmed credential/data breaches do not always map to a DNS/host fix,
-        // so emit dedicated SARIF findings for them as well.
+        let sortedRules = rulesByID.keys.sorted().compactMap { rulesByID[$0] }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+
+        var runProps: [String: Any] = [
+            "target": target,
+            "riskScore": riskScore,
+            "riskLevel": riskLevel
+        ]
+        if let scanID { runProps["scanID"] = scanID.uuidString }
+
+        return [
+            "$schema": schemaURI,
+            "version": "2.1.0",
+            "runs": [[
+                "tool": [
+                    "driver": [
+                        "name": toolName,
+                        "informationUri": toolURI,
+                        "version": toolVersion,
+                        "rules": sortedRules
+                    ]
+                ],
+                "invocations": [[
+                    "executionSuccessful": true,
+                    "endTimeUtc": iso.string(from: generatedAt)
+                ]],
+                "results": results,
+                "properties": runProps
+            ]]
+        ]
+    }
+
+    private static func appendFixResult(
+        _ fix: Remediation.Fix,
+        target: String,
+        rulesByID: inout [String: [String: Any]],
+        results: inout [[String: Any]]
+    ) {
+        let ruleID = ruleIdentifier(forFixID: fix.id)
+        if rulesByID[ruleID] == nil {
+            rulesByID[ruleID] = makeRule(
+                id: ruleID,
+                name: ruleName(for: ruleID),
+                shortDescription: fix.title,
+                fullDescription: fix.why,
+                steps: fix.steps,
+                priority: fix.priority
+            )
+        }
+        let locationURI = artifactURI(for: fix.target.isEmpty ? target : fix.target)
+        let fingerprint = sha256Hex("\(target.lowercased())|\(fix.id)")
+        var messageText = "\(fix.title): \(fix.why)"
+        if let firstStep = fix.steps.first {
+            messageText += " Recommended action: \(firstStep)"
+        }
+        var item: [String: Any] = [
+            "ruleId": ruleID,
+            "level": sarifLevel(for: fix.priority),
+            "message": ["text": messageText],
+            "locations": [[
+                "physicalLocation": [
+                    "artifactLocation": ["uri": locationURI],
+                    "region": ["startLine": 1]
+                ]
+            ]],
+            "partialFingerprints": ["primaryLocationLineHash": fingerprint],
+            "properties": [
+                "fixId": fix.id,
+                "priority": fix.priority.rawValue,
+                "target": fix.target
+            ]
+        ]
+        if let decision = fix.decision,
+           decision.active,
+           decision.status == FindingDecision.Status.acceptedRisk.rawValue
+            || decision.status == FindingDecision.Status.mitigated.rawValue {
+            let justification = (decision.note?.isEmpty == false)
+                ? decision.note!
+                : "Marked \(decision.status) in Digital Footprint Tracker"
+            item["suppressions"] = [[
+                "kind": "external",
+                "status": "accepted",
+                "justification": justification
+            ]]
+        }
+        results.append(item)
+    }
+
+    private static func appendBreachResults(
+        _ findings: [FindingInput],
+        target: String,
+        rulesByID: inout [String: [String: Any]],
+        results: inout [[String: Any]]
+    ) {
         let breachRuleID = "dft/data-breach"
         for finding in findings where finding.type == "data_breach" {
             if rulesByID[breachRuleID] == nil {
@@ -145,48 +184,13 @@ enum SARIFExporter {
                         "region": ["startLine": 1]
                     ]
                 ]],
-                "partialFingerprints": [
-                    "primaryLocationLineHash": fp
-                ],
+                "partialFingerprints": ["primaryLocationLineHash": fp],
                 "properties": [
                     "source": finding.source,
                     "findingType": finding.type
                 ]
             ])
         }
-
-        let sortedRules = rulesByID.keys.sorted().compactMap { rulesByID[$0] }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime]
-        let timestamp = iso.string(from: generatedAt)
-
-        var runProps: [String: Any] = [
-            "target": target,
-            "riskScore": riskScore,
-            "riskLevel": riskLevel
-        ]
-        if let scanID { runProps["scanID"] = scanID.uuidString }
-
-        return [
-            "$schema": schemaURI,
-            "version": "2.1.0",
-            "runs": [[
-                "tool": [
-                    "driver": [
-                        "name": toolName,
-                        "informationUri": toolURI,
-                        "version": toolVersion,
-                        "rules": sortedRules
-                    ]
-                ],
-                "invocations": [[
-                    "executionSuccessful": true,
-                    "endTimeUtc": timestamp
-                ]],
-                "results": results,
-                "properties": runProps
-            ]]
-        ]
     }
 
     static func ruleIdentifier(forFixID fixID: String) -> String {

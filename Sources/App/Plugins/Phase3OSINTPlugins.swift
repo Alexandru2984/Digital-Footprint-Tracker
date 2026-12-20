@@ -357,7 +357,8 @@ struct BGPRPKIPlugin: FootprintPlugin {
                 source: "BGP & RPKI Validation",
                 type: "rpki_invalid",
                 confidenceScore: 0.95,
-                rawData: "RPKI INVALID (\(status)) for \(ip) — prefix \(prefix) originated by \(asnLabel) violates published ROA; validating networks drop this route",
+                rawData: "RPKI INVALID (\(status)) for \(ip) — prefix \(prefix) originated by \(asnLabel) "
+                    + "violates published ROA; validating networks drop this route",
                 metadata: meta
             )
         default:
@@ -365,7 +366,8 @@ struct BGPRPKIPlugin: FootprintPlugin {
                 source: "BGP & RPKI Validation",
                 type: "rpki_unknown",
                 confidenceScore: 0.8,
-                rawData: "RPKI NOT FOUND for \(ip) (\(prefix) originated by \(asnLabel) — no ROA published to protect against BGP hijacking)",
+                rawData: "RPKI NOT FOUND for \(ip) (\(prefix) originated by \(asnLabel) — "
+                    + "no ROA published to protect against BGP hijacking)",
                 metadata: meta
             )
         }

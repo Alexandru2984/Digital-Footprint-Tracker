@@ -73,6 +73,8 @@ struct APIKeyMiddleware: AsyncMiddleware {
                 throw Abort(.unauthorized, reason: "Invalid API key.")
             }
             let hash = sha256Hex(token)
+            // Fluent DB query; SwiftLint's `first_where` targets Swift collections.
+            // swiftlint:disable:next first_where
             guard let apiKey = try await APIKey.query(on: request.db)
                 .filter(\.$keyHash == hash).first(),
                   let keyID = apiKey.id,

@@ -656,3 +656,53 @@ test('live bilingual source status, passkey management, STIX 2.1 export controls
     await passkeyRows.nth(0).getByRole('button', { name: /Revoke passkey YubiKey 5C/i }).click();
     await expect.poll(() => deletedPasskeyPath).toBe('/api/auth/passkeys/00000000-0000-4000-8000-0000000000a1');
 });
+
+test('Phase 3 controls: webhook HMAC secret rotation, SARIF 2.1 export, finding triage, burn-after-reading share option, and read-only shared board viewer render safely', async ({ page }) => {
+    const fixture = await mockAPI(page, { authenticated: true });
+    let savedDecisionPayload = null;
+    page.on('request', req => {
+        if (req.method() === 'PUT' && new URL(req.url()).pathname.endsWith('/decisions')) {
+            try { savedDecisionPayload = JSON.parse(req.postData() || 'null'); } catch {}
+        }
+    });
+
+    // 1) Results view: SARIF 2.1 sync & async export controls + Finding triage bar on remediation fix + burn-after-reading share selector
+    await page.goto('/?scan=00000000-0000-4000-8000-0000000000bb', { waitUntil: 'networkidle' });
+    await expect(page.locator('#export-sarif-btn')).toBeVisible();
+    await page.locator('#async-export-btn').click();
+    await expect(page.locator('#async-export-dropdown [data-format="sarif"]')).toBeVisible();
+    await page.locator('#async-export-btn').click();
+
+    await page.locator('#tab-surface').click();
+    const firstFix = page.locator('#surface-fixes details.js-fix').first();
+    await expect(firstFix.locator('.js-triage-bar')).toBeVisible();
+    await firstFix.locator('.js-triage-bar select').first().selectOption('accepted_risk');
+    await firstFix.locator('.js-triage-bar input[type="text"]').fill('Accepted in test');
+    await firstFix.locator('.js-triage-bar button', { hasText: 'Save triage' }).click();
+    await expect.poll(() => savedDecisionPayload && savedDecisionPayload.status).toBe('accepted_risk');
+
+    await page.locator('#share-btn').click();
+    await expect(page.locator('#share-max-views-select')).toBeVisible();
+    await page.locator('#share-max-views-select').selectOption('1');
+    await page.locator('#share-modal-close').click();
+
+    // 2) Settings: Webhook HMAC-SHA256 secret rotation banner
+    const menu = page.locator('#hamburger-btn');
+    if (await menu.isVisible()) await menu.click();
+    await page.locator('#settings-toggle-btn').click();
+    await page.locator('#rotate-webhook-secret-btn').click();
+    await expect(page.locator('#webhook-secret-created-banner')).toBeVisible();
+    await expect(page.locator('#webhook-secret-created-value')).toHaveText('whsec_test_fixture_0123456789abcdef');
+    await expect(page.locator('#webhook-signing-status')).toContainText('active');
+
+    // 3) Read-only Shared Investigation Board viewer via /share#board:<token> strips fragment & escapes untrusted content
+    await page.goto('/share#board:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', { waitUntil: 'networkidle' });
+    await expect(page.locator('#board-overlay')).toBeVisible();
+    await expect(page.locator('#board-readonly-banner')).toBeVisible();
+    await expect(page.locator('#board-readonly-banner')).toContainText('burned');
+    await expect(page.locator('#board-readonly-banner')).toContainText(fixture.malicious);
+    await expect(page.locator('#board-save-btn')).toBeHidden();
+    expect(await page.locator('[data-browser-xss]').count()).toBe(0);
+    expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
+    expect(new URL(page.url()).hash).toBe('');
+});

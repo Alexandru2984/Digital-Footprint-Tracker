@@ -113,84 +113,93 @@ enum ScanPluginRunner {
         // input no plugin can act on). That is an empty result, not a failure —
         // unless the deadline is what stopped us before anything finished.
         let ranNothing = round1.success + round1.failure == 0 && !timedOut
+        await finalizeScan(
+            scanID: scanID,
+            successCount: successCount,
+            ranNothing: ranNothing,
+            timedOut: timedOut,
+            unavailable: unavailable,
+            app: app,
+            db: db
+        )
+    }
 
+    private static func finalizeScan(
+        scanID: UUID,
+        successCount: Int,
+        ranNothing: Bool,
+        timedOut: Bool,
+        unavailable: Set<String>,
+        app: Application,
+        db: Database
+    ) async {
         do {
-            if let scan = try await Scan.find(scanID, on: db) {
-                // A scan is "completed" as soon as ANY plugin returned (even a
-                // timed-out scan keeps the results plugins already produced — they
-                // were persisted as they arrived). Only mark "failed" when nothing
-                // succeeded: every plugin errored, or the deadline hit before any
-                // finished. This stops a single slow plugin from burying real,
-                // already-saved findings under a "failed" badge.
-                if successCount > 0 || ranNothing {
-                    if timedOut {
-                        app.logger.warning("Scan \(scanID) hit the 120-second deadline; completing with \(successCount) partial result set(s)")
-                    }
-                    scan.status = .completed
-                } else {
-                    if timedOut {
-                        app.logger.warning("Scan \(scanID) exceeded 120-second deadline with no results; marking failed")
-                    }
-                    scan.status = .failed
-                }
-                scan.completedAt = Date()
-                scan.unavailableSources = unavailable.sorted()
-                try await scan.save(on: db)
-                await ScanProgressTracker.shared.remove(for: scanID)
-                // Persist webhook work before returning. Provider/network
-                // failures are retried by the leased outbox worker instead of
-                // being silently lost at the end of this background task.
-                do {
-                    if let userID = scan.$user.id,
-                       let user = try? await User.find(userID, on: db),
-                       try user.webhookURL != nil {
-                        let allResults = try await App.Result.query(on: db)
-                            .filter(\.$scan.$id == scanID)
-                            .all()
-                        let risk = try RiskScorer.compute(results: allResults)
-                        let input = try scan.input
-                        let webhookPayload: [String: Any] = [
-                            "event": "scan.completed",
-                            "scanID": scanID.uuidString.lowercased(),
-                            "input": input,
-                            "status": scan.status.rawValue,
-                            "riskScore": risk.value,
-                            "riskLevel": risk.level.rawValue,
-                            "resultCount": allResults.count,
-                            "completedAt": scan.completedAt?.timeIntervalSince1970 ?? NSNull()
-                        ]
-                        let webhookData = try JSONSerialization.data(
-                            withJSONObject: webhookPayload,
-                            options: [.sortedKeys]
-                        )
-                        _ = try await NotificationOutbox.enqueueWebhook(
-                            userID: userID,
-                            title: "Scan complete",
-                            message: "Scan completed with \(allResults.count) result(s); risk \(risk.level.rawValue) (\(risk.value)/100).",
-                            webhookBody: String(decoding: webhookData, as: UTF8.self),
-                            scanID: scanID,
-                            idempotencyKey: "scan-complete-webhook:\(scanID.uuidString.lowercased())",
-                            app: app
-                        )
-                    }
-                } catch let failure as FieldCrypto.DecryptionFailure {
-                    await SensitiveFieldFailureReporter.report(
-                        failure,
-                        app: app,
-                        context: "scan_completion_webhook"
+            guard let scan = try await Scan.find(scanID, on: db) else { return }
+            if successCount > 0 || ranNothing {
+                if timedOut {
+                    app.logger.warning(
+                        "Scan \(scanID) hit the 120-second deadline; completing with \(successCount) partial result set(s)"
                     )
-                } catch {
-                    app.logger.error("Scan \(scanID): completion webhook enqueue failed.")
                 }
+                scan.status = .completed
+            } else {
+                if timedOut {
+                    app.logger.warning("Scan \(scanID) exceeded 120-second deadline with no results; marking failed")
+                }
+                scan.status = .failed
             }
+            scan.completedAt = Date()
+            scan.unavailableSources = unavailable.sorted()
+            try await scan.save(on: db)
+            await ScanProgressTracker.shared.remove(for: scanID)
+            await enqueueCompletionWebhook(scan: scan, scanID: scanID, app: app, db: db)
         } catch let failure as FieldCrypto.DecryptionFailure {
-            await SensitiveFieldFailureReporter.report(
-                failure,
-                app: app,
-                context: "scan_completion_webhook"
-            )
+            await SensitiveFieldFailureReporter.report(failure, app: app, context: "scan_completion_webhook")
         } catch {
             app.logger.error("Failed to mark scan \(scanID) as finished: \(error)")
+        }
+    }
+
+    private static func enqueueCompletionWebhook(
+        scan: Scan,
+        scanID: UUID,
+        app: Application,
+        db: Database
+    ) async {
+        do {
+            guard let userID = scan.$user.id,
+                  let user = try? await User.find(userID, on: db),
+                  try user.webhookURL != nil else { return }
+            let allResults = try await App.Result.query(on: db)
+                .filter(\.$scan.$id == scanID)
+                .all()
+            let risk = try RiskScorer.compute(results: allResults)
+            let input = try scan.input
+            let webhookPayload: [String: Any] = [
+                "event": "scan.completed",
+                "scanID": scanID.uuidString.lowercased(),
+                "input": input,
+                "status": scan.status.rawValue,
+                "riskScore": risk.value,
+                "riskLevel": risk.level.rawValue,
+                "resultCount": allResults.count,
+                "completedAt": scan.completedAt?.timeIntervalSince1970 ?? NSNull()
+            ]
+            let webhookData = try JSONSerialization.data(withJSONObject: webhookPayload, options: [.sortedKeys])
+            let webhookBody = String(bytes: webhookData, encoding: .utf8) ?? "{}"
+            _ = try await NotificationOutbox.enqueueWebhook(
+                userID: userID,
+                title: "Scan complete",
+                message: "Scan completed with \(allResults.count) result(s); risk \(risk.level.rawValue) (\(risk.value)/100).",
+                webhookBody: webhookBody,
+                scanID: scanID,
+                idempotencyKey: "scan-complete-webhook:\(scanID.uuidString.lowercased())",
+                app: app
+            )
+        } catch let failure as FieldCrypto.DecryptionFailure {
+            await SensitiveFieldFailureReporter.report(failure, app: app, context: "scan_completion_webhook")
+        } catch {
+            app.logger.error("Scan \(scanID): completion webhook enqueue failed.")
         }
     }
 
@@ -307,56 +316,18 @@ enum ScanPluginRunner {
                 race.start(continuation)
                 let work = Task { () -> Outcome in
                     await PluginHealth.$probe.withValue(probe) { () async -> Outcome in
-                        do {
-                            var produced: [PluginResult] = []
-                            // Asked once, at the first cache miss: a failing plugin
-                            // gets at most one probe per window, not one per candidate.
-                            var admitted: Bool?
-                            var skippedLive = false
-                            for candidate in pCandidates {
-                                guard !Task.isCancelled else { break }
-                                let cInput = candidate.value
-                                let raw: [PluginResult]
-                                if useCache, let cached = await PluginCacheStore.lookup(
-                                    pluginName: plugin.cacheKey,
-                                    input: cInput,
-                                    on: db,
-                                    logger: app.logger
-                                ) {
-                                    raw = PluginResultLimits.sanitize(cached)
-                                } else {
-                                    if admitted == nil { admitted = await PluginHealth.shared.admit(pName) }
-                                    guard admitted == true else {
-                                        skippedLive = true
-                                        app.logger.debug("Plugin \(pName) is failing; skipped its live run for this candidate.")
-                                        continue
-                                    }
-                                    probe.markLive()
-                                    let fresh = try await plugin.scan(input: cInput, on: app)
-                                    let bounded = PluginResultLimits.sanitize(fresh)
-                                    if useCache {
-                                        await PluginCacheStore.store(pluginName: plugin.cacheKey, input: cInput, results: bounded, ttl: pTTL, on: db, logger: app.logger)
-                                    }
-                                    raw = bounded
-                                }
-                                // Abandoned after its timeout, the work stops here
-                                // rather than writing into a round already closed.
-                                try Task.checkCancellation()
-                                for pr in raw where try await persist(pr, candidate: candidate, scanID: scanID, dedup: dedup, on: db) {
-                                    // With the provenance the stored row carries, so
-                                    // pivot mining can weigh whose account it is.
-                                    produced.append(PluginResult(
-                                        source: pr.source, type: pr.type, confidenceScore: pr.confidenceScore,
-                                        rawData: pr.rawData,
-                                        metadata: (pr.metadata ?? [:]).merging(
-                                            ["queriedAs": String(cInput.prefix(200)), "via": candidate.origin.key]) { $1 }))
-                                }
-                            }
-                            return .done(name: pName, succeeded: true, results: produced, skipped: skippedLive)
-                        } catch {
-                            app.logger.error("Plugin \(pName) failed: \(error)")
-                            return .done(name: pName, succeeded: false, results: [])
-                        }
+                        await executePluginCandidates(
+                            plugin,
+                            name: pName,
+                            cacheTTL: pTTL,
+                            candidates: pCandidates,
+                            scanID: scanID,
+                            app: app,
+                            db: db,
+                            useCache: useCache,
+                            dedup: dedup,
+                            probe: probe
+                        )
                     }
                 }
                 race.track(work)
@@ -397,6 +368,75 @@ enum ScanPluginRunner {
             )
         }
         return outcome
+    }
+
+    private static func executePluginCandidates(
+        _ plugin: any FootprintPlugin,
+        name pName: String,
+        cacheTTL pTTL: TimeInterval,
+        candidates pCandidates: [TargetDeriver.Candidate],
+        scanID: UUID,
+        app: Application,
+        db: Database,
+        useCache: Bool,
+        dedup: ResultDedupStore,
+        probe: PluginHealth.RunProbe
+    ) async -> Outcome {
+        do {
+            var produced: [PluginResult] = []
+            var admitted: Bool?
+            var skippedLive = false
+            for candidate in pCandidates {
+                guard !Task.isCancelled else { break }
+                let cInput = candidate.value
+                let raw: [PluginResult]
+                if useCache, let cached = await PluginCacheStore.lookup(
+                    pluginName: plugin.cacheKey,
+                    input: cInput,
+                    on: db,
+                    logger: app.logger
+                ) {
+                    raw = PluginResultLimits.sanitize(cached)
+                } else {
+                    if admitted == nil { admitted = await PluginHealth.shared.admit(pName) }
+                    guard admitted == true else {
+                        skippedLive = true
+                        app.logger.debug("Plugin \(pName) is failing; skipped its live run for this candidate.")
+                        continue
+                    }
+                    probe.markLive()
+                    let fresh = try await plugin.scan(input: cInput, on: app)
+                    let bounded = PluginResultLimits.sanitize(fresh)
+                    if useCache {
+                        await PluginCacheStore.store(
+                            pluginName: plugin.cacheKey,
+                            input: cInput,
+                            results: bounded,
+                            ttl: pTTL,
+                            on: db,
+                            logger: app.logger
+                        )
+                    }
+                    raw = bounded
+                }
+                try Task.checkCancellation()
+                for pr in raw where try await persist(pr, candidate: candidate, scanID: scanID, dedup: dedup, on: db) {
+                    produced.append(PluginResult(
+                        source: pr.source,
+                        type: pr.type,
+                        confidenceScore: pr.confidenceScore,
+                        rawData: pr.rawData,
+                        metadata: (pr.metadata ?? [:]).merging(
+                            ["queriedAs": String(cInput.prefix(200)), "via": candidate.origin.key]
+                        ) { $1 }
+                    ))
+                }
+            }
+            return .done(name: pName, succeeded: true, results: produced, skipped: skippedLive)
+        } catch {
+            app.logger.error("Plugin \(pName) failed: \(error)")
+            return .done(name: pName, succeeded: false, results: [])
+        }
     }
 
     /// The first of a plugin's work, its timeout and the round's cancellation

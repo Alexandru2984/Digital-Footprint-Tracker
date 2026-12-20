@@ -310,7 +310,7 @@ enum WebAuthnVerifier {
         case int(Int64)
         case bytes(Data)
         case text(String)
-        case array([CBORValue])
+        case array([Self])
         case map([CBORPair])
         case simple(UInt8)
     }

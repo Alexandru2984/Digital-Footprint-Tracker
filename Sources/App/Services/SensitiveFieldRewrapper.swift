@@ -553,31 +553,47 @@ private extension SensitiveFieldRewrapper {
             }
             return progress(rows)
         case .verifiedTargets:
-            let rows = try await verifiedTargetBatch(
-                after: cursor, limit: limit, lockForUpdate: true, on: database
-            )
-            for row in rows {
-                do {
-                    row.setValue(try row.value)
-                    try await row.update(on: database)
-                } catch { throw recordFailure(.rewrite, phase, row.id) }
-            }
-            return progress(rows)
+            return try await rewriteVerifiedTargets(after: cursor, limit: limit, on: database)
         case .findingDecisions:
-            let rows = try await findingDecisionBatch(
-                after: cursor, limit: limit, lockForUpdate: true, on: database
-            )
-            for row in rows {
-                do {
-                    let target = try row.target
-                    let note = try row.note
-                    row.setTarget(target)
-                    row.setNote(note)
-                    try await row.update(on: database)
-                } catch { throw recordFailure(.rewrite, phase, row.id) }
-            }
-            return progress(rows)
+            return try await rewriteFindingDecisions(after: cursor, limit: limit, on: database)
         }
+    }
+
+    private static func rewriteVerifiedTargets(
+        after cursor: UUID?,
+        limit: Int,
+        on database: Database
+    ) async throws -> BatchProgress {
+        let rows = try await verifiedTargetBatch(
+            after: cursor, limit: limit, lockForUpdate: true, on: database
+        )
+        for row in rows {
+            do {
+                row.setValue(try row.value)
+                try await row.update(on: database)
+            } catch { throw recordFailure(.rewrite, .verifiedTargets, row.id) }
+        }
+        return progress(rows)
+    }
+
+    private static func rewriteFindingDecisions(
+        after cursor: UUID?,
+        limit: Int,
+        on database: Database
+    ) async throws -> BatchProgress {
+        let rows = try await findingDecisionBatch(
+            after: cursor, limit: limit, lockForUpdate: true, on: database
+        )
+        for row in rows {
+            do {
+                let target = try row.target
+                let note = try row.note
+                row.setTarget(target)
+                row.setNote(note)
+                try await row.update(on: database)
+            } catch { throw recordFailure(.rewrite, .findingDecisions, row.id) }
+        }
+        return progress(rows)
     }
 
     private static func rewriteUsers(
@@ -774,37 +790,53 @@ private extension SensitiveFieldRewrapper {
             }
             return progress(rows)
         case .verifiedTargets:
-            let rows = try await verifiedTargetBatch(after: cursor, limit: limit, on: database)
-            for row in rows {
-                let plaintext = try decryptCurrent(
-                    row.valueCipher,
-                    field: .verifiedTargetValue,
-                    stage: .verify,
-                    phase: phase,
-                    id: row.id
-                )
-                guard row.valueHash == FieldCrypto.blindIndex(plaintext) else {
-                    throw recordFailure(.verify, phase, row.id)
-                }
-            }
-            return progress(rows)
+            return try await verifyVerifiedTargets(after: cursor, limit: limit, on: database)
         case .findingDecisions:
-            let rows = try await findingDecisionBatch(after: cursor, limit: limit, on: database)
-            for row in rows {
-                let plaintext = try decryptCurrent(
-                    row.targetCipher,
-                    field: .findingDecisionTarget,
-                    stage: .verify,
-                    phase: phase,
-                    id: row.id
-                )
-                guard row.targetHash == FieldCrypto.blindIndex(plaintext) else {
-                    throw recordFailure(.verify, phase, row.id)
-                }
-                try verifyOptional(row.noteCipher, field: .findingDecisionNote, phase: phase, id: row.id)
-            }
-            return progress(rows)
+            return try await verifyFindingDecisions(after: cursor, limit: limit, on: database)
         }
+    }
+
+    private static func verifyVerifiedTargets(
+        after cursor: UUID?,
+        limit: Int,
+        on database: Database
+    ) async throws -> BatchProgress {
+        let rows = try await verifiedTargetBatch(after: cursor, limit: limit, on: database)
+        for row in rows {
+            let plaintext = try decryptCurrent(
+                row.valueCipher,
+                field: .verifiedTargetValue,
+                stage: .verify,
+                phase: .verifiedTargets,
+                id: row.id
+            )
+            guard row.valueHash == FieldCrypto.blindIndex(plaintext) else {
+                throw recordFailure(.verify, .verifiedTargets, row.id)
+            }
+        }
+        return progress(rows)
+    }
+
+    private static func verifyFindingDecisions(
+        after cursor: UUID?,
+        limit: Int,
+        on database: Database
+    ) async throws -> BatchProgress {
+        let rows = try await findingDecisionBatch(after: cursor, limit: limit, on: database)
+        for row in rows {
+            let plaintext = try decryptCurrent(
+                row.targetCipher,
+                field: .findingDecisionTarget,
+                stage: .verify,
+                phase: .findingDecisions,
+                id: row.id
+            )
+            guard row.targetHash == FieldCrypto.blindIndex(plaintext) else {
+                throw recordFailure(.verify, .findingDecisions, row.id)
+            }
+            try verifyOptional(row.noteCipher, field: .findingDecisionNote, phase: .findingDecisions, id: row.id)
+        }
+        return progress(rows)
     }
 
     private static func verifyOptional(

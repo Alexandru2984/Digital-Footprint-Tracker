@@ -33,13 +33,15 @@ enum Dossier {
         let firstSeen: String?
         let lastSeen: String?
 
-        static var empty: Summary { Dossier.emptySummary }
+        static let empty = Self(
+            headline: "", name: nil, confirmed: [], probable: [], unconfirmedCount: 0,
+            sites: [], emails: [], phones: [], locations: [], organizations: [],
+            breachCount: 0, sensitiveData: [], latestBreach: nil, firstSeen: nil, lastSeen: nil
+        )
     }
 
     static let confirmedScore = 80
-    static let emptySummary = Summary(
-        headline: "", name: nil, confirmed: [], probable: [], unconfirmedCount: 0, sites: [], emails: [], phones: [],
-        locations: [], organizations: [], breachCount: 0, sensitiveData: [], latestBreach: nil, firstSeen: nil, lastSeen: nil)
+    static var emptySummary: Summary { Summary.empty }
     static let probableScore = 50
     private static let siteKinds: Set<String> = ["dns", "web", "domain", "generic_web_site"]
     private static let sensitiveMarkers = [

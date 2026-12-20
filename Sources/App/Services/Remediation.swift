@@ -34,7 +34,27 @@ enum Remediation {
         /// A record or configuration block to copy, when one applies.
         let snippet: String?
         /// Owner-scoped triage / risk-acceptance decision when attached.
-        var decision: FindingDecisionDTO? = nil
+        var decision: FindingDecisionDTO?
+
+        init(
+            id: String,
+            priority: Priority,
+            target: String,
+            title: String,
+            why: String,
+            steps: [String],
+            snippet: String?,
+            decision: FindingDecisionDTO? = nil
+        ) {
+            self.id = id
+            self.priority = priority
+            self.target = target
+            self.title = title
+            self.why = why
+            self.steps = steps
+            self.snippet = snippet
+            self.decision = decision
+        }
     }
 
     struct Input: Sendable {
@@ -385,9 +405,11 @@ enum Remediation {
         Fix(
             id: "rpki:\(prefix)", priority: .high, target: ip,
             title: "Fix RPKI ROA mismatch for \(prefix) (\(asn))",
-            why: "BGP route origin validation returned '\(status)'. Networks enforcing Route Origin Validation (ROV) drop RPKI-invalid routes, causing reachability outages or signaling a BGP hijack.",
+            why: "BGP route origin validation returned '\(status)'. Networks enforcing Route Origin Validation "
+                + "(ROV) drop RPKI-invalid routes, causing reachability outages or signaling a BGP hijack.",
             steps: [
-                "Verify in your Regional Internet Registry portal (RIPE NCC, ARIN, APNIC, LACNIC, or AFRINIC) that the origin ASN (\(asn)) and prefix maxLength match your live BGP announcement.",
+                "Verify in your Regional Internet Registry portal (RIPE NCC, ARIN, APNIC, LACNIC, or AFRINIC) "
+                    + "that origin ASN (\(asn)) and prefix maxLength match your live BGP announcement.",
                 "Create or update the ROA for \(prefix) and confirm RIPEstat reports status 'valid' within 15 minutes."
             ],
             snippet: nil

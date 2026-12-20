@@ -2561,7 +2561,7 @@
                     const saveBtn = document.createElement('button');
                     saveBtn.type = 'button';
                     saveBtn.textContent = 'Save triage';
-                    saveBtn.style.cssText = 'font-size:11px;padding:3px 8px;border-radius:4px;background:#0284c7;color:#fff;border:none;cursor:pointer;font-weight:600;';
+                    saveBtn.style.cssText = 'font-size:11px;padding:3px 8px;border-radius:4px;background:#0369a1;color:#fff;border:none;cursor:pointer;font-weight:600;';
                     saveBtn.addEventListener('click', async () => {
                         saveBtn.disabled = true;
                         try {

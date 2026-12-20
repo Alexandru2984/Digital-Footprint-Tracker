@@ -1,7 +1,7 @@
 import Vapor
 
 func routes(_ app: Application) throws {
-    app.get { req async in
+    app.get { _ async in
         "Digital Footprint Tracker API is running!"
     }
 
@@ -37,82 +37,42 @@ func routes(_ app: Application) throws {
 
     let scanController = ScanController()
     try app.register(collection: scanController)
+    try registerAuthAndAccountControllers(on: app)
+    try registerScanFeatureControllers(on: app)
+    try registerPlatformControllers(on: app)
+}
 
-    let statsController = StatsController()
-    try app.register(collection: statsController)
+private func registerAuthAndAccountControllers(on app: Application) throws {
+    try app.register(collection: AuthController())
+    try app.register(collection: TwoFactorController())
+    try app.register(collection: WebAuthnController())
+    try app.register(collection: UserController())
+    try app.register(collection: APIKeyController())
+    try app.register(collection: AccountController())
+    try app.register(collection: AdminController())
+}
 
-    let authController = AuthController()
-    try app.register(collection: authController)
+private func registerScanFeatureControllers(on app: Application) throws {
+    try app.register(collection: StatsController())
+    try app.register(collection: ReportController())
+    try app.register(collection: ExportController())
+    try app.register(collection: ExportJobController())
+    try app.register(collection: TagController())
+    try app.register(collection: TargetController())
+    try app.register(collection: ScheduledScanController())
+    try app.register(collection: CorrelationController())
+    try app.register(collection: IdentityController())
+    try app.register(collection: TimelineController())
+    try app.register(collection: RemediationController())
+    try app.register(collection: FindingDecisionController())
+    try app.register(collection: DiffController())
+}
 
-    let twoFactorController = TwoFactorController()
-    try app.register(collection: twoFactorController)
-
-    let webAuthnController = WebAuthnController()
-    try app.register(collection: webAuthnController)
-
-    let userController = UserController()
-    try app.register(collection: userController)
-
-    let reportController = ReportController()
-    try app.register(collection: reportController)
-
-    let adminController = AdminController()
-    try app.register(collection: adminController)
-
-    let exportController = ExportController()
-    try app.register(collection: exportController)
-
-    let exportJobController = ExportJobController()
-    try app.register(collection: exportJobController)
-
-    let tagController = TagController()
-    try app.register(collection: tagController)
-
-    let targetController = TargetController()
-    try app.register(collection: targetController)
-
-    let scheduledScanController = ScheduledScanController()
-    try app.register(collection: scheduledScanController)
-
-    let correlationController = CorrelationController()
-    try app.register(collection: correlationController)
-
-    let identityController = IdentityController()
-    try app.register(collection: identityController)
-
-    let timelineController = TimelineController()
-    try app.register(collection: timelineController)
-
-    let remediationController = RemediationController()
-    try app.register(collection: remediationController)
-
-    let findingDecisionController = FindingDecisionController()
-    try app.register(collection: findingDecisionController)
-
-    let diffController = DiffController()
-    try app.register(collection: diffController)
-
-    let notificationController = NotificationController()
-    try app.register(collection: notificationController)
-
-    let apiKeyController = APIKeyController()
-    try app.register(collection: apiKeyController)
-
-    let healthController = HealthController()
-    try app.register(collection: healthController)
-
-    let shareController = ShareController()
-    try app.register(collection: shareController)
-
-    let bulkScanController = BulkScanController()
-    try app.register(collection: bulkScanController)
-
-    let accountController = AccountController()
-    try app.register(collection: accountController)
-
-    let investigationController = InvestigationController()
-    try app.register(collection: investigationController)
-
-    let darkWebInvestigationController = DarkWebInvestigationController()
-    try app.register(collection: darkWebInvestigationController)
+private func registerPlatformControllers(on app: Application) throws {
+    try app.register(collection: NotificationController())
+    try app.register(collection: HealthController())
+    try app.register(collection: ShareController())
+    try app.register(collection: BulkScanController())
+    try app.register(collection: InvestigationController())
+    try app.register(collection: DarkWebInvestigationController())
 }

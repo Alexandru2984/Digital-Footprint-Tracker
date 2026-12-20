@@ -13,7 +13,7 @@ final class ScheduledScan: Model {
         let alertOnNewBreach: Bool
         let alertOnAnyNew: Bool
 
-        static let `default` = AlertPolicy(
+        static let `default` = Self(
             minRiskScore: nil,
             alertOnNewPort: true,
             alertOnNewCVE: true,

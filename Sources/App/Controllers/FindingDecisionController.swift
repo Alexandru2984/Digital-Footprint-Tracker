@@ -83,6 +83,7 @@ struct FindingDecisionController: RouteCollection {
 
         let target = try scan.input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let candidates = FieldCrypto.blindIndexCandidates(target)
+        // swiftlint:disable:next first_where
         let existing = try await FindingDecision.query(on: req.db)
             .filter(\.$user.$id == userID)
             .filter(\.$targetHash ~~ candidates)

@@ -94,19 +94,10 @@ enum BoundedProcess {
         }
 
         var childEnvironment = environment
-        var temporaryDirectory: URL?
-        if privateTemporaryDirectory {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("dft-process-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(
-                at: directory,
-                withIntermediateDirectories: false,
-                attributes: [.posixPermissions: NSNumber(value: 0o700)]
-            )
-            temporaryDirectory = directory
-            childEnvironment["HOME"] = directory.path
-            childEnvironment["TMPDIR"] = directory.path
-        }
+        let temporaryDirectory = try preparePrivateTemporaryDirectory(
+            enabled: privateTemporaryDirectory,
+            environment: &childEnvironment
+        )
         defer {
             if let temporaryDirectory {
                 try? FileManager.default.removeItem(at: temporaryDirectory)
@@ -126,95 +117,120 @@ enum BoundedProcess {
 
         try process.run()
         let state = CaptureState(maxBytes: maxOutputBytes)
-        let processID = process.processIdentifier
         let exit = ExitState()
 
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let finish = ResumeOnce(continuation)
                 let work = DispatchGroup()
-
-                work.enter()
-                DispatchQueue.global(qos: .utility).async {
-                    defer {
-                        try? outputPipe.fileHandleForReading.close()
-                        work.leave()
-                    }
-                    // POSIX read, not `read(upToCount:)`: that one holds what
-                    // arrived until the count fills or the pipe closes, so a
-                    // pipe a leftover grandchild keeps open would hide output
-                    // the child already wrote.
-                    let descriptor = outputPipe.fileHandleForReading.fileDescriptor
-                    var buffer = [UInt8](repeating: 0, count: 64 * 1_024)
-                    while true {
-                        let count = buffer.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
-                        if count == 0 { break }
-                        if count < 0 {
-                            if errno == EINTR { continue }
-                            state.markReadFailed()
-                            stop(process, unless: exit)
-                            break
-                        }
-                        if state.append(Data(buffer[0..<count])) { stop(process, unless: exit) }
-                    }
-                }
-
-                work.enter()
-                DispatchQueue.global(qos: .utility).async {
-                    defer {
-                        try? inputPipe.fileHandleForWriting.close()
-                        work.leave()
-                    }
-                    if !stdin.isEmpty {
-                        try? inputPipe.fileHandleForWriting.write(contentsOf: stdin)
-                    }
-                }
-
-                // Not `waitUntilExit()`: Foundation on Linux has missed a
-                // child's exit in production, leaving it a zombie and the
-                // wait (and the scan behind it) stuck for good. Watch the
-                // child here instead: reap a zombie ourselves, kill one that
-                // outlives the deadline, and give up waiting soon after.
-                work.enter()
-                DispatchQueue.global(qos: .utility).async {
-                    defer { work.leave() }
-                    let deadline = Date().addingTimeInterval(timeout)
-                    var killedAt: Date?
-                    var zombieSince: Date?
-                    while process.isRunning {
-                        // Foundation normally reaps within milliseconds; only a
-                        // zombie it has left for a second is ours to collect.
-                        if isZombie(processID) {
-                            let since = zombieSince ?? Date()
-                            zombieSince = since
-                            if Date().timeIntervalSince(since) > 1, let status = reap(processID) {
-                                exit.record(status)
-                                break
-                            }
-                        } else {
-                            zombieSince = nil
-                        }
-                        if killedAt == nil, Date() >= deadline {
-                            state.markTimedOut()
-                            stop(process, unless: exit)
-                            killedAt = Date()
-                        }
-                        if let killedAt, Date().timeIntervalSince(killedAt) > 5 { break }
-                        usleep(50_000)
-                    }
-                    // The child is gone (or abandoned). A grandchild still
-                    // holding the output pipe must not hold the caller too.
-                    DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) {
-                        finish.resume(state.snapshot(exitStatus: exit.status(of: process)))
-                    }
-                }
-
+                startOutputDrain(pipe: outputPipe, process: process, state: state, exit: exit, group: work)
+                startInputFeed(pipe: inputPipe, stdin: stdin, group: work)
+                startExitMonitor(process: process, timeout: timeout, state: state, exit: exit, finish: finish, group: work)
                 work.notify(queue: .global(qos: .utility)) {
                     finish.resume(state.snapshot(exitStatus: exit.status(of: process)))
                 }
             }
         } onCancel: {
             stop(process, unless: exit)
+        }
+    }
+
+    private static func preparePrivateTemporaryDirectory(
+        enabled: Bool,
+        environment: inout [String: String]
+    ) throws -> URL? {
+        guard enabled else { return nil }
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dft-process-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: NSNumber(value: 0o700)]
+        )
+        environment["HOME"] = directory.path
+        environment["TMPDIR"] = directory.path
+        return directory
+    }
+
+    private static func startOutputDrain(
+        pipe: Pipe,
+        process: Process,
+        state: CaptureState,
+        exit: ExitState,
+        group: DispatchGroup
+    ) {
+        group.enter()
+        DispatchQueue.global(qos: .utility).async {
+            defer {
+                try? pipe.fileHandleForReading.close()
+                group.leave()
+            }
+            let descriptor = pipe.fileHandleForReading.fileDescriptor
+            var buffer = [UInt8](repeating: 0, count: 64 * 1_024)
+            while true {
+                let count = buffer.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
+                if count == 0 { break }
+                if count < 0 {
+                    if errno == EINTR { continue }
+                    state.markReadFailed()
+                    stop(process, unless: exit)
+                    break
+                }
+                if state.append(Data(buffer[0..<count])) { stop(process, unless: exit) }
+            }
+        }
+    }
+
+    private static func startInputFeed(pipe: Pipe, stdin: Data, group: DispatchGroup) {
+        group.enter()
+        DispatchQueue.global(qos: .utility).async {
+            defer {
+                try? pipe.fileHandleForWriting.close()
+                group.leave()
+            }
+            if !stdin.isEmpty {
+                try? pipe.fileHandleForWriting.write(contentsOf: stdin)
+            }
+        }
+    }
+
+    private static func startExitMonitor(
+        process: Process,
+        timeout: TimeInterval,
+        state: CaptureState,
+        exit: ExitState,
+        finish: ResumeOnce,
+        group: DispatchGroup
+    ) {
+        let processID = process.processIdentifier
+        group.enter()
+        DispatchQueue.global(qos: .utility).async {
+            defer { group.leave() }
+            let deadline = Date().addingTimeInterval(timeout)
+            var killedAt: Date?
+            var zombieSince: Date?
+            while process.isRunning {
+                if isZombie(processID) {
+                    let since = zombieSince ?? Date()
+                    zombieSince = since
+                    if Date().timeIntervalSince(since) > 1, let status = reap(processID) {
+                        exit.record(status)
+                        break
+                    }
+                } else {
+                    zombieSince = nil
+                }
+                if killedAt == nil, Date() >= deadline {
+                    state.markTimedOut()
+                    stop(process, unless: exit)
+                    killedAt = Date()
+                }
+                if let killedAt, Date().timeIntervalSince(killedAt) > 5 { break }
+                usleep(50_000)
+            }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) {
+                finish.resume(state.snapshot(exitStatus: exit.status(of: process)))
+            }
         }
     }
 
