@@ -148,6 +148,7 @@ enum APIKeyRoutePolicy {
 
         Rule(.GET, "/health", .allowPublic),
         Rule(.GET, "/status", .allowPublic),
+        Rule(.GET, "/badge/:domain", .allowPublic),
         Rule(.GET, "/ready", .deny),
         Rule(.GET, "/metrics", .deny),
         Rule(.POST, "/geolocate", .allowPublic),

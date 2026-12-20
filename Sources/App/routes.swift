@@ -71,6 +71,7 @@ private func registerScanFeatureControllers(on app: Application) throws {
 private func registerPlatformControllers(on app: Application) throws {
     try app.register(collection: NotificationController())
     try app.register(collection: HealthController())
+    try app.register(collection: BadgeController())
     try app.register(collection: ShareController())
     try app.register(collection: BulkScanController())
     try app.register(collection: InvestigationController())

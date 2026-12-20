@@ -2928,3 +2928,14 @@ paths:
         '200': { description: Read-only shared investigation board snapshot }
         '401': { description: Password required or incorrect }
         '410': { description: Share link expired or reached its view limit }
+
+  /badge/{domain}:
+    parameters:
+      - { name: domain, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Render a passive DNS security posture SVG badge for a public domain
+      tags: [Scan]
+      security: []
+      responses:
+        '200': { description: Embeddable SVG security posture badge }
+        '400': { description: Invalid or non-public domain name }

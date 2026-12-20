@@ -17,6 +17,15 @@ export async function mockAPI(page, options = {}) {
 
     await page.route('**/api/**', async route => {
         const pathname = new URL(route.request().url()).pathname;
+        if (pathname.startsWith('/api/badge/')) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="186" height="20" role="img" aria-label="Security Posture: A (85/100)"><rect width="104" height="20" fill="#1e293b"/><rect x="104" width="82" height="20" fill="#047857"/></svg>';
+            await route.fulfill({
+                status: 200,
+                contentType: 'image/svg+xml; charset=utf-8',
+                body: svg,
+            });
+            return;
+        }
         let status = 200;
         let body = {};
 

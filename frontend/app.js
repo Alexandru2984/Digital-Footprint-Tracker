@@ -306,6 +306,8 @@
             if (identityPanel) { identityPanel.classList.add('hidden'); identityPanel.replaceChildren(); }
             const scorecards = document.getElementById('posture-scorecards');
             if (scorecards) { scorecards.classList.add('hidden'); scorecards.replaceChildren(); }
+            const badgeCard = document.getElementById('domain-badge-card');
+            if (badgeCard) { badgeCard.classList.add('hidden'); badgeCard.replaceChildren(); }
             const preflightCard = document.getElementById('preflight-card');
             if (preflightCard) preflightCard.classList.add('hidden');
             const filterSummary = document.getElementById('results-filter-summary');
@@ -914,6 +916,80 @@
                 container.appendChild(btn);
             }
             container.classList.remove('hidden');
+            renderDomainBadgeCard(scanData && scanData.input);
+        }
+
+        function normalizePublicDomainForBadge(raw) {
+            const candidate = String(raw || '').trim().toLowerCase().replace(/\.+$/, '');
+            if (!candidate || candidate.length > 253 || candidate.includes('@') || candidate.includes('/')) return null;
+            if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(candidate)) return null;
+            const labels = candidate.split('.');
+            const tld = labels[labels.length - 1];
+            const blocked = new Set(['arpa', 'corp', 'home', 'internal', 'invalid', 'lan', 'local', 'localhost', 'onion', 'private']);
+            if (tld.length < 2 || /^\d+$/.test(tld) || blocked.has(tld)) return null;
+            return candidate;
+        }
+
+        function renderDomainBadgeCard(rawInput) {
+            const card = document.getElementById('domain-badge-card');
+            if (!card) return;
+            const domain = normalizePublicDomainForBadge(rawInput);
+            if (!domain) {
+                card.classList.add('hidden');
+                card.replaceChildren();
+                return;
+            }
+            const origin = window.location.origin || 'https://swift.micutu.com';
+            const badgePath = '/api/badge/' + encodeURIComponent(domain) + '.svg';
+            const badgeURL = origin + badgePath;
+            const targetURL = origin + '/?q=' + encodeURIComponent(domain);
+            const mdSnippet = `[![Security Posture](${badgeURL})](${targetURL})`;
+            const htmlSnippet = `<a href="${targetURL}"><img src="${badgeURL}" alt="Security posture for ${domain}" width="186" height="20"></a>`;
+
+            const wrap = document.createElement('div');
+            wrap.className = 'bg-dark-800 border border-dark-700 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5';
+
+            const left = document.createElement('div');
+            left.className = 'flex flex-wrap items-center gap-2.5 min-w-0';
+            const title = document.createElement('span');
+            title.className = 'text-[10px] font-bold uppercase tracking-wider text-slate-400';
+            title.textContent = 'README BADGE';
+            const img = document.createElement('img');
+            img.src = badgePath;
+            img.alt = 'Security posture badge for ' + domain;
+            img.width = 186;
+            img.height = 20;
+            img.loading = 'lazy';
+            img.className = 'rounded-xs shrink-0';
+            const hint = document.createElement('span');
+            hint.className = 'text-[11px] text-slate-400 truncate';
+            hint.textContent = 'Live SPF · DMARC · DNSSEC · CAA · MTA-STS · BIMI · DANE grade';
+            left.append(title, img, hint);
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1.5 shrink-0';
+            const copyBtn = (label, snippet) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'min-h-6 px-2.5 py-1 text-[10px] font-semibold bg-dark-900 hover:bg-dark-700 border border-dark-600 text-slate-200 rounded-sm transition-colors';
+                btn.textContent = label;
+                btn.addEventListener('click', () => {
+                    if (!navigator.clipboard) return;
+                    navigator.clipboard.writeText(snippet).then(() => {
+                        btn.textContent = 'Copied!';
+                        setTimeout(() => { btn.textContent = label; }, 1600);
+                    }).catch(() => {});
+                });
+                return btn;
+            };
+            actions.append(
+                copyBtn('Copy Markdown', mdSnippet),
+                copyBtn('Copy HTML', htmlSnippet)
+            );
+
+            wrap.append(left, actions);
+            card.replaceChildren(wrap);
+            card.classList.remove('hidden');
         }
 
         // Fetches and renders the synthesized identity profile for a scan.
