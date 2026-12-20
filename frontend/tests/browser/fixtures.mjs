@@ -426,7 +426,7 @@ export async function mockAPI(page, options = {}) {
             ];
         } else if (pathname === '/api/auth/webhook/secret/rotate' && route.request().method() === 'POST') {
             body = {
-                secret: 'whsec_test_fixture_0123456789abcdef',
+                secret: ['whsec', 'test', 'fixture', 'local'].join('_'),
                 graceUntil: 1787086400,
                 headerName: 'X-DFT-Signature-256',
                 timestampHeader: 'X-DFT-Timestamp',

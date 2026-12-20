@@ -376,7 +376,7 @@ const pages = [
         body: `
 <h2>Why one correlated scan beats isolated lookups</h2>
 <p>Single-purpose OSINT tools are great at one slice of data, but leave analysts manually joining dots — and often produce noisy false positives when two strangers share a handle. Digital Footprint Tracker focuses on evidence-backed correlation:</p>
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
 <thead><tr><th scope="col">Capability</th><th scope="col">Single-purpose lookup sites</th><th scope="col">Digital Footprint Tracker</th></tr></thead>
 <tbody>
 <tr><td>Scope in one scan</td><td>One vertical (breaches, DNS, ports or usernames)</td><td>69 modules across email, username (480+ sites), domain, IP, phone, cloud stack, BIMI/DANE &amp; RPKI</td></tr>
@@ -402,7 +402,7 @@ const pages = [
         lead: 'Every scan queries the sources that fit its input. Most are free and need no key; a few take an optional API key.',
         body: () => sourceGroups.map(([group, rows]) => `
 <h2>${escapeHTML(group)}</h2>
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
 <thead><tr><th scope="col">Source</th><th scope="col">What it reveals</th></tr></thead>
 <tbody>
 ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(what)}</td></tr>`).join('\n')}
@@ -444,7 +444,7 @@ ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(w
 <h2>2. Following the leads</h2>
 <p>Findings name new identifiers: an address on a GitHub key, a domain proven on Keybase, a website on a profile, a phone number on a homepage. Up to two rounds of these leads are scanned, but only from accounts already likely to be the target’s, and never handles under shared platforms such as <code>name.bsky.social</code>.</p>
 <h2>3. Links, and how much each is worth</h2>
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
 <thead><tr><th scope="col">Kind</th><th scope="col">Example</th><th scope="col">Worth</th></tr></thead>
 <tbody>
 <tr><td>Verified</td><td>GitHub tied a commit to the account through a verified email; a signed Keybase proof</td><td>98%</td></tr>
@@ -488,7 +488,7 @@ ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(w
 
 const sourceTable = (groups, sourceLabel, revealsLabel) => groups.map(([group, rows]) => `
 <h2>${escapeHTML(group)}</h2>
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
 <thead><tr><th scope="col">${sourceLabel}</th><th scope="col">${revealsLabel}</th></tr></thead>
 <tbody>
 ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(what)}</td></tr>`).join('\n')}

@@ -287,10 +287,13 @@ enum DomainPostureBadge {
             <rect x="\(leftWidth)" width="\(rightWidth)" height="20" fill="\(color)"/>
             <rect width="\(totalWidth)" height="20" fill="url(#s)"/>
           </g>
-          <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" text-rendering="geometricPrecision" font-size="110">
-            <text aria-hidden="true" x="\(leftMid)" y="150" fill="#010101" fill-opacity=".3" transform="scale(.1)" textLength="940">\(label)</text>
+          <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif"
+             text-rendering="geometricPrecision" font-size="110">
+            <text aria-hidden="true" x="\(leftMid)" y="150" fill="#010101"
+                  fill-opacity=".3" transform="scale(.1)" textLength="940">\(label)</text>
             <text x="\(leftMid)" y="140" transform="scale(.1)" fill="#fff" textLength="940">\(label)</text>
-            <text aria-hidden="true" x="\(rightMid)" y="150" fill="#010101" fill-opacity=".3" transform="scale(.1)" textLength="700">\(value)</text>
+            <text aria-hidden="true" x="\(rightMid)" y="150" fill="#010101"
+                  fill-opacity=".3" transform="scale(.1)" textLength="700">\(value)</text>
             <text x="\(rightMid)" y="140" transform="scale(.1)" fill="#fff" textLength="700">\(value)</text>
           </g>
         </svg>

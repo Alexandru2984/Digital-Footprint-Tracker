@@ -610,7 +610,7 @@
         });
 
         function openSampleDemoReport() {
-            resetUI();
+            resetResultsView();
             const nowSec = Math.floor(Date.now() / 1000);
             const sampleData = {
                 scanID: 'sample-demo-report',

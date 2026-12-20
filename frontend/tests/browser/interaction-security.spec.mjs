@@ -692,7 +692,7 @@ test('Phase 3 controls: webhook HMAC secret rotation, SARIF 2.1 export, finding 
     await page.locator('#settings-toggle-btn').click();
     await page.locator('#rotate-webhook-secret-btn').click();
     await expect(page.locator('#webhook-secret-created-banner')).toBeVisible();
-    await expect(page.locator('#webhook-secret-created-value')).toHaveText('whsec_test_fixture_0123456789abcdef');
+    await expect(page.locator('#webhook-secret-created-value')).toHaveText('whsec_test_fixture_local');
     await expect(page.locator('#webhook-signing-status')).toContainText('active');
 
     // 3) Read-only Shared Investigation Board viewer via /share#board:<token> strips fragment & escapes untrusted content
@@ -705,4 +705,44 @@ test('Phase 3 controls: webhook HMAC secret rotation, SARIF 2.1 export, finding 
     expect(await page.locator('[data-browser-xss]').count()).toBe(0);
     expect(await page.evaluate(() => Boolean(window.__browserXSS))).toBe(false);
     expect(new URL(page.url()).hash).toBe('');
+});
+
+test('Phase 4 growth controls: instant demo report, SVG domain posture badge widget, homepage overview, and bilingual SEO metadata work cleanly', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+    await mockAPI(page, { authenticated: false });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#platform-overview')).toBeVisible();
+    await expect(page.locator('#platform-overview a[href="/email-security-check/"]').first()).toBeVisible();
+    await expect(page.locator('#platform-overview a[href="/easm-ci-gate/"]').first()).toBeVisible();
+
+    // Instant offline Demo Report renders scorecards, SVG README badge widget, and Surface fixes with zero errors
+    await page.locator('#demo-report-btn').click();
+    await expect(page.locator('#sample-report-banner')).toBeVisible();
+    await expect(page.locator('#sample-report-banner')).toContainText('SAMPLE REPORT');
+    await expect(page.locator('#risk-score-badge')).toContainText('46/100');
+    await expect(page.locator('#domain-badge-card')).toBeVisible();
+    await expect(page.locator('#domain-badge-card img[src="/api/badge/demo.example.com.svg"]')).toBeVisible();
+    await expect(page.locator('#domain-badge-card')).toContainText('Copy Markdown');
+
+    await page.locator('#tab-surface').click();
+    await expect(page.locator('#surface-tab-content')).toContainText('Upgrade DMARC policy from p=quarantine to p=reject');
+
+    // Verify new bilingual SEO pages expose canonical, hreflang, and FAQPage JSON-LD
+    const seoChecks = [
+        ['/email-security-check/', 'https://swift.micutu.com/email-security-check/', 'ro', 'https://swift.micutu.com/ro/verificare-securitate-email/'],
+        ['/rpki-bgp-check/', 'https://swift.micutu.com/rpki-bgp-check/', 'ro', 'https://swift.micutu.com/ro/verificare-rpki-bgp/'],
+        ['/easm-ci-gate/', 'https://swift.micutu.com/easm-ci-gate/', 'ro', 'https://swift.micutu.com/ro/easm-ci-cd-sarif/'],
+        ['/osint-alternatives/', 'https://swift.micutu.com/osint-alternatives/', 'ro', 'https://swift.micutu.com/ro/alternative-osint/'],
+        ['/ro/verificare-securitate-email/', 'https://swift.micutu.com/ro/verificare-securitate-email/', 'en', 'https://swift.micutu.com/email-security-check/'],
+    ];
+    for (const [path, canonical, altLang, alt] of seoChecks) {
+        await page.goto(path, { waitUntil: 'networkidle' });
+        await expect(page.locator(`link[rel="canonical"][href="${canonical}"]`)).toHaveCount(1);
+        await expect(page.locator(`link[rel="alternate"][hreflang="${altLang}"][href="${alt}"]`)).toHaveCount(1);
+        const ldText = await page.locator('script[type="application/ld+json"]').first().textContent();
+        expect(ldText).toContain('FAQPage');
+    }
+    expect(pageErrors).toEqual([]);
 });

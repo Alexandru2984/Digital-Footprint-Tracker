@@ -58,7 +58,12 @@ h3 { font-size: 18px; margin: 24px 0 8px; }
 .lead { font-size: 19px; color: var(--muted); margin: 0 0 20px; }
 p, ul, ol { margin: 0 0 16px; }
 li { margin-bottom: 6px; }
-code { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--brand-soft); padding: 1px 6px; border-radius: 4px; }
+code { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--brand-soft); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+pre {
+    margin: 0 0 16px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+pre code { display: block; background: none; padding: 0; border-radius: 0; white-space: inherit; overflow-wrap: anywhere; }
 
 .cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 8px; }
 .button {
@@ -98,6 +103,10 @@ code { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background
 table { width: 100%; border-collapse: collapse; font-size: 15px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; }
+@media (max-width: 520px) {
+    table { table-layout: fixed; font-size: 13px; }
+    th, td { padding: 8px 6px; overflow-wrap: anywhere; }
+}
 
 .note { border-left: 3px solid var(--brand); background: var(--brand-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
 details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 10px 0; }

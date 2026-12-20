@@ -340,7 +340,7 @@ export const roPages = [
         example: 'torvalds',
         body: `
 <h2>De ce o scanare corelată bate verificările izolate</h2>
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Tabel derulabil"><table>
 <thead><tr><th scope="col">Capabilitate</th><th scope="col">Site-uri punctuale</th><th scope="col">Digital Footprint Tracker</th></tr></thead>
 <tbody>
 <tr><td>Acoperire</td><td>O singură zonă (breșe, DNS, porturi sau username)</td><td>69 de module pentru email, username (480+ site-uri), domeniu, IP, telefon, cloud, BIMI/DANE și RPKI</td></tr>
@@ -398,7 +398,7 @@ export const roPages = [
 <h2>2. Urmărirea pistelor</h2>
 <p>Rezultatele numesc identificatori noi: o adresă de pe o cheie GitHub, un domeniu dovedit pe Keybase, un site de pe un profil, un telefon de pe o pagină. Se scanează până la două runde de piste, dar doar de la conturi deja probabil ale țintei, și niciodată handle-uri de pe platforme comune, cum e <code>nume.bsky.social</code>.</p>
 <h2>3. Legături și cât valorează fiecare</h2>
-<div class="table-wrap"><table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Tabel derulabil"><table>
 <thead><tr><th scope="col">Tip</th><th scope="col">Exemplu</th><th scope="col">Valoare</th></tr></thead>
 <tbody>
 <tr><td>Verificată</td><td>GitHub a legat un commit de cont printr-un email verificat; o dovadă Keybase semnată</td><td>98%</td></tr>
