@@ -1,7 +1,7 @@
 {
   "name": "Digital Footprint Tracker",
   "short_name": "Footprint",
-  "description": "Privacy-first OSINT scanner: find the accounts, breaches and person behind an email, username, domain, IP or phone across 65+ sources.",
+  "description": "Privacy-first OSINT & EASM scanner: find accounts, breaches, email security, RPKI and attack surface across 69 sources.",
   "lang": "en",
   "categories": ["security", "utilities"],
   "start_url": "/",

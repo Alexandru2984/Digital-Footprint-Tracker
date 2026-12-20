@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free BGP &amp; RPKI ROA Validator + Cloud &amp; Edge Stack Detector</title>
+<meta name="description" content="Validate BGP Route Origin Authorisations (RPKI ROA) via RIPEstat and passively fingerprint Cloudflare, AWS, Fastly, Vercel, Okta and SaaS infrastructure from DNS records.">
+<link rel="canonical" href="https://swift.micutu.com/rpki-bgp-check/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/rpki-bgp-check/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/verificare-rpki-bgp/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/rpki-bgp-check/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Free BGP &amp; RPKI ROA Validator + Cloud &amp; Edge Stack Detector">
+<meta property="og:description" content="Validate BGP Route Origin Authorisations (RPKI ROA) via RIPEstat and passively fingerprint Cloudflare, AWS, Fastly, Vercel, Okta and SaaS infrastructure from DNS records.">
+<meta property="og:url" content="https://swift.micutu.com/rpki-bgp-check/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free BGP &amp; RPKI ROA Validator + Cloud &amp; Edge Stack Detector">
+<meta name="twitter:description" content="Validate BGP Route Origin Authorisations (RPKI ROA) via RIPEstat and passively fingerprint Cloudflare, AWS, Fastly, Vercel, Okta and SaaS infrastructure from DNS records.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/rpki-bgp-check/",
+      "url": "https://swift.micutu.com/rpki-bgp-check/",
+      "name": "Free BGP & RPKI ROA Validator + Cloud & Edge Stack Detector",
+      "description": "Validate BGP Route Origin Authorisations (RPKI ROA) via RIPEstat and passively fingerprint Cloudflare, AWS, Fastly, Vercel, Okta and SaaS infrastructure from DNS records.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-20"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "BGP, RPKI & cloud stack checker",
+          "item": "https://swift.micutu.com/rpki-bgp-check/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What does an RPKI invalid status mean?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It means the ASN currently announcing the IP prefix does not match the signed Route Origin Authorisation registered with the Regional Internet Registry (RIPE, ARIN, APNIC, LACNIC or AFRINIC) — indicating either a stale ROA or an active BGP hijack."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does cloud stack fingerprinting send requests to my web servers?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Detection is 100% passive via public NS, CNAME and TXT DNS records resolved over DNS-over-HTTPS."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I track changes to my external cloud footprint over time?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Scheduled monitoring and the side-by-side Attack Surface Diff highlight newly exposed ports, CVEs, subdomains and infrastructure shifts automatically."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/verificare-rpki-bgp/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › BGP, RPKI &amp; cloud stack checker</nav>
+<h1>BGP, RPKI &amp; cloud stack checker</h1>
+<p class="lead">Check whether an IP prefix is protected against BGP route hijacking with RPKI ROA validation, and map a domain’s authoritative DNS, CDN, PaaS and SSO stack passively.</p>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="1.1.1.1" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=1.1.1.1">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<h2>RPKI Route Origin Validation (BGP)</h2>
+<p>Border Gateway Protocol (BGP) routing announcements are vulnerable to accidental leaks and deliberate hijacks unless network operators publish cryptographic Route Origin Authorisations (ROAs). For every IP address, the scanner queries RIPEstat’s live routing and RPKI validation endpoints to report:</p>
+<ul>
+<li><strong>Origin ASN &amp; announced prefix</strong>: the Autonomous System and CIDR block currently routing the IP.</li>
+<li><strong>RPKI status</strong>: <code>valid</code> (announcement matches a signed ROA), <code>unknown</code> (no ROA published yet) or <code>invalid</code> (origin ASN or prefix length violates a published ROA — flagged as a high-priority remediation finding).</li>
+<li><strong>Network &amp; exposure context</strong>: combined with Shodan InternetDB open ports/CVEs, Tor exit lists, proxy/VPN intelligence and GreyNoise scanner classification.</li>
+</ul>
+<h2>Passive cloud, CDN &amp; SSO stack fingerprinting</h2>
+<p>For domains, the Cloud &amp; Edge module inspects NS, CNAME and TXT records over DNS-over-HTTPS — never touching origin servers — to map:</p>
+<ul>
+<li><strong>Authoritative DNS &amp; CDN/WAF</strong>: Cloudflare, Amazon Route 53 &amp; CloudFront, Fastly, Akamai, Azure Front Door, Google Cloud DNS and DigitalOcean.</li>
+<li><strong>Hosting &amp; PaaS</strong>: Vercel, Netlify, Fly.io, Render, Heroku, GitHub Pages and AWS S3/Elastic Beanstalk.</li>
+<li><strong>Enterprise identity &amp; SaaS</strong>: Okta, Microsoft Entra ID / 365, Google Workspace, Auth0, Atlassian, Stripe and Zendesk.</li>
+</ul>
+<p>Related guides: <a href="/ip-lookup/">IP address lookup</a> · <a href="/domain-osint/">Domain OSINT</a> · <a href="/email-security-check/">Email security checker</a>.</p>
+<h2>Questions</h2>
+<details><summary>What does an RPKI invalid status mean?</summary><p>It means the ASN currently announcing the IP prefix does not match the signed Route Origin Authorisation registered with the Regional Internet Registry (RIPE, ARIN, APNIC, LACNIC or AFRINIC) — indicating either a stale ROA or an active BGP hijack.</p></details>
+<details><summary>Does cloud stack fingerprinting send requests to my web servers?</summary><p>No. Detection is 100% passive via public NS, CNAME and TXT DNS records resolved over DNS-over-HTTPS.</p></details>
+<details><summary>Can I track changes to my external cloud footprint over time?</summary><p>Yes. Scheduled monitoring and the side-by-side Attack Surface Diff highlight newly exposed ports, CVEs, subdomains and infrastructure shifts automatically.</p></details>
+<div class="cta"><a class="button" href="/?q=1.1.1.1">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scanner</a>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/email-security-check/">Email Security</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+<a href="/osint-alternatives/">Alternatives</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+</body>
+</html>

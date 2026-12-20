@@ -253,9 +253,112 @@ export const roPages = [
         ],
     },
     {
+        key: 'email-security-check', slug: 'verificare-securitate-email',
+        title: 'Verificare securitate email domeniu — SPF, DMARC, DKIM, MTA-STS, BIMI și DANE TLSA',
+        description: 'Verifică gratuit securitatea emailului pentru orice domeniu: SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA — plus badge SVG de postură pentru README.',
+        h1: 'Verificare securitate email și DMARC',
+        lead: 'Află dacă cineva poate trimite emailuri falsificate de pe domeniul tău și dacă traficul SMTP este protejat prin SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA.',
+        example: 'exemplu.ro',
+        body: `
+<h2>Ce verifică testul de securitate email</h2>
+<p>O singură înregistrare DNS lipsă sau configurată slab permite atacatorilor să trimită emailuri de phishing care par expediate de pe domeniul tău. Fiecare scanare verifică pasiv, prin DNS-over-HTTPS, opt controale publicate în DNS:</p>
+<ul>
+<li><strong>Politică SPF</strong>: deosebește aplicarea strictă (<code>-all</code>) de variantele slabe (<code>~all</code>, <code>?all</code>) sau periculoase (<code>+all</code>).</li>
+<li><strong>Aplicare DMARC</strong>: verifică <code>_dmarc.&lt;domeniu&gt;</code> (inclusiv moștenirea de la domeniul organizațional conform RFC 7489) pentru <code>p=reject</code>, <code>p=quarantine</code> sau doar monitorizare <code>p=none</code>.</li>
+<li><strong>Selectori DKIM</strong>: verifică prezența cheilor de semnare criptografică pentru expeditori uzuali.</li>
+<li><strong>MTA-STS și TLS-RPT</strong>: confirmă dacă serverele de mail impun TLS verificat și raportarea erorilor.</li>
+<li><strong>BIMI</strong>: caută înregistrarea <code>default._bimi.&lt;domeniu&gt;</code> (<code>v=BIMI1</code>) pentru identitatea vizuală autentificată.</li>
+<li><strong>SMTP DANE TLSA</strong>: verifică înregistrările <code>_25._tcp.&lt;mx&gt;</code> care leagă criptografic certificatele SMTP prin DNSSEC.</li>
+<li><strong>DNSSEC și CAA</strong>: verifică delegarea DS și restricțiile privind autoritățile de certificare (CAA).</li>
+</ul>
+<h2>Remediere rapidă și badge SVG pentru README</h2>
+<p>În tab-ul Surface primești exact înregistrările DNS lipsă, gata de copiat, plus un badge SVG live pe care îl poți integra în orice repository:</p>
+<pre><code>[![Security Posture](https://swift.micutu.com/api/badge/exemplu.ro.svg)](https://swift.micutu.com/?q=exemplu.ro)</code></pre>
+<p>Ghiduri conexe: <a href="/ro/osint-domeniu/">OSINT domeniu</a> · <a href="/ro/verificare-rpki-bgp/">Validare RPKI &amp; BGP</a> · <a href="/ro/easm-ci-cd-sarif/">EASM în CI/CD (SARIF)</a>.</p>`,
+        faq: [
+            ['Trimite verificarea vreun email către domeniul meu?', 'Nu. Toate verificările sunt interogări DNS-over-HTTPS strict pasive, fără conectare SMTP și fără trimitere de mesaje.'],
+            ['De ce DMARC cu p=none este considerat încă vulnerabil la spoofing?', 'Pentru că p=none solicită doar rapoarte și lasă serverele destinatare să livreze emailurile falsificate. Treci treptat la p=quarantine și apoi p=reject după alinierea expeditorilor legitimi.'],
+            ['Cum se calculează nota din badge-ul SVG?', 'Badge-ul notează de la 0 la 100 (A+ până la F) controalele publice DNS (SPF, DMARC, DNSSEC, CAA, MTA-STS, BIMI, DANE) și păstrează rezultatul în cache 24h fără a atinge scanările private.'],
+        ],
+    },
+    {
+        key: 'rpki-bgp-check', slug: 'verificare-rpki-bgp',
+        title: 'Verificare RPKI ROA, BGP și detectare stack Cloud / CDN / SSO',
+        description: 'Validează gratuit rutele BGP (RPKI ROA) prin RIPEstat și identifică pasiv infrastructura Cloud, CDN, PaaS și SSO (Cloudflare, AWS, Fastly, Vercel, Okta) din înregistrările DNS.',
+        h1: 'Verificare BGP, RPKI și stack cloud',
+        lead: 'Verifică dacă un prefix IP este protejat împotriva deturnării de rute BGP prin RPKI ROA și mapează pasiv DNS-ul autoritativ, CDN-ul, hostingul și furnizorul SSO al unui domeniu.',
+        example: '1.1.1.1',
+        body: `
+<h2>Validare BGP și RPKI ROA</h2>
+<p>Anunțurile de rutare BGP pot fi deturnate accidental sau intenționat dacă operatorul nu publică o autorizare criptografică ROA (Route Origin Authorization). Pentru orice adresă IP, scanerul verifică live prin RIPEstat:</p>
+<ul>
+<li><strong>ASN-ul de origine și prefixul rutat</strong>: sistemul autonom și blocul CIDR care anunță adresa.</li>
+<li><strong>Starea RPKI</strong>: <code>valid</code> (corespunde unui ROA semnat), <code>unknown</code> (nu există ROA publicat) sau <code>invalid</code> (încalcă un ROA — marcat automat ca remediere de prioritate ridicată).</li>
+<li><strong>Context de rețea</strong>: corelat cu porturile și CVE-urile din Shodan InternetDB, nodurile de ieșire Tor, VPN/proxy și clasificarea GreyNoise.</li>
+</ul>
+<h2>Amprentare pasivă Cloud, CDN și SSO</h2>
+<p>Pentru domenii, modulul Cloud &amp; Edge analizează înregistrările NS, CNAME și TXT prin DNS-over-HTTPS fără să interogheze serverele de origine, detectând Cloudflare, AWS Route 53/CloudFront, Fastly, Akamai, Vercel, Netlify, Okta, Microsoft Entra ID, Google Workspace și zeci de alte platforme.</p>
+<p>Ghiduri conexe: <a href="/ro/cautare-ip/">Căutare IP</a> · <a href="/ro/osint-domeniu/">OSINT domeniu</a> · <a href="/ro/verificare-securitate-email/">Securitate email</a>.</p>`,
+        faq: [
+            ['Ce înseamnă un rezultat RPKI invalid?', 'Înseamnă că ASN-ul care anunță prefixul nu corespunde autorizării ROA semnate în registrul regional (RIPE, ARIN etc.) — fie un ROA neactualizat, fie o posibilă deturnare BGP.'],
+            ['Detectarea stack-ului cloud trimite trafic către serverul meu web?', 'Nu. Analiza este 100% pasivă, exclusiv pe baza înregistrărilor publice NS, CNAME și TXT rezolvate prin DNS-over-HTTPS.'],
+        ],
+    },
+    {
+        key: 'easm-ci-gate', slug: 'easm-ci-cd-sarif',
+        title: 'EASM gratuit în CI/CD — Export OASIS SARIF 2.1.0 și Webhooks semnate HMAC',
+        description: 'Automatizează verificările de suprafață de atac externă (EASM) în GitHub Actions sau GitLab CI, încarcă rapoarte OASIS SARIF 2.1.0 în GitHub Code Scanning și primește alerte semnate HMAC-SHA256.',
+        h1: 'EASM în CI/CD și export SARIF 2.1.0',
+        lead: 'Blochează pipeline-urile când expunerea externă depășește pragul de risc, încarcă rezultatele direct în tab-ul GitHub Security și gestionează riscurile acceptate nativ.',
+        example: 'exemplu.ro',
+        body: `
+<h2>Transformă OSINT-ul pasiv într-un gate continuu de securitate</h2>
+<p>Platforma include un CLI Node fără dependențe externe (<code>scripts/dft-cli.mjs</code>) și endpoint-uri REST dedicate echipelor DevSecOps:</p>
+<ul>
+<li><strong>Praguri de politică în CI</strong>: eșuează automat jobul la remedieri active peste prag (<code>--fail-on high</code>) sau la scor de risc ridicat (<code>--min-risk-score 70</code>).</li>
+<li><strong>Export nativ OASIS SARIF 2.1.0</strong>: generează rapoarte compatibile direct cu GitHub Code Scanning (sincron prin <code>/api/export/:id/sarif</code> sau asincron).</li>
+<li><strong>Triere și suprimări native</strong>: marchează constatările ca <code>accepted_risk</code> sau <code>mitigated</code> (opțional cu expirare 30–365 zile) — ele intră automat în <code>suppressions[]</code> din SARIF și opresc alertele recurente.</li>
+<li><strong>STIX 2.1 și Webhooks semnate HMAC-SHA256</strong>: export pentru OpenCTI/MISP și notificări autentificate cu <code>X-DFT-Timestamp</code> + <code>X-DFT-Signature-256</code> și fereastră de grație de 24h la rotirea secretului.</li>
+</ul>
+<pre><code>node scripts/dft-cli.mjs \\
+  --base-url https://swift.micutu.com/api \\
+  --target exemplu.ro \\
+  --fail-on high \\
+  --sarif reports/dft.sarif</code></pre>
+<p>Ghiduri conexe: <a href="/ro/surse/">Toate cele 69 de surse</a> · <a href="/ro/verificare-securitate-email/">Securitate email</a> · <a href="/ro/alternative-osint/">Alternative OSINT</a>.</p>`,
+        faq: [
+            ['Am nevoie de cheie API pentru integrarea CI/CD?', 'Da. Generează o cheie cu permisiuni limitate (scans:read, scans:write) din Settings și salveaz-o ca secret DFT_API_KEY în GitHub Actions sau GitLab CI.'],
+            ['Cum verific semnătura webhook-urilor?', 'Calculează HMAC-SHA256 pe "{timestamp}.{raw_body}" cu secretul whsec_, compară în timp constant cu X-DFT-Signature-256 și respinge timestamp-urile mai vechi de 5 minute.'],
+        ],
+    },
+    {
+        key: 'osint-alternatives', slug: 'alternative-osint',
+        title: 'Alternative OSINT gratuite cu respect pentru confidențialitate — Comparație',
+        description: 'Cum se compară Digital Footprint Tracker cu instrumentele punctuale de verificare breșe, username-uri și DNS: 69 de surse corelate, scor de atribuire, graf interactiv și zero tracking.',
+        h1: 'Alternativă OSINT gratuită și fără tracking',
+        lead: 'În loc să copiezi aceeași țintă în zece tab-uri și să ghicești ce rezultate aparțin aceleiași persoane, corelează 69 de surse într-un singur raport cu scor de încredere și graf interactiv.',
+        example: 'torvalds',
+        body: `
+<h2>De ce o scanare corelată bate verificările izolate</h2>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Capabilitate</th><th scope="col">Site-uri punctuale</th><th scope="col">Digital Footprint Tracker</th></tr></thead>
+<tbody>
+<tr><td>Acoperire</td><td>O singură zonă (breșe, DNS, porturi sau username)</td><td>69 de module pentru email, username (480+ site-uri), domeniu, IP, telefon, cloud, BIMI/DANE și RPKI</td></tr>
+<tr><td>Control false-pozitive</td><td>Potriviri brute după nume, fără proveniență</td><td>Lanțuri de atribuire (verificat 98%, declarat 90%, observat 80%, dedus 35–55%) și verificări de control</td></tr>
+<tr><td>Investigații vizuale</td><td>Tabele statice sau opțiuni plătite</td><td>Graf D3 interactiv, panouri de investigație partajabile, export GraphML și STIX 2.1</td></tr>
+<tr><td>DevSecOps &amp; EASM</td><td>Rar disponibile gratuit</td><td>CLI CI/CD, export SARIF 2.1.0, triere constatări, webhooks semnate HMAC și badge-uri SVG</td></tr>
+<tr><td>Confidențialitate</td><td>Rețele de reclame și scripturi terțe de analytics</td><td>Zero scripturi terțe, criptare at-rest, passkeys/2FA, linkuri one-time burn, cod open-source</td></tr>
+</tbody></table></div>
+<p>Vezi și: <a href="/ro/cum-functioneaza/">Cum funcționează scorul de atribuire</a> · <a href="/ro/surse/">Toate cele 69 de surse</a> · <a href="/ro/stare/">Stare surse live</a>.</p>`,
+        faq: [
+            ['Este proiectul open-source și self-hostable?', 'Da. Întregul backend Swift/Vapor, frontend-ul static și scripturile operaționale sunt publicate sub licență MIT.'],
+            ['Pot testa fără cont?', 'Da. Scanările anonime rulează imediat, se criptează at-rest și expiră automat după 30 de zile.'],
+        ],
+    },
+    {
         key: 'sources', slug: 'surse',
-        title: 'Surse OSINT — peste 65 de surse de date pentru fiecare scanare',
-        description: 'Cele peste 65 de surse OSINT pe care scanerul le interoghează pentru emailuri, username-uri, domenii, adrese IP și numere de telefon, și ce dezvăluie fiecare.',
+        title: 'Surse OSINT — 69 de surse de date pentru fiecare scanare',
+        description: 'Cele 69 de surse OSINT pe care scanerul le interoghează pentru emailuri, username-uri, domenii, adrese IP și numere de telefon, și ce dezvăluie fiecare.',
         h1: 'Surse OSINT',
         lead: 'Fiecare scanare interoghează sursele potrivite inputului. Majoritatea sunt gratuite și nu cer cheie; câteva acceptă o cheie API opțională.',
         body: 'SOURCES',
@@ -264,7 +367,7 @@ export const roPages = [
     {
         key: 'status', slug: 'stare',
         title: 'Starea live a surselor OSINT — disponibilitate și latență',
-        description: 'Starea operațională în timp real, latența medie de răspuns și verificarea zilnică canary pentru toate cele peste 65 de surse OSINT.',
+        description: 'Starea operațională în timp real, latența medie de răspuns și verificarea zilnică canary pentru toate cele 69 de surse OSINT.',
         h1: 'Starea live a surselor OSINT',
         lead: 'Disponibilitatea în timp real, latența medie de răspuns și starea verificărilor zilnice canary pentru fiecare modul OSINT.',
         script: '/status.js',
@@ -338,7 +441,7 @@ export const roPages = [
 
 export const roHome = {
     title: 'Instrument OSINT gratuit: căutare după email, username, domeniu și IP',
-    description: 'Instrument OSINT gratuit: află conturile, breșele și persoana din spatele unui email, username, domeniu, IP sau număr de telefon, din peste 65 de surse — fiecare legătură cu scor de încredere.',
+    description: 'Instrument OSINT gratuit: află conturile, breșele și persoana din spatele unui email, username, domeniu, IP sau număr de telefon, din 69 de surse — fiecare legătură cu scor de încredere.',
     h1: 'Instrument OSINT gratuit',
     lead: 'Introdu un email, un username, un domeniu, o adresă IP sau un număr de telefon și vezi ce e public despre el: conturi, breșe, infrastructură și cine se află în spate — fiecare legătură cu un scor care spune cât de sigură e.',
 };

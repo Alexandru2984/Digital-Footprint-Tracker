@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free Email Security Checker — SPF, DMARC, DKIM, MTA-STS, BIMI &amp; DANE TLSA</title>
+<meta name="description" content="Check any domain’s email authentication and transport hardening: SPF, DMARC enforcement, DKIM selectors, MTA-STS, DNSSEC, CAA, BIMI and SMTP DANE TLSA — plus an embeddable SVG posture badge.">
+<link rel="canonical" href="https://swift.micutu.com/email-security-check/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/email-security-check/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/verificare-securitate-email/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/email-security-check/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Free Email Security Checker — SPF, DMARC, DKIM, MTA-STS, BIMI &amp; DANE TLSA">
+<meta property="og:description" content="Check any domain’s email authentication and transport hardening: SPF, DMARC enforcement, DKIM selectors, MTA-STS, DNSSEC, CAA, BIMI and SMTP DANE TLSA — plus an embeddable SVG posture badge.">
+<meta property="og:url" content="https://swift.micutu.com/email-security-check/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free Email Security Checker — SPF, DMARC, DKIM, MTA-STS, BIMI &amp; DANE TLSA">
+<meta name="twitter:description" content="Check any domain’s email authentication and transport hardening: SPF, DMARC enforcement, DKIM selectors, MTA-STS, DNSSEC, CAA, BIMI and SMTP DANE TLSA — plus an embeddable SVG posture badge.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/email-security-check/",
+      "url": "https://swift.micutu.com/email-security-check/",
+      "name": "Free Email Security Checker — SPF, DMARC, DKIM, MTA-STS, BIMI & DANE TLSA",
+      "description": "Check any domain’s email authentication and transport hardening: SPF, DMARC enforcement, DKIM selectors, MTA-STS, DNSSEC, CAA, BIMI and SMTP DANE TLSA — plus an embeddable SVG posture badge.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-20"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Email security & DMARC checker",
+          "item": "https://swift.micutu.com/email-security-check/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does checking SPF, DMARC, BIMI and DANE send any email?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. All checks are strictly read-only DNS-over-HTTPS lookups. No mail is sent and no SMTP connection is opened to your mail servers."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does DMARC p=none still flag as spoofable?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Because p=none only requests aggregate reports and instructs receiving mail servers to deliver spoofed mail normally. Move to p=quarantine and then p=reject once legitimate senders pass SPF/DKIM alignment."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How is the SVG posture badge scored?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The badge grades public DNS controls from 0 to 100 (A+ through F) across SPF, DMARC, DNSSEC, CAA, MTA-STS, BIMI and DANE TLSA, cached for 24 hours without accessing any private scan data."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I monitor my domain for DNS security regressions?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Verify ownership of your domain, enable scheduled monitoring or run our CI/CD SARIF gate to alert via signed webhooks, Slack, Discord or Telegram whenever posture changes."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/verificare-securitate-email/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Email security &amp; DMARC checker</nav>
+<h1>Email security &amp; DMARC checker</h1>
+<p class="lead">Find out whether anyone can spoof email from your domain and whether inbound mail is protected in transit across SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI and DANE TLSA.</p>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="example.com" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=example.com">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<h2>What the email security check tests</h2>
+<p>A single missing or misconfigured DNS record lets attackers send convincing phishing emails that appear to come from your domain, or downgrade SMTP delivery to cleartext. Every domain scan passively verifies eight DNS-published controls over DNS-over-HTTPS:</p>
+<ul>
+<li><strong>SPF policy strength</strong>: distinguishes enforced hard-fail (<code>-all</code>) from weak soft-fail (<code>~all</code>), neutral (<code>?all</code>) or dangerous pass-all (<code>+all</code>) policies.</li>
+<li><strong>DMARC enforcement</strong>: checks <code>_dmarc.&lt;domain&gt;</code> (including organisational-domain fallback per RFC 7489) for <code>p=reject</code>, <code>p=quarantine</code> or monitoring-only <code>p=none</code>.</li>
+<li><strong>DKIM selectors</strong>: probes common signing selectors so you can confirm cryptographic message signing is published.</li>
+<li><strong>MTA-STS &amp; TLS-RPT</strong>: verifies whether inbound mail enforces strict TLS certificate validation and failure reporting.</li>
+<li><strong>BIMI brand indicators</strong>: inspects <code>default._bimi.&lt;domain&gt;</code> for authenticated logo records (<code>v=BIMI1</code>).</li>
+<li><strong>SMTP DANE TLSA</strong>: resolves <code>_25._tcp.&lt;mx&gt;</code> TLSA records to verify DNSSEC-pinned mail transport keys.</li>
+<li><strong>DNSSEC &amp; CAA</strong>: checks for DS delegation records and Certificate Authority Authorisation rules that restrict who can issue TLS certificates.</li>
+</ul>
+<h2>Actionable remediation snippets</h2>
+<p>When a control is missing or weak, the scanner’s Surface tab generates exact copy-paste DNS records ranked by severity — and lets teams triage, snooze or accept risk on individual findings.</p>
+<h2>Embed a live Security Posture badge in your README</h2>
+<p>Any public domain gets a live passive-DNS posture badge cached over DNS-over-HTTPS with zero tracking:</p>
+<pre><code>[![Security Posture](https://swift.micutu.com/api/badge/example.com.svg)](https://swift.micutu.com/?q=example.com)</code></pre>
+<p>Related guides: <a href="/domain-osint/">Domain OSINT</a> · <a href="/rpki-bgp-check/">BGP &amp; RPKI validation</a> · <a href="/easm-ci-gate/">CI/CD EASM &amp; SARIF gate</a>.</p>
+<h2>Questions</h2>
+<details><summary>Does checking SPF, DMARC, BIMI and DANE send any email?</summary><p>No. All checks are strictly read-only DNS-over-HTTPS lookups. No mail is sent and no SMTP connection is opened to your mail servers.</p></details>
+<details><summary>Why does DMARC p=none still flag as spoofable?</summary><p>Because p=none only requests aggregate reports and instructs receiving mail servers to deliver spoofed mail normally. Move to p=quarantine and then p=reject once legitimate senders pass SPF/DKIM alignment.</p></details>
+<details><summary>How is the SVG posture badge scored?</summary><p>The badge grades public DNS controls from 0 to 100 (A+ through F) across SPF, DMARC, DNSSEC, CAA, MTA-STS, BIMI and DANE TLSA, cached for 24 hours without accessing any private scan data.</p></details>
+<details><summary>Can I monitor my domain for DNS security regressions?</summary><p>Yes. Verify ownership of your domain, enable scheduled monitoring or run our CI/CD SARIF gate to alert via signed webhooks, Slack, Discord or Telegram whenever posture changes.</p></details>
+<div class="cta"><a class="button" href="/?q=example.com">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scanner</a>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/email-security-check/">Email Security</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+<a href="/osint-alternatives/">Alternatives</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy-First OSINT Tool — Comparing Attribution Scoring vs Single-Purpose Tools</title>
+<meta name="description" content="How Digital Footprint Tracker compares to single-purpose breach checks, username sweeps and attack-surface scanners: 69 integrated sources, attribution scoring, graphs and zero tracking.">
+<link rel="canonical" href="https://swift.micutu.com/osint-alternatives/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/osint-alternatives/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/alternative-osint/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/osint-alternatives/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Privacy-First OSINT Tool — Comparing Attribution Scoring vs Single-Purpose Tools">
+<meta property="og:description" content="How Digital Footprint Tracker compares to single-purpose breach checks, username sweeps and attack-surface scanners: 69 integrated sources, attribution scoring, graphs and zero tracking.">
+<meta property="og:url" content="https://swift.micutu.com/osint-alternatives/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Privacy-First OSINT Tool — Comparing Attribution Scoring vs Single-Purpose Tools">
+<meta name="twitter:description" content="How Digital Footprint Tracker compares to single-purpose breach checks, username sweeps and attack-surface scanners: 69 integrated sources, attribution scoring, graphs and zero tracking.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/osint-alternatives/",
+      "url": "https://swift.micutu.com/osint-alternatives/",
+      "name": "Privacy-First OSINT Tool — Comparing Attribution Scoring vs Single-Purpose Tools",
+      "description": "How Digital Footprint Tracker compares to single-purpose breach checks, username sweeps and attack-surface scanners: 69 integrated sources, attribution scoring, graphs and zero tracking.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-20"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Privacy-first OSINT & breach alternative",
+          "item": "https://swift.micutu.com/osint-alternatives/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Digital Footprint Tracker open source and self-hostable?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The entire Swift/Vapor backend, static frontend and operational scripts are open source under the MIT license and can run on your own VPS or container host."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I use it without creating an account?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Anonymous scans cover public sources immediately with no sign-up and expire automatically after 30 days. Creating a free account unlocks saved history, investigation boards, monitoring, API keys and ownership-verified checks."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why are there no third-party analytics or trackers?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "An OSINT and security scanner handles sensitive queries. Serving every script and stylesheet first-party with strict CSP and Subresource Integrity protects users from passive profiling."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/alternative-osint/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Privacy-first OSINT &amp; breach alternative</nav>
+<h1>Privacy-first OSINT &amp; breach alternative</h1>
+<p class="lead">Instead of copying one target across ten browser tabs and guessing which results belong to the same person, Digital Footprint Tracker correlates 69 sources into one attribution-scored report and graph.</p>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="torvalds" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=torvalds">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<h2>Why one correlated scan beats isolated lookups</h2>
+<p>Single-purpose OSINT tools are great at one slice of data, but leave analysts manually joining dots — and often produce noisy false positives when two strangers share a handle. Digital Footprint Tracker focuses on evidence-backed correlation:</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Capability</th><th scope="col">Single-purpose lookup sites</th><th scope="col">Digital Footprint Tracker</th></tr></thead>
+<tbody>
+<tr><td>Scope in one scan</td><td>One vertical (breaches, DNS, ports or usernames)</td><td>69 modules across email, username (480+ sites), domain, IP, phone, cloud stack, BIMI/DANE &amp; RPKI</td></tr>
+<tr><td>False-positive control</td><td>Raw name matches without provenance</td><td>Explicit link provenance (verified 98%, declared 90%, observed 80%, inferred 35–55%) + negative-control checks</td></tr>
+<tr><td>Visual investigation</td><td>Flat tables or paid add-ons</td><td>Interactive D3 identity graph &amp; shareable Investigation Boards with GraphML + STIX 2.1 export</td></tr>
+<tr><td>DevSecOps &amp; EASM</td><td>Rarely included in free OSINT tools</td><td>Zero-dep CLI CI gate, OASIS SARIF 2.1.0, finding triage, HMAC-SHA256 webhooks &amp; SVG posture badges</td></tr>
+<tr><td>Privacy &amp; tracking</td><td>Ad networks, third-party analytics or session replay</td><td>Zero third-party scripts, encrypted at rest, passkeys/2FA, burn-after-reading share links, open source</td></tr>
+</tbody></table></div>
+<h2>Built to complement — not hide — upstream sources</h2>
+<p>Every result names the exact upstream source (GitHub, Gravatar, XposedOrNot, LeakCheck, Shodan InternetDB, crt.sh, RIPEstat, Keybase, OpenPGP and more) and links transparently to our <a href="/status/">live source status</a> page so you always know which checks succeeded and which were skipped.</p>
+<p>Explore more: <a href="/how-it-works/">How attribution scoring works</a> · <a href="/sources/">All 69 sources</a> · <a href="/easm-ci-gate/">EASM CI/CD gate</a>.</p>
+<h2>Questions</h2>
+<details><summary>Is Digital Footprint Tracker open source and self-hostable?</summary><p>Yes. The entire Swift/Vapor backend, static frontend and operational scripts are open source under the MIT license and can run on your own VPS or container host.</p></details>
+<details><summary>Can I use it without creating an account?</summary><p>Yes. Anonymous scans cover public sources immediately with no sign-up and expire automatically after 30 days. Creating a free account unlocks saved history, investigation boards, monitoring, API keys and ownership-verified checks.</p></details>
+<details><summary>Why are there no third-party analytics or trackers?</summary><p>An OSINT and security scanner handles sensitive queries. Serving every script and stylesheet first-party with strict CSP and Subresource Integrity protects users from passive profiling.</p></details>
+<div class="cta"><a class="button" href="/?q=torvalds">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scanner</a>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/email-security-check/">Email Security</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+<a href="/osint-alternatives/">Alternatives</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+</body>
+</html>

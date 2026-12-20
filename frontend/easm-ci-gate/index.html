@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free EASM CI/CD Gate — OASIS SARIF 2.1.0 &amp; Signed Security Webhooks</title>
+<meta name="description" content="Run automated External Attack Surface Management (EASM) checks in GitHub Actions or GitLab CI, export OASIS SARIF 2.1.0 to GitHub Code Scanning and receive HMAC-SHA256 signed alerts.">
+<link rel="canonical" href="https://swift.micutu.com/easm-ci-gate/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/easm-ci-gate/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/easm-ci-cd-sarif/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/easm-ci-gate/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Free EASM CI/CD Gate — OASIS SARIF 2.1.0 &amp; Signed Security Webhooks">
+<meta property="og:description" content="Run automated External Attack Surface Management (EASM) checks in GitHub Actions or GitLab CI, export OASIS SARIF 2.1.0 to GitHub Code Scanning and receive HMAC-SHA256 signed alerts.">
+<meta property="og:url" content="https://swift.micutu.com/easm-ci-gate/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free EASM CI/CD Gate — OASIS SARIF 2.1.0 &amp; Signed Security Webhooks">
+<meta name="twitter:description" content="Run automated External Attack Surface Management (EASM) checks in GitHub Actions or GitLab CI, export OASIS SARIF 2.1.0 to GitHub Code Scanning and receive HMAC-SHA256 signed alerts.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/easm-ci-gate/",
+      "url": "https://swift.micutu.com/easm-ci-gate/",
+      "name": "Free EASM CI/CD Gate — OASIS SARIF 2.1.0 & Signed Security Webhooks",
+      "description": "Run automated External Attack Surface Management (EASM) checks in GitHub Actions or GitLab CI, export OASIS SARIF 2.1.0 to GitHub Code Scanning and receive HMAC-SHA256 signed alerts.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-20"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "EASM CI/CD gate & SARIF 2.1.0",
+          "item": "https://swift.micutu.com/easm-ci-gate/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Do I need an API key for the CI/CD gate?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Create a scoped API key in Settings with scans:read and scans:write scopes and store it in your CI secret manager as DFT_API_KEY. Keys never require browser sessions and cannot access account-management routes."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does finding suppression work across recurring scans?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Decisions are stored against the target’s blind index and finding fingerprint. Until an optional snooze expires, both recurring monitor alerts and SARIF exports respect the suppression."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I verify webhook signatures?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Compute HMAC-SHA256 over \"{timestamp}.{raw_body}\" with your whsec_ signing secret, compare in constant time against X-DFT-Signature-256 (or X-DFT-Signature-Previous-256 during the 24-hour rotation window), and reject timestamps older than 5 minutes."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I self-host the entire EASM engine?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The backend is open-source Swift + Vapor + PostgreSQL with reproducible builds, SBOM generation and zero proprietary SaaS dependencies."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/easm-ci-cd-sarif/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › EASM CI/CD gate &amp; SARIF 2.1.0</nav>
+<h1>EASM CI/CD gate &amp; SARIF 2.1.0</h1>
+<p class="lead">Fail pull requests or scheduled pipelines when external exposure crosses your risk threshold, upload OASIS SARIF 2.1.0 findings straight into GitHub Security and suppress accepted risks natively.</p>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
+<input id="guide-target-input" name="q" type="text" placeholder="example.com" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Scan target →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=example.com">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<h2>Turn passive OSINT into a continuous EASM gate</h2>
+<p>Digital Footprint Tracker ships a zero-dependency Node CLI (<code>scripts/dft-cli.mjs</code>) alongside full REST export endpoints so security and platform teams can enforce external attack-surface policies directly in CI/CD:</p>
+<ul>
+<li><strong>Policy thresholds</strong>: fail a build on active remediation severity (<code>--fail-on critical|high|medium|low</code>) or overall risk score (<code>--min-risk-score 70</code>).</li>
+<li><strong>Native OASIS SARIF 2.1.0 export</strong>: generate SARIF bundles synchronously (<code>/api/export/:id/sarif</code>) or asynchronously via export jobs and upload them directly to the GitHub Code Scanning Security tab.</li>
+<li><strong>Finding triage &amp; SARIF suppressions</strong>: mark individual findings as <code>accepted_risk</code> or <code>mitigated</code> (with optional 30–365 day snooze expiry) — suppressed findings automatically emit standard SARIF <code>suppressions[]</code> entries and stop triggering duplicate scheduled alerts.</li>
+<li><strong>OASIS STIX 2.1 bundles</strong>: export scans and investigation boards to OpenCTI, MISP or any STIX-compatible SIEM.</li>
+<li><strong>HMAC-SHA256 signed webhooks</strong>: every outbound webhook carries <code>X-DFT-Timestamp</code> and <code>X-DFT-Signature-256</code> headers with zero-downtime 24-hour key-rotation grace windows and configurable alert policies.</li>
+</ul>
+<h2>Minimal GitHub Actions example</h2>
+<pre><code>- name: Run external attack-surface gate
+  env:
+    DFT_API_KEY: ${{ secrets.DFT_API_KEY }}
+  run: |
+    node scripts/dft-cli.mjs \
+      --base-url https://swift.micutu.com/api \
+      --target example.com \
+      --fail-on high \
+      --sarif reports/dft.sarif</code></pre>
+<p>Related guides: <a href="/sources/">All 69 OSINT sources</a> · <a href="/email-security-check/">Email security checker</a> · <a href="/osint-alternatives/">Comparing OSINT tools</a>.</p>
+<h2>Questions</h2>
+<details><summary>Do I need an API key for the CI/CD gate?</summary><p>Yes. Create a scoped API key in Settings with scans:read and scans:write scopes and store it in your CI secret manager as DFT_API_KEY. Keys never require browser sessions and cannot access account-management routes.</p></details>
+<details><summary>How does finding suppression work across recurring scans?</summary><p>Decisions are stored against the target’s blind index and finding fingerprint. Until an optional snooze expires, both recurring monitor alerts and SARIF exports respect the suppression.</p></details>
+<details><summary>How do I verify webhook signatures?</summary><p>Compute HMAC-SHA256 over &quot;{timestamp}.{raw_body}&quot; with your whsec_ signing secret, compare in constant time against X-DFT-Signature-256 (or X-DFT-Signature-Previous-256 during the 24-hour rotation window), and reject timestamps older than 5 minutes.</p></details>
+<details><summary>Can I self-host the entire EASM engine?</summary><p>Yes. The backend is open-source Swift + Vapor + PostgreSQL with reproducible builds, SBOM generation and zero proprietary SaaS dependencies.</p></details>
+<div class="cta"><a class="button" href="/?q=example.com">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scanner</a>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/email-security-check/">Email Security</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+<a href="/osint-alternatives/">Alternatives</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+</body>
+</html>

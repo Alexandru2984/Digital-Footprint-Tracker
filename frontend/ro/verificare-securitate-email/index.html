@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verificare securitate email domeniu — SPF, DMARC, DKIM, MTA-STS, BIMI și DANE TLSA</title>
+<meta name="description" content="Verifică gratuit securitatea emailului pentru orice domeniu: SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA — plus badge SVG de postură pentru README.">
+<link rel="canonical" href="https://swift.micutu.com/ro/verificare-securitate-email/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/email-security-check/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/verificare-securitate-email/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/email-security-check/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:title" content="Verificare securitate email domeniu — SPF, DMARC, DKIM, MTA-STS, BIMI și DANE TLSA">
+<meta property="og:description" content="Verifică gratuit securitatea emailului pentru orice domeniu: SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA — plus badge SVG de postură pentru README.">
+<meta property="og:url" content="https://swift.micutu.com/ro/verificare-securitate-email/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Verificare securitate email domeniu — SPF, DMARC, DKIM, MTA-STS, BIMI și DANE TLSA">
+<meta name="twitter:description" content="Verifică gratuit securitatea emailului pentru orice domeniu: SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA — plus badge SVG de postură pentru README.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/ro/verificare-securitate-email/",
+      "url": "https://swift.micutu.com/ro/verificare-securitate-email/",
+      "name": "Verificare securitate email domeniu — SPF, DMARC, DKIM, MTA-STS, BIMI și DANE TLSA",
+      "description": "Verifică gratuit securitatea emailului pentru orice domeniu: SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA — plus badge SVG de postură pentru README.",
+      "inLanguage": "ro",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-20"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Acasă",
+          "item": "https://swift.micutu.com/ro/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Verificare securitate email și DMARC",
+          "item": "https://swift.micutu.com/ro/verificare-securitate-email/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "ro",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Trimite verificarea vreun email către domeniul meu?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nu. Toate verificările sunt interogări DNS-over-HTTPS strict pasive, fără conectare SMTP și fără trimitere de mesaje."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "De ce DMARC cu p=none este considerat încă vulnerabil la spoofing?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Pentru că p=none solicită doar rapoarte și lasă serverele destinatare să livreze emailurile falsificate. Treci treptat la p=quarantine și apoi p=reject după alinierea expeditorilor legitimi."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Cum se calculează nota din badge-ul SVG?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Badge-ul notează de la 0 la 100 (A+ până la F) controalele publice DNS (SPF, DMARC, DNSSEC, CAA, MTA-STS, BIMI, DANE) și păstrează rezultatul în cache 24h fără a atinge scanările private."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Sari la conținut</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/ro/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Ghiduri">
+<a href="/ro/cautare-email/">Email</a>
+<a href="/ro/cautare-username/">Username</a>
+<a href="/ro/osint-domeniu/">Domeniu</a>
+<a href="/ro/cautare-ip/">IP</a>
+<a href="/ro/cautare-telefon/">Telefon</a>
+<a href="/ro/verificare-bresa-date/">Breșe</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/email-security-check/" hreflang="en" lang="en">English</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/ro/">Acasă</a> › Verificare securitate email și DMARC</nav>
+<h1>Verificare securitate email și DMARC</h1>
+<p class="lead">Află dacă cineva poate trimite emailuri falsificate de pe domeniul tău și dacă traficul SMTP este protejat prin SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA.</p>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Email, username, domeniu, IP sau telefon de verificat</label>
+<input id="guide-target-input" name="q" type="text" placeholder="exemplu.ro" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Verifică acum →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=exemplu.ro">Deschide scanerul</a><a class="button secondary" href="/ro/cum-functioneaza/">Cum funcționează</a></div>
+<h2>Ce verifică testul de securitate email</h2>
+<p>O singură înregistrare DNS lipsă sau configurată slab permite atacatorilor să trimită emailuri de phishing care par expediate de pe domeniul tău. Fiecare scanare verifică pasiv, prin DNS-over-HTTPS, opt controale publicate în DNS:</p>
+<ul>
+<li><strong>Politică SPF</strong>: deosebește aplicarea strictă (<code>-all</code>) de variantele slabe (<code>~all</code>, <code>?all</code>) sau periculoase (<code>+all</code>).</li>
+<li><strong>Aplicare DMARC</strong>: verifică <code>_dmarc.&lt;domeniu&gt;</code> (inclusiv moștenirea de la domeniul organizațional conform RFC 7489) pentru <code>p=reject</code>, <code>p=quarantine</code> sau doar monitorizare <code>p=none</code>.</li>
+<li><strong>Selectori DKIM</strong>: verifică prezența cheilor de semnare criptografică pentru expeditori uzuali.</li>
+<li><strong>MTA-STS și TLS-RPT</strong>: confirmă dacă serverele de mail impun TLS verificat și raportarea erorilor.</li>
+<li><strong>BIMI</strong>: caută înregistrarea <code>default._bimi.&lt;domeniu&gt;</code> (<code>v=BIMI1</code>) pentru identitatea vizuală autentificată.</li>
+<li><strong>SMTP DANE TLSA</strong>: verifică înregistrările <code>_25._tcp.&lt;mx&gt;</code> care leagă criptografic certificatele SMTP prin DNSSEC.</li>
+<li><strong>DNSSEC și CAA</strong>: verifică delegarea DS și restricțiile privind autoritățile de certificare (CAA).</li>
+</ul>
+<h2>Remediere rapidă și badge SVG pentru README</h2>
+<p>În tab-ul Surface primești exact înregistrările DNS lipsă, gata de copiat, plus un badge SVG live pe care îl poți integra în orice repository:</p>
+<pre><code>[![Security Posture](https://swift.micutu.com/api/badge/exemplu.ro.svg)](https://swift.micutu.com/?q=exemplu.ro)</code></pre>
+<p>Ghiduri conexe: <a href="/ro/osint-domeniu/">OSINT domeniu</a> · <a href="/ro/verificare-rpki-bgp/">Validare RPKI &amp; BGP</a> · <a href="/ro/easm-ci-cd-sarif/">EASM în CI/CD (SARIF)</a>.</p>
+<h2>Întrebări</h2>
+<details><summary>Trimite verificarea vreun email către domeniul meu?</summary><p>Nu. Toate verificările sunt interogări DNS-over-HTTPS strict pasive, fără conectare SMTP și fără trimitere de mesaje.</p></details>
+<details><summary>De ce DMARC cu p=none este considerat încă vulnerabil la spoofing?</summary><p>Pentru că p=none solicită doar rapoarte și lasă serverele destinatare să livreze emailurile falsificate. Treci treptat la p=quarantine și apoi p=reject după alinierea expeditorilor legitimi.</p></details>
+<details><summary>Cum se calculează nota din badge-ul SVG?</summary><p>Badge-ul notează de la 0 la 100 (A+ până la F) controalele publice DNS (SPF, DMARC, DNSSEC, CAA, MTA-STS, BIMI, DANE) și păstrează rezultatul în cache 24h fără a atinge scanările private.</p></details>
+<div class="cta"><a class="button" href="/?q=exemplu.ro">Deschide scanerul</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scaner</a>
+<a href="/ro/cautare-email/">Email</a>
+<a href="/ro/cautare-username/">Username</a>
+<a href="/ro/osint-domeniu/">Domeniu</a>
+<a href="/ro/cautare-ip/">IP</a>
+<a href="/ro/cautare-telefon/">Telefon</a>
+<a href="/ro/verificare-bresa-date/">Breșe</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/ro/verificare-securitate-email/">Securitate email</a>
+<a href="/ro/verificare-rpki-bgp/">RPKI / BGP</a>
+<a href="/ro/easm-ci-cd-sarif/">EASM CI / SARIF</a>
+<a href="/ro/alternative-osint/">Alternative OSINT</a>
+<a href="/privacy.html">Confidențialitate</a>
+<a href="/terms.html">Termeni</a>
+<a href="/acceptable-use.html">Utilizare acceptabilă</a>
+</nav>
+<p>Digital Footprint Tracker — OSINT cu respect pentru confidențialitate, fără scripturi terțe.</p>
+</div></footer>
+</body>
+</html>

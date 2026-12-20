@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EASM gratuit în CI/CD — Export OASIS SARIF 2.1.0 și Webhooks semnate HMAC</title>
+<meta name="description" content="Automatizează verificările de suprafață de atac externă (EASM) în GitHub Actions sau GitLab CI, încarcă rapoarte OASIS SARIF 2.1.0 în GitHub Code Scanning și primește alerte semnate HMAC-SHA256.">
+<link rel="canonical" href="https://swift.micutu.com/ro/easm-ci-cd-sarif/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/easm-ci-gate/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/easm-ci-cd-sarif/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/easm-ci-gate/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:title" content="EASM gratuit în CI/CD — Export OASIS SARIF 2.1.0 și Webhooks semnate HMAC">
+<meta property="og:description" content="Automatizează verificările de suprafață de atac externă (EASM) în GitHub Actions sau GitLab CI, încarcă rapoarte OASIS SARIF 2.1.0 în GitHub Code Scanning și primește alerte semnate HMAC-SHA256.">
+<meta property="og:url" content="https://swift.micutu.com/ro/easm-ci-cd-sarif/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EASM gratuit în CI/CD — Export OASIS SARIF 2.1.0 și Webhooks semnate HMAC">
+<meta name="twitter:description" content="Automatizează verificările de suprafață de atac externă (EASM) în GitHub Actions sau GitLab CI, încarcă rapoarte OASIS SARIF 2.1.0 în GitHub Code Scanning și primește alerte semnate HMAC-SHA256.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=fafda36beb0b" integrity="sha384-umnOb7g1ABVHOXz1Zb7zGJicM2cqxoB7y1ODQl9THAeyTuEOIXTg2dni/jF2PFga" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/ro/easm-ci-cd-sarif/",
+      "url": "https://swift.micutu.com/ro/easm-ci-cd-sarif/",
+      "name": "EASM gratuit în CI/CD — Export OASIS SARIF 2.1.0 și Webhooks semnate HMAC",
+      "description": "Automatizează verificările de suprafață de atac externă (EASM) în GitHub Actions sau GitLab CI, încarcă rapoarte OASIS SARIF 2.1.0 în GitHub Code Scanning și primește alerte semnate HMAC-SHA256.",
+      "inLanguage": "ro",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-20"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Acasă",
+          "item": "https://swift.micutu.com/ro/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "EASM în CI/CD și export SARIF 2.1.0",
+          "item": "https://swift.micutu.com/ro/easm-ci-cd-sarif/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "ro",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Am nevoie de cheie API pentru integrarea CI/CD?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Da. Generează o cheie cu permisiuni limitate (scans:read, scans:write) din Settings și salveaz-o ca secret DFT_API_KEY în GitHub Actions sau GitLab CI."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Cum verific semnătura webhook-urilor?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Calculează HMAC-SHA256 pe \"{timestamp}.{raw_body}\" cu secretul whsec_, compară în timp constant cu X-DFT-Signature-256 și respinge timestamp-urile mai vechi de 5 minute."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Sari la conținut</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/ro/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Ghiduri">
+<a href="/ro/cautare-email/">Email</a>
+<a href="/ro/cautare-username/">Username</a>
+<a href="/ro/osint-domeniu/">Domeniu</a>
+<a href="/ro/cautare-ip/">IP</a>
+<a href="/ro/cautare-telefon/">Telefon</a>
+<a href="/ro/verificare-bresa-date/">Breșe</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/easm-ci-gate/" hreflang="en" lang="en">English</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/ro/">Acasă</a> › EASM în CI/CD și export SARIF 2.1.0</nav>
+<h1>EASM în CI/CD și export SARIF 2.1.0</h1>
+<p class="lead">Blochează pipeline-urile când expunerea externă depășește pragul de risc, încarcă rezultatele direct în tab-ul GitHub Security și gestionează riscurile acceptate nativ.</p>
+<form class="lookup-form" action="/" method="get">
+<label class="sr-only" for="guide-target-input">Email, username, domeniu, IP sau telefon de verificat</label>
+<input id="guide-target-input" name="q" type="text" placeholder="exemplu.ro" autocapitalize="none" spellcheck="false" required>
+<button class="button" type="submit">Verifică acum →</button>
+</form>
+<div class="cta"><a class="button secondary" href="/?q=exemplu.ro">Deschide scanerul</a><a class="button secondary" href="/ro/cum-functioneaza/">Cum funcționează</a></div>
+<h2>Transformă OSINT-ul pasiv într-un gate continuu de securitate</h2>
+<p>Platforma include un CLI Node fără dependențe externe (<code>scripts/dft-cli.mjs</code>) și endpoint-uri REST dedicate echipelor DevSecOps:</p>
+<ul>
+<li><strong>Praguri de politică în CI</strong>: eșuează automat jobul la remedieri active peste prag (<code>--fail-on high</code>) sau la scor de risc ridicat (<code>--min-risk-score 70</code>).</li>
+<li><strong>Export nativ OASIS SARIF 2.1.0</strong>: generează rapoarte compatibile direct cu GitHub Code Scanning (sincron prin <code>/api/export/:id/sarif</code> sau asincron).</li>
+<li><strong>Triere și suprimări native</strong>: marchează constatările ca <code>accepted_risk</code> sau <code>mitigated</code> (opțional cu expirare 30–365 zile) — ele intră automat în <code>suppressions[]</code> din SARIF și opresc alertele recurente.</li>
+<li><strong>STIX 2.1 și Webhooks semnate HMAC-SHA256</strong>: export pentru OpenCTI/MISP și notificări autentificate cu <code>X-DFT-Timestamp</code> + <code>X-DFT-Signature-256</code> și fereastră de grație de 24h la rotirea secretului.</li>
+</ul>
+<pre><code>node scripts/dft-cli.mjs \
+  --base-url https://swift.micutu.com/api \
+  --target exemplu.ro \
+  --fail-on high \
+  --sarif reports/dft.sarif</code></pre>
+<p>Ghiduri conexe: <a href="/ro/surse/">Toate cele 69 de surse</a> · <a href="/ro/verificare-securitate-email/">Securitate email</a> · <a href="/ro/alternative-osint/">Alternative OSINT</a>.</p>
+<h2>Întrebări</h2>
+<details><summary>Am nevoie de cheie API pentru integrarea CI/CD?</summary><p>Da. Generează o cheie cu permisiuni limitate (scans:read, scans:write) din Settings și salveaz-o ca secret DFT_API_KEY în GitHub Actions sau GitLab CI.</p></details>
+<details><summary>Cum verific semnătura webhook-urilor?</summary><p>Calculează HMAC-SHA256 pe &quot;{timestamp}.{raw_body}&quot; cu secretul whsec_, compară în timp constant cu X-DFT-Signature-256 și respinge timestamp-urile mai vechi de 5 minute.</p></details>
+<div class="cta"><a class="button" href="/?q=exemplu.ro">Deschide scanerul</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scaner</a>
+<a href="/ro/cautare-email/">Email</a>
+<a href="/ro/cautare-username/">Username</a>
+<a href="/ro/osint-domeniu/">Domeniu</a>
+<a href="/ro/cautare-ip/">IP</a>
+<a href="/ro/cautare-telefon/">Telefon</a>
+<a href="/ro/verificare-bresa-date/">Breșe</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/ro/verificare-securitate-email/">Securitate email</a>
+<a href="/ro/verificare-rpki-bgp/">RPKI / BGP</a>
+<a href="/ro/easm-ci-cd-sarif/">EASM CI / SARIF</a>
+<a href="/ro/alternative-osint/">Alternative OSINT</a>
+<a href="/privacy.html">Confidențialitate</a>
+<a href="/terms.html">Termeni</a>
+<a href="/acceptable-use.html">Utilizare acceptabilă</a>
+</nav>
+<p>Digital Footprint Tracker — OSINT cu respect pentru confidențialitate, fără scripturi terțe.</p>
+</div></footer>
+</body>
+</html>

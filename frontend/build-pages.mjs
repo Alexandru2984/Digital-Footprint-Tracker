@@ -13,7 +13,7 @@ const frontendDir = dirname(fileURLToPath(import.meta.url));
 const origin = 'https://swift.micutu.com';
 const siteName = 'Digital Footprint Tracker';
 // Bumped by hand when the guides' content changes; drives <lastmod>.
-const contentDate = '2026-12-07';
+const contentDate = '2026-12-20';
 
 const escapeHTML = text => String(text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -271,9 +271,133 @@ const pages = [
         ],
     },
     {
+        slug: 'email-security-check',
+        title: 'Free Email Security Checker — SPF, DMARC, DKIM, MTA-STS, BIMI & DANE TLSA',
+        description: 'Check any domain’s email authentication and transport hardening: SPF, DMARC enforcement, DKIM selectors, MTA-STS, DNSSEC, CAA, BIMI and SMTP DANE TLSA — plus an embeddable SVG posture badge.',
+        h1: 'Email security & DMARC checker',
+        lead: 'Find out whether anyone can spoof email from your domain and whether inbound mail is protected in transit across SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI and DANE TLSA.',
+        example: 'example.com',
+        body: `
+<h2>What the email security check tests</h2>
+<p>A single missing or misconfigured DNS record lets attackers send convincing phishing emails that appear to come from your domain, or downgrade SMTP delivery to cleartext. Every domain scan passively verifies eight DNS-published controls over DNS-over-HTTPS:</p>
+<ul>
+<li><strong>SPF policy strength</strong>: distinguishes enforced hard-fail (<code>-all</code>) from weak soft-fail (<code>~all</code>), neutral (<code>?all</code>) or dangerous pass-all (<code>+all</code>) policies.</li>
+<li><strong>DMARC enforcement</strong>: checks <code>_dmarc.&lt;domain&gt;</code> (including organisational-domain fallback per RFC 7489) for <code>p=reject</code>, <code>p=quarantine</code> or monitoring-only <code>p=none</code>.</li>
+<li><strong>DKIM selectors</strong>: probes common signing selectors so you can confirm cryptographic message signing is published.</li>
+<li><strong>MTA-STS &amp; TLS-RPT</strong>: verifies whether inbound mail enforces strict TLS certificate validation and failure reporting.</li>
+<li><strong>BIMI brand indicators</strong>: inspects <code>default._bimi.&lt;domain&gt;</code> for authenticated logo records (<code>v=BIMI1</code>).</li>
+<li><strong>SMTP DANE TLSA</strong>: resolves <code>_25._tcp.&lt;mx&gt;</code> TLSA records to verify DNSSEC-pinned mail transport keys.</li>
+<li><strong>DNSSEC &amp; CAA</strong>: checks for DS delegation records and Certificate Authority Authorisation rules that restrict who can issue TLS certificates.</li>
+</ul>
+<h2>Actionable remediation snippets</h2>
+<p>When a control is missing or weak, the scanner’s Surface tab generates exact copy-paste DNS records ranked by severity — and lets teams triage, snooze or accept risk on individual findings.</p>
+<h2>Embed a live Security Posture badge in your README</h2>
+<p>Any public domain gets a live passive-DNS posture badge cached over DNS-over-HTTPS with zero tracking:</p>
+<pre><code>[![Security Posture](https://swift.micutu.com/api/badge/example.com.svg)](https://swift.micutu.com/?q=example.com)</code></pre>
+<p>Related guides: <a href="/domain-osint/">Domain OSINT</a> · <a href="/rpki-bgp-check/">BGP &amp; RPKI validation</a> · <a href="/easm-ci-gate/">CI/CD EASM &amp; SARIF gate</a>.</p>`,
+        faq: [
+            ['Does checking SPF, DMARC, BIMI and DANE send any email?', 'No. All checks are strictly read-only DNS-over-HTTPS lookups. No mail is sent and no SMTP connection is opened to your mail servers.'],
+            ['Why does DMARC p=none still flag as spoofable?', 'Because p=none only requests aggregate reports and instructs receiving mail servers to deliver spoofed mail normally. Move to p=quarantine and then p=reject once legitimate senders pass SPF/DKIM alignment.'],
+            ['How is the SVG posture badge scored?', 'The badge grades public DNS controls from 0 to 100 (A+ through F) across SPF, DMARC, DNSSEC, CAA, MTA-STS, BIMI and DANE TLSA, cached for 24 hours without accessing any private scan data.'],
+            ['Can I monitor my domain for DNS security regressions?', 'Yes. Verify ownership of your domain, enable scheduled monitoring or run our CI/CD SARIF gate to alert via signed webhooks, Slack, Discord or Telegram whenever posture changes.'],
+        ],
+    },
+    {
+        slug: 'rpki-bgp-check',
+        title: 'Free BGP & RPKI ROA Validator + Cloud & Edge Stack Detector',
+        description: 'Validate BGP Route Origin Authorisations (RPKI ROA) via RIPEstat and passively fingerprint Cloudflare, AWS, Fastly, Vercel, Okta and SaaS infrastructure from DNS records.',
+        h1: 'BGP, RPKI & cloud stack checker',
+        lead: 'Check whether an IP prefix is protected against BGP route hijacking with RPKI ROA validation, and map a domain’s authoritative DNS, CDN, PaaS and SSO stack passively.',
+        example: '1.1.1.1',
+        body: `
+<h2>RPKI Route Origin Validation (BGP)</h2>
+<p>Border Gateway Protocol (BGP) routing announcements are vulnerable to accidental leaks and deliberate hijacks unless network operators publish cryptographic Route Origin Authorisations (ROAs). For every IP address, the scanner queries RIPEstat’s live routing and RPKI validation endpoints to report:</p>
+<ul>
+<li><strong>Origin ASN &amp; announced prefix</strong>: the Autonomous System and CIDR block currently routing the IP.</li>
+<li><strong>RPKI status</strong>: <code>valid</code> (announcement matches a signed ROA), <code>unknown</code> (no ROA published yet) or <code>invalid</code> (origin ASN or prefix length violates a published ROA — flagged as a high-priority remediation finding).</li>
+<li><strong>Network &amp; exposure context</strong>: combined with Shodan InternetDB open ports/CVEs, Tor exit lists, proxy/VPN intelligence and GreyNoise scanner classification.</li>
+</ul>
+<h2>Passive cloud, CDN &amp; SSO stack fingerprinting</h2>
+<p>For domains, the Cloud &amp; Edge module inspects NS, CNAME and TXT records over DNS-over-HTTPS — never touching origin servers — to map:</p>
+<ul>
+<li><strong>Authoritative DNS &amp; CDN/WAF</strong>: Cloudflare, Amazon Route 53 &amp; CloudFront, Fastly, Akamai, Azure Front Door, Google Cloud DNS and DigitalOcean.</li>
+<li><strong>Hosting &amp; PaaS</strong>: Vercel, Netlify, Fly.io, Render, Heroku, GitHub Pages and AWS S3/Elastic Beanstalk.</li>
+<li><strong>Enterprise identity &amp; SaaS</strong>: Okta, Microsoft Entra ID / 365, Google Workspace, Auth0, Atlassian, Stripe and Zendesk.</li>
+</ul>
+<p>Related guides: <a href="/ip-lookup/">IP address lookup</a> · <a href="/domain-osint/">Domain OSINT</a> · <a href="/email-security-check/">Email security checker</a>.</p>`,
+        faq: [
+            ['What does an RPKI invalid status mean?', 'It means the ASN currently announcing the IP prefix does not match the signed Route Origin Authorisation registered with the Regional Internet Registry (RIPE, ARIN, APNIC, LACNIC or AFRINIC) — indicating either a stale ROA or an active BGP hijack.'],
+            ['Does cloud stack fingerprinting send requests to my web servers?', 'No. Detection is 100% passive via public NS, CNAME and TXT DNS records resolved over DNS-over-HTTPS.'],
+            ['Can I track changes to my external cloud footprint over time?', 'Yes. Scheduled monitoring and the side-by-side Attack Surface Diff highlight newly exposed ports, CVEs, subdomains and infrastructure shifts automatically.'],
+        ],
+    },
+    {
+        slug: 'easm-ci-gate',
+        title: 'Free EASM CI/CD Gate — OASIS SARIF 2.1.0 & Signed Security Webhooks',
+        description: 'Run automated External Attack Surface Management (EASM) checks in GitHub Actions or GitLab CI, export OASIS SARIF 2.1.0 to GitHub Code Scanning and receive HMAC-SHA256 signed alerts.',
+        h1: 'EASM CI/CD gate & SARIF 2.1.0',
+        lead: 'Fail pull requests or scheduled pipelines when external exposure crosses your risk threshold, upload OASIS SARIF 2.1.0 findings straight into GitHub Security and suppress accepted risks natively.',
+        example: 'example.com',
+        body: `
+<h2>Turn passive OSINT into a continuous EASM gate</h2>
+<p>Digital Footprint Tracker ships a zero-dependency Node CLI (<code>scripts/dft-cli.mjs</code>) alongside full REST export endpoints so security and platform teams can enforce external attack-surface policies directly in CI/CD:</p>
+<ul>
+<li><strong>Policy thresholds</strong>: fail a build on active remediation severity (<code>--fail-on critical|high|medium|low</code>) or overall risk score (<code>--min-risk-score 70</code>).</li>
+<li><strong>Native OASIS SARIF 2.1.0 export</strong>: generate SARIF bundles synchronously (<code>/api/export/:id/sarif</code>) or asynchronously via export jobs and upload them directly to the GitHub Code Scanning Security tab.</li>
+<li><strong>Finding triage &amp; SARIF suppressions</strong>: mark individual findings as <code>accepted_risk</code> or <code>mitigated</code> (with optional 30–365 day snooze expiry) — suppressed findings automatically emit standard SARIF <code>suppressions[]</code> entries and stop triggering duplicate scheduled alerts.</li>
+<li><strong>OASIS STIX 2.1 bundles</strong>: export scans and investigation boards to OpenCTI, MISP or any STIX-compatible SIEM.</li>
+<li><strong>HMAC-SHA256 signed webhooks</strong>: every outbound webhook carries <code>X-DFT-Timestamp</code> and <code>X-DFT-Signature-256</code> headers with zero-downtime 24-hour key-rotation grace windows and configurable alert policies.</li>
+</ul>
+<h2>Minimal GitHub Actions example</h2>
+<pre><code>- name: Run external attack-surface gate
+  env:
+    DFT_API_KEY: \${{ secrets.DFT_API_KEY }}
+  run: |
+    node scripts/dft-cli.mjs \\
+      --base-url https://swift.micutu.com/api \\
+      --target example.com \\
+      --fail-on high \\
+      --sarif reports/dft.sarif</code></pre>
+<p>Related guides: <a href="/sources/">All 69 OSINT sources</a> · <a href="/email-security-check/">Email security checker</a> · <a href="/osint-alternatives/">Comparing OSINT tools</a>.</p>`,
+        faq: [
+            ['Do I need an API key for the CI/CD gate?', 'Yes. Create a scoped API key in Settings with scans:read and scans:write scopes and store it in your CI secret manager as DFT_API_KEY. Keys never require browser sessions and cannot access account-management routes.'],
+            ['How does finding suppression work across recurring scans?', 'Decisions are stored against the target’s blind index and finding fingerprint. Until an optional snooze expires, both recurring monitor alerts and SARIF exports respect the suppression.'],
+            ['How do I verify webhook signatures?', 'Compute HMAC-SHA256 over "{timestamp}.{raw_body}" with your whsec_ signing secret, compare in constant time against X-DFT-Signature-256 (or X-DFT-Signature-Previous-256 during the 24-hour rotation window), and reject timestamps older than 5 minutes.'],
+            ['Can I self-host the entire EASM engine?', 'Yes. The backend is open-source Swift + Vapor + PostgreSQL with reproducible builds, SBOM generation and zero proprietary SaaS dependencies.'],
+        ],
+    },
+    {
+        slug: 'osint-alternatives',
+        title: 'Privacy-First OSINT Tool — Comparing Attribution Scoring vs Single-Purpose Tools',
+        description: 'How Digital Footprint Tracker compares to single-purpose breach checks, username sweeps and attack-surface scanners: 69 integrated sources, attribution scoring, graphs and zero tracking.',
+        h1: 'Privacy-first OSINT & breach alternative',
+        lead: 'Instead of copying one target across ten browser tabs and guessing which results belong to the same person, Digital Footprint Tracker correlates 69 sources into one attribution-scored report and graph.',
+        example: 'torvalds',
+        body: `
+<h2>Why one correlated scan beats isolated lookups</h2>
+<p>Single-purpose OSINT tools are great at one slice of data, but leave analysts manually joining dots — and often produce noisy false positives when two strangers share a handle. Digital Footprint Tracker focuses on evidence-backed correlation:</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Capability</th><th scope="col">Single-purpose lookup sites</th><th scope="col">Digital Footprint Tracker</th></tr></thead>
+<tbody>
+<tr><td>Scope in one scan</td><td>One vertical (breaches, DNS, ports or usernames)</td><td>69 modules across email, username (480+ sites), domain, IP, phone, cloud stack, BIMI/DANE &amp; RPKI</td></tr>
+<tr><td>False-positive control</td><td>Raw name matches without provenance</td><td>Explicit link provenance (verified 98%, declared 90%, observed 80%, inferred 35–55%) + negative-control checks</td></tr>
+<tr><td>Visual investigation</td><td>Flat tables or paid add-ons</td><td>Interactive D3 identity graph &amp; shareable Investigation Boards with GraphML + STIX 2.1 export</td></tr>
+<tr><td>DevSecOps &amp; EASM</td><td>Rarely included in free OSINT tools</td><td>Zero-dep CLI CI gate, OASIS SARIF 2.1.0, finding triage, HMAC-SHA256 webhooks &amp; SVG posture badges</td></tr>
+<tr><td>Privacy &amp; tracking</td><td>Ad networks, third-party analytics or session replay</td><td>Zero third-party scripts, encrypted at rest, passkeys/2FA, burn-after-reading share links, open source</td></tr>
+</tbody></table></div>
+<h2>Built to complement — not hide — upstream sources</h2>
+<p>Every result names the exact upstream source (GitHub, Gravatar, XposedOrNot, LeakCheck, Shodan InternetDB, crt.sh, RIPEstat, Keybase, OpenPGP and more) and links transparently to our <a href="/status/">live source status</a> page so you always know which checks succeeded and which were skipped.</p>
+<p>Explore more: <a href="/how-it-works/">How attribution scoring works</a> · <a href="/sources/">All 69 sources</a> · <a href="/easm-ci-gate/">EASM CI/CD gate</a>.</p>`,
+        faq: [
+            ['Is Digital Footprint Tracker open source and self-hostable?', 'Yes. The entire Swift/Vapor backend, static frontend and operational scripts are open source under the MIT license and can run on your own VPS or container host.'],
+            ['Can I use it without creating an account?', 'Yes. Anonymous scans cover public sources immediately with no sign-up and expire automatically after 30 days. Creating a free account unlocks saved history, investigation boards, monitoring, API keys and ownership-verified checks.'],
+            ['Why are there no third-party analytics or trackers?', 'An OSINT and security scanner handles sensitive queries. Serving every script and stylesheet first-party with strict CSP and Subresource Integrity protects users from passive profiling.'],
+        ],
+    },
+    {
         slug: 'sources',
-        title: 'OSINT Sources — 65+ Data Sources Behind Every Scan',
-        description: 'The 65+ OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.',
+        title: 'OSINT Sources — 69 Data Sources Behind Every Scan',
+        description: 'The 69 OSINT sources the scanner queries for emails, usernames, domains, IP addresses and phone numbers, and what each one reveals.',
         h1: 'OSINT sources',
         lead: 'Every scan queries the sources that fit its input. Most are free and need no key; a few take an optional API key.',
         body: () => sourceGroups.map(([group, rows]) => `
@@ -289,7 +413,7 @@ ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(w
     {
         slug: 'status',
         title: 'Live OSINT Source Status — Upstream Health & Latency',
-        description: 'Live operational status, average upstream response latency and daily canary checks across all 65+ OSINT data sources.',
+        description: 'Live operational status, average upstream response latency and daily canary checks across all 69 OSINT data sources.',
         h1: 'Live OSINT source status',
         lead: 'Real-time operational health, average upstream latency and daily canary verification across every OSINT module.',
         script: '/status.js',
@@ -414,10 +538,23 @@ ${l.nav.map(([key, label]) => `<a href="${l.path(key)}"${key === current ? ' ari
 }
 
 function footer(l) {
+    const extraLinks = l.lang === 'ro'
+        ? [
+            ['email-security-check', 'Securitate email'],
+            ['rpki-bgp-check', 'RPKI / BGP'],
+            ['easm-ci-gate', 'EASM CI / SARIF'],
+            ['osint-alternatives', 'Alternative OSINT'],
+        ]
+        : [
+            ['email-security-check', 'Email Security'],
+            ['rpki-bgp-check', 'RPKI & BGP'],
+            ['easm-ci-gate', 'EASM CI / SARIF'],
+            ['osint-alternatives', 'Alternatives'],
+        ];
     return `<footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
 <a href="/">${l.scanner}</a>
-${l.nav.map(([key, label]) => `<a href="${l.path(key)}">${escapeHTML(label)}</a>`).join('\n')}
+${l.nav.concat(extraLinks).map(([key, label]) => `<a href="${l.path(key)}">${escapeHTML(label)}</a>`).join('\n')}
 <a href="/privacy.html">${l.privacy}</a>
 <a href="/terms.html">${l.terms}</a>
 <a href="/acceptable-use.html">${l.acceptable}</a>
