@@ -248,6 +248,9 @@ enum RiskScorer {
         "email_auth_spf": .noise,
         "email_auth_dmarc": .noise,
         "email_auth_dkim": .noise,
+        "email_auth_bimi": .noise,
+        "email_auth_dane": .noise,
+        "rpki_valid": .noise,
         "email_auth_mta_sts": .noise,
         "email_auth_spf_missing": .noise,
         "email_auth_dmarc_missing": .noise,
@@ -351,6 +354,9 @@ enum RiskScorer {
         "ip_network": .infra,
         "ip_connection": .infra,
         "domain_services": .infra,
+        "cloud_infrastructure": .infra,
+        "rpki_unknown": .infra,
+        "rpki_invalid": .threat,
         "web_service": .infra,
         "ip_scanner_benign": .infra
     ]

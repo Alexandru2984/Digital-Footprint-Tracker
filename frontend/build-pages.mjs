@@ -67,6 +67,8 @@ const sourceGroups = [
     ['Domain', [
         ['RDAP / WHOIS', 'Registrar, dates and, where not redacted, the registrant’s name, organisation, email and phone'],
         ['DNS', 'A, MX and TXT records, and the services the owner uses (Microsoft 365, Google Workspace, Atlassian, Stripe…)'],
+        ['Cloud & edge stack', 'Authoritative DNS, CDN, PaaS and SSO providers detected passively from NS, CNAME and TXT records (Cloudflare, AWS, Fastly, Vercel, Okta…)'],
+        ['BIMI & DANE TLSA', 'Brand-authentication BIMI records and SMTP DANE TLSA mail-transport pinning'],
         ['Certificate Transparency', 'Subdomains from issued certificates, and the other domains the same certificates name (crt.sh, with CertSpotter as fallback)'],
         ['Passive DNS & urlscan.io', 'Historical resolutions, observed live hosts, server banners, ASN and TLS issuers'],
         ['Homepage', 'The owner’s accounts marked rel=me, profile links, contact address, phone and author'],
@@ -81,6 +83,7 @@ const sourceGroups = [
     ['IP address', [
         ['InternetDB (Shodan)', 'Open ports, known CVEs and hostnames (free)'],
         ['RIPEstat', 'Routed prefix, origin AS and network operator'],
+        ['BGP & RPKI validation', 'Route Origin Authorization (ROA) validity for the routed prefix via RIPEstat'],
         ['RDAP / WHOIS', 'The network the address belongs to'],
         ['Tor Project', 'Whether the address is a current Tor exit relay'],
         ['proxycheck.io', 'Whether the address is a VPN or proxy and which service runs it, or what kind of line it is (residential, business, hosting)'],

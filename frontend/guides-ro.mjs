@@ -49,6 +49,8 @@ export const roSourceGroups = [
     ['Domeniu', [
         ['RDAP / WHOIS', 'Registrarul, datele și, unde nu sunt ascunse, numele, organizația, emailul și telefonul deținătorului'],
         ['DNS', 'Înregistrările A, MX și TXT și serviciile folosite de deținător (Microsoft 365, Google Workspace, Atlassian, Stripe…)'],
+        ['Infrastructură Cloud & Edge', 'Furnizori de DNS, CDN, PaaS și SSO detectați pasiv din NS, CNAME și TXT (Cloudflare, AWS, Fastly, Vercel, Okta…)'],
+        ['BIMI & DANE TLSA', 'Înregistrări BIMI pentru autentificarea brandului în email și DANE TLSA pentru criptare SMTP autentificată'],
         ['Certificate Transparency', 'Subdomenii din certificatele emise și celelalte domenii numite pe aceleași certificate (crt.sh, cu CertSpotter ca rezervă)'],
         ['DNS pasiv și urlscan.io', 'Rezoluții istorice, subdomenii live observate, servere HTTP, ASN și emitenți TLS'],
         ['Pagina principală', 'Conturile marcate rel=me, link-urile spre profiluri, emailul de contact, telefonul și autorul'],
@@ -63,6 +65,7 @@ export const roSourceGroups = [
     ['Adresă IP', [
         ['InternetDB (Shodan)', 'Porturi deschise, CVE-uri cunoscute și hostname-uri (gratuit)'],
         ['RIPEstat', 'Prefixul rutat, AS-ul de origine și operatorul rețelei'],
+        ['Validare BGP & RPKI', 'Validitatea autorizării de rutare ROA/RPKI pentru prefixul IP-ului prin RIPEstat'],
         ['RDAP / WHOIS', 'Rețeaua căreia îi aparține adresa'],
         ['Tor Project', 'Dacă adresa e un nod de ieșire Tor activ'],
         ['proxycheck.io', 'Dacă adresa e un VPN sau proxy și ce serviciu îl operează, ori ce tip de conexiune e (rezidențială, business, hosting)'],

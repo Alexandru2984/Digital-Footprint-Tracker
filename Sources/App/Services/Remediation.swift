@@ -111,6 +111,9 @@ enum Remediation {
             case "certificate_expiring":
                 guard let domain = meta["domain"], let expiry = meta["expires"] else { continue }
                 add(certificateExpiring(domain: domain, expiry: expiry, days: Int(meta["days"] ?? "")))
+            case "rpki_invalid":
+                guard let prefix = meta["prefix"], let asn = meta["asn"] else { continue }
+                add(rpkiInvalid(prefix: prefix, asn: asn, ip: meta["ip"] ?? prefix, status: meta["rpkiStatus"] ?? "invalid"))
             default:
                 continue
             }
@@ -375,6 +378,19 @@ enum Remediation {
             why: "A CAA record names the certificate authorities allowed to issue for the domain; others must refuse.",
             steps: ["Publish a CAA record for the authority you use, as below."],
             snippet: "\(domain). CAA 0 issue \"letsencrypt.org\""
+        )
+    }
+
+    static func rpkiInvalid(prefix: String, asn: String, ip: String, status: String) -> Fix {
+        Fix(
+            id: "rpki:\(prefix)", priority: .high, target: ip,
+            title: "Fix RPKI ROA mismatch for \(prefix) (\(asn))",
+            why: "BGP route origin validation returned '\(status)'. Networks enforcing Route Origin Validation (ROV) drop RPKI-invalid routes, causing reachability outages or signaling a BGP hijack.",
+            steps: [
+                "Verify in your Regional Internet Registry portal (RIPE NCC, ARIN, APNIC, LACNIC, or AFRINIC) that the origin ASN (\(asn)) and prefix maxLength match your live BGP announcement.",
+                "Create or update the ROA for \(prefix) and confirm RIPEstat reports status 'valid' within 15 minutes."
+            ],
+            snippet: nil
         )
     }
 
