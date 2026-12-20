@@ -86,6 +86,9 @@ func routes(_ app: Application) throws {
     let remediationController = RemediationController()
     try app.register(collection: remediationController)
 
+    let findingDecisionController = FindingDecisionController()
+    try app.register(collection: findingDecisionController)
+
     let diffController = DiffController()
     try app.register(collection: diffController)
 

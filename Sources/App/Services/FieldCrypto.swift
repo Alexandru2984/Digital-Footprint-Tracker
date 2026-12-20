@@ -41,6 +41,8 @@ enum FieldCrypto {
         case userTOTPSecret = "users.totp_secret"
         case pluginCachePayload = "plugin_cache.payload"
         case verifiedTargetValue = "verified_targets.value"
+        case findingDecisionTarget = "finding_decisions.target"
+        case findingDecisionNote = "finding_decisions.note"
     }
 
     enum DecryptionReason: String, CaseIterable, Hashable, Sendable {

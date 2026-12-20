@@ -158,9 +158,10 @@ struct AccountController: RouteCollection {
             "createdAt":  c.createdAt.map { $0.timeIntervalSince1970 } as Any
         ] }
 
-        // API keys & WebAuthn passkeys — metadata only (never hashed keys or raw attestation).
+        // API keys, finding decisions & WebAuthn passkeys.
         let apiKeysPayload = try await apiKeyPayloads(userID: userID, on: req.db)
         let passkeysPayload = try await passkeyPayloads(userID: userID, on: req.db)
+        let decisionsPayload = try await findingDecisionPayloads(userID: userID, on: req.db)
         let auditPayload = try await auditLogPayloads(userID: userID, on: req.db)
 
         let bundle: [String: Any] = [
@@ -171,6 +172,7 @@ struct AccountController: RouteCollection {
             "scheduled":     scheduledPayload,
             "tags":          tagsPayload,
             "verifiedTargets": claimsPayload,
+            "findingDecisions": decisionsPayload,
             "notifications": notificationsPayload,
             "notificationOutbox": outboxPayload,
             "exportJobs": exportJobsPayload,
@@ -225,6 +227,27 @@ struct AccountController: RouteCollection {
                 "signCount": pk.signCount,
                 "createdAt": pk.createdAt.map { $0.timeIntervalSince1970 } as Any,
                 "lastUsedAt": pk.lastUsedAt.map { $0.timeIntervalSince1970 } as Any,
+            ]
+        }
+    }
+
+    private func findingDecisionPayloads(
+        userID: UUID,
+        on database: Database
+    ) async throws -> [[String: Any]] {
+        let rows = try await FindingDecision.query(on: database)
+            .filter(\.$user.$id == userID)
+            .sort(\.$updatedAt, .descending)
+            .all()
+        return try rows.map { row in
+            [
+                "id": row.id?.uuidString ?? "",
+                "target": try row.target,
+                "fingerprint": row.fingerprint,
+                "status": row.status.rawValue,
+                "note": (try row.note) as Any,
+                "expiresAt": row.expiresAt.map { $0.timeIntervalSince1970 } as Any,
+                "updatedAt": row.updatedAt.map { $0.timeIntervalSince1970 } as Any
             ]
         }
     }

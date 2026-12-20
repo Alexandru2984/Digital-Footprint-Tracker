@@ -1318,6 +1318,51 @@ paths:
         '404':
           description: Scan not found
 
+  /scans/{id}/decisions:
+    get:
+      summary: List triage and risk-acceptance decisions for an owned scan target
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Finding decisions for the target }
+        '401': { description: Authentication required }
+        '404': { description: Scan not found }
+    put:
+      summary: Upsert a triage or risk-acceptance decision for a finding or fix
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fingerprint, status]
+              properties:
+                fingerprint: { type: string, maxLength: 256 }
+                status: { type: string, enum: [open, investigating, mitigated, accepted_risk] }
+                note: { type: string, maxLength: 1000, nullable: true }
+                expiresInDays: { type: integer, minimum: 1, maximum: 365, nullable: true }
+      responses:
+        '200': { description: Saved finding decision }
+        '400': { description: Invalid fingerprint, status, or expiry }
+        '404': { description: Scan not found }
+
+  /findings/decisions/{id}:
+    delete:
+      summary: Delete a saved finding triage decision
+      tags: [User]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Decision deleted }
+        '404': { description: Decision not found }
+
   /scans/{id}/remediation:
     get:
       operationId: getScanRemediation

@@ -33,6 +33,8 @@ enum Remediation {
         let steps: [String]
         /// A record or configuration block to copy, when one applies.
         let snippet: String?
+        /// Owner-scoped triage / risk-acceptance decision when attached.
+        var decision: FindingDecisionDTO? = nil
     }
 
     struct Input: Sendable {

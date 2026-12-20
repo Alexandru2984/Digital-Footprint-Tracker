@@ -2404,30 +2404,46 @@
             if (!box || !scanID) return;
             fetch('/api/scans/' + encodeURIComponent(scanID) + '/remediation', { credentials: 'include' })
                 .then(r => r.ok ? r.json() : null)
-                .then(fixes => { if (box.isConnected && Array.isArray(fixes)) renderRemediation(box, fixes); })
+                .then(fixes => { if (box.isConnected && Array.isArray(fixes)) renderRemediation(box, fixes, scanID); })
                 .catch(() => {});
         }
 
-        function renderRemediation(box, fixes) {
-            box.innerHTML = '';
+        function renderRemediation(box, fixes, scanID) {
+            box.textContent = '';
             if (!fixes.length) return;
             const colors = { critical: '#ef4444', high: '#f97316', medium: '#facc15', low: '#94a3b8' };
+            const statusLabels = {
+                open: { text: 'Open', border: '#475569', color: '#cbd5e1' },
+                investigating: { text: 'Investigating', border: '#38bdf8', color: '#7dd3fc' },
+                mitigated: { text: 'Mitigated', border: '#10b981', color: '#6ee7b7' },
+                accepted_risk: { text: 'Accepted risk', border: '#f59e0b', color: '#fcd34d' }
+            };
+            const suppressedCount = fixes.filter(f => f.decision && f.decision.active && (f.decision.status === 'mitigated' || f.decision.status === 'accepted_risk')).length;
+            const activeCount = fixes.length - suppressedCount;
             const head = document.createElement('div');
-            head.style.cssText = 'display:flex;align-items:baseline;gap:8px;margin:6px 0 2px;';
-            // The theme classes let the light theme recolour text that sits on
-            // the page rather than on a dark card; inline colours win in dark.
+            head.style.cssText = 'display:flex;align-items:baseline;gap:8px;margin:6px 0 2px;flex-wrap:wrap;';
             const title = document.createElement('span'); title.className = 'text-white'; title.style.cssText = 'font-weight:700;color:#e2e8f0;font-size:14px;';
             title.textContent = 'What to fix'; head.appendChild(title);
             const sub = document.createElement('span'); sub.className = 'text-slate-400'; sub.style.cssText = 'color:#8492a6;font-size:12px;';
-            sub.textContent = fixes.length + (fixes.length === 1 ? ' fix' : ' fixes') + ', most urgent first'; head.appendChild(sub);
+            sub.textContent = activeCount + (activeCount === 1 ? ' active fix' : ' active fixes')
+                + (suppressedCount ? ' · ' + suppressedCount + ' mitigated/accepted' : ', most urgent first');
+            head.appendChild(sub);
             box.appendChild(head);
+
             fixes.forEach(f => {
                 const priority = Object.prototype.hasOwnProperty.call(colors, f.priority) ? f.priority : 'low';
+                const dec = f.decision && f.decision.active ? f.decision : null;
+                const decStatus = dec && Object.prototype.hasOwnProperty.call(statusLabels, dec.status) ? dec.status : 'open';
+                const isSuppressed = decStatus === 'mitigated' || decStatus === 'accepted_risk';
+
                 const c = document.createElement('details');
                 c.className = 'js-fix';
                 c.dataset.priority = priority;
-                c.style.cssText = 'background:#111827;border:1px solid #1f2937;border-left:3px solid ' + colors[priority] + ';border-radius:12px;padding:12px 14px;';
-                if (priority === 'critical') c.open = true;
+                c.dataset.decisionStatus = decStatus;
+                c.style.cssText = 'background:#111827;border:1px solid #1f2937;border-left:3px solid ' + colors[priority]
+                    + ';border-radius:12px;padding:12px 14px;' + (isSuppressed ? 'opacity:0.72;' : '');
+                if (priority === 'critical' && !isSuppressed) c.open = true;
+
                 const summary = document.createElement('summary');
                 summary.style.cssText = 'cursor:pointer;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;';
                 const badge = document.createElement('span');
@@ -2435,9 +2451,27 @@
                 badge.textContent = priority; summary.appendChild(badge);
                 const name = document.createElement('span'); name.style.cssText = 'font-weight:600;color:#e2e8f0;word-break:break-word;';
                 name.textContent = String(f.title || ''); summary.appendChild(name);
+                if (dec && decStatus !== 'open') {
+                    const stMeta = statusLabels[decStatus];
+                    const stPill = document.createElement('span');
+                    stPill.style.cssText = 'font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;border:1px solid ' + stMeta.border + '88;color:' + stMeta.color + ';';
+                    let pillText = stMeta.text;
+                    if (dec.expiresAt) {
+                        pillText += ' until ' + new Date(dec.expiresAt * 1000).toLocaleDateString();
+                    }
+                    stPill.textContent = pillText;
+                    summary.appendChild(stPill);
+                }
                 c.appendChild(summary);
+
                 const why = document.createElement('p'); why.style.cssText = 'font-size:12px;color:#94a3b8;margin:8px 0 0;';
                 why.textContent = String(f.why || ''); c.appendChild(why);
+                if (dec && dec.note) {
+                    const noteP = document.createElement('p');
+                    noteP.style.cssText = 'font-size:11px;color:#cbd5e1;margin:6px 0 0;padding:6px 8px;background:#0b1220;border:1px solid #1f2937;border-radius:6px;';
+                    noteP.textContent = 'Triage note: ' + String(dec.note);
+                    c.appendChild(noteP);
+                }
                 if (Array.isArray(f.steps) && f.steps.length) {
                     const ol = document.createElement('ol'); ol.style.cssText = 'font-size:12px;color:#cbd5e1;margin:8px 0 0;padding-left:18px;list-style:decimal;';
                     f.steps.forEach(s => { const li = document.createElement('li'); li.style.marginTop = '2px'; li.textContent = String(s); ol.appendChild(li); });
@@ -2450,7 +2484,6 @@
                     const copy = document.createElement('button'); copy.type = 'button';
                     copy.style.cssText = 'margin-top:6px;font-size:11px;color:#7dd3fc;background:none;border:none;padding:0;cursor:pointer;';
                     copy.textContent = 'Copy';
-                    // Every fix has one; say which, for screen readers.
                     copy.setAttribute('aria-label', 'Copy the snippet: ' + String(f.title || ''));
                     copy.addEventListener('click', () => {
                         if (!navigator.clipboard) return;
@@ -2458,6 +2491,99 @@
                     });
                     c.appendChild(copy);
                 }
+
+                if (currentUser && scanID && f.id) {
+                    const bar = document.createElement('div');
+                    bar.className = 'js-triage-bar';
+                    bar.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid #1f2937;display:flex;flex-wrap:wrap;gap:6px;align-items:center;';
+
+                    const stSelect = document.createElement('select');
+                    stSelect.setAttribute('aria-label', 'Triage status for ' + String(f.title || f.id));
+                    stSelect.style.cssText = 'background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:11px;border-radius:4px;padding:3px 6px;';
+                    [
+                        ['open', 'Open'],
+                        ['investigating', 'Investigating'],
+                        ['mitigated', 'Mitigated'],
+                        ['accepted_risk', 'Accept risk']
+                    ].forEach(([val, lbl]) => {
+                        const opt = document.createElement('option');
+                        opt.value = val;
+                        opt.textContent = lbl;
+                        if (val === decStatus) opt.selected = true;
+                        stSelect.appendChild(opt);
+                    });
+
+                    const expSelect = document.createElement('select');
+                    expSelect.setAttribute('aria-label', 'Snooze duration for ' + String(f.title || f.id));
+                    expSelect.style.cssText = 'background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:11px;border-radius:4px;padding:3px 6px;';
+                    [
+                        ['', 'No expiry'],
+                        ['30', 'Snooze 30d'],
+                        ['90', 'Snooze 90d'],
+                        ['180', 'Snooze 180d']
+                    ].forEach(([val, lbl]) => {
+                        const opt = document.createElement('option');
+                        opt.value = val;
+                        opt.textContent = lbl;
+                        expSelect.appendChild(opt);
+                    });
+
+                    const noteInput = document.createElement('input');
+                    noteInput.type = 'text';
+                    noteInput.maxLength = 240;
+                    noteInput.placeholder = 'Justification / note (optional)';
+                    noteInput.value = dec && dec.note ? String(dec.note) : '';
+                    noteInput.setAttribute('aria-label', 'Triage note for ' + String(f.title || f.id));
+                    noteInput.style.cssText = 'flex:1 1 160px;min-width:140px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font-size:11px;border-radius:4px;padding:3px 8px;';
+
+                    const saveBtn = document.createElement('button');
+                    saveBtn.type = 'button';
+                    saveBtn.textContent = 'Save triage';
+                    saveBtn.style.cssText = 'font-size:11px;padding:3px 8px;border-radius:4px;background:#0284c7;color:#fff;border:none;cursor:pointer;font-weight:600;';
+                    saveBtn.addEventListener('click', async () => {
+                        saveBtn.disabled = true;
+                        try {
+                            const payload = {
+                                fingerprint: String(f.id),
+                                status: stSelect.value,
+                                note: noteInput.value.trim() || null
+                            };
+                            if (expSelect.value) payload.expiresInDays = parseInt(expSelect.value, 10);
+                            const r = await fetch('/api/scans/' + encodeURIComponent(scanID) + '/decisions', {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                credentials: 'include',
+                                body: JSON.stringify(payload)
+                            });
+                            if (r.ok) loadRemediation(box, scanID);
+                        } finally {
+                            saveBtn.disabled = false;
+                        }
+                    });
+                    bar.append(stSelect, expSelect, noteInput, saveBtn);
+
+                    if (dec && dec.id) {
+                        const clearBtn = document.createElement('button');
+                        clearBtn.type = 'button';
+                        clearBtn.textContent = 'Clear';
+                        clearBtn.style.cssText = 'font-size:11px;padding:3px 7px;border-radius:4px;background:#1e293b;color:#cbd5e1;border:1px solid #334155;cursor:pointer;';
+                        clearBtn.addEventListener('click', async () => {
+                            clearBtn.disabled = true;
+                            try {
+                                const r = await fetch('/api/findings/decisions/' + encodeURIComponent(dec.id), {
+                                    method: 'DELETE',
+                                    credentials: 'include'
+                                });
+                                if (r.ok) loadRemediation(box, scanID);
+                            } finally {
+                                clearBtn.disabled = false;
+                            }
+                        });
+                        bar.appendChild(clearBtn);
+                    }
+                    c.appendChild(bar);
+                }
+
                 box.appendChild(c);
             });
         }

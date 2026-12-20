@@ -31,6 +31,7 @@ enum SensitiveFieldRewrapper {
         case exportJobs = "export_jobs"
         case pluginCache = "plugin_cache"
         case verifiedTargets = "verified_targets"
+        case findingDecisions = "finding_decisions"
     }
 
     enum Status: String, Codable, Sendable {
@@ -562,6 +563,20 @@ private extension SensitiveFieldRewrapper {
                 } catch { throw recordFailure(.rewrite, phase, row.id) }
             }
             return progress(rows)
+        case .findingDecisions:
+            let rows = try await findingDecisionBatch(
+                after: cursor, limit: limit, lockForUpdate: true, on: database
+            )
+            for row in rows {
+                do {
+                    let target = try row.target
+                    let note = try row.note
+                    row.setTarget(target)
+                    row.setNote(note)
+                    try await row.update(on: database)
+                } catch { throw recordFailure(.rewrite, phase, row.id) }
+            }
+            return progress(rows)
         }
     }
 
@@ -771,6 +786,22 @@ private extension SensitiveFieldRewrapper {
                 guard row.valueHash == FieldCrypto.blindIndex(plaintext) else {
                     throw recordFailure(.verify, phase, row.id)
                 }
+            }
+            return progress(rows)
+        case .findingDecisions:
+            let rows = try await findingDecisionBatch(after: cursor, limit: limit, on: database)
+            for row in rows {
+                let plaintext = try decryptCurrent(
+                    row.targetCipher,
+                    field: .findingDecisionTarget,
+                    stage: .verify,
+                    phase: phase,
+                    id: row.id
+                )
+                guard row.targetHash == FieldCrypto.blindIndex(plaintext) else {
+                    throw recordFailure(.verify, phase, row.id)
+                }
+                try verifyOptional(row.noteCipher, field: .findingDecisionNote, phase: phase, id: row.id)
             }
             return progress(rows)
         }
@@ -1055,6 +1086,22 @@ private extension SensitiveFieldRewrapper {
                 .filter(\.$id ~~ ids).sort(\.$id, .ascending).all()
         }
         let query = VerifiedTarget.query(on: db).sort(\.$id, .ascending).limit(limit)
+        if let cursor { query.filter(\.$id > cursor) }
+        return try await query.all()
+    }
+
+    private static func findingDecisionBatch(
+        after cursor: UUID?, limit: Int, lockForUpdate: Bool = false, on db: Database
+    ) async throws -> [FindingDecision] {
+        if let ids = try await lockedRowIDs(
+            schema: FindingDecision.schema, after: cursor, limit: limit,
+            lockForUpdate: lockForUpdate, on: db
+        ) {
+            guard !ids.isEmpty else { return [] }
+            return try await FindingDecision.query(on: db)
+                .filter(\.$id ~~ ids).sort(\.$id, .ascending).all()
+        }
+        let query = FindingDecision.query(on: db).sort(\.$id, .ascending).limit(limit)
         if let cursor { query.filter(\.$id > cursor) }
         return try await query.all()
     }

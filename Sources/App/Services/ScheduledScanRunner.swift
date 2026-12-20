@@ -169,7 +169,13 @@ private func finishScheduledScan(
             let baselineResults = (try? await App.Result.query(on: db)
                 .filter(\.$scan.$id ~~ baselineIDs).all()) ?? prevResults
             let seenBefore = Set(try baselineResults.map(MonitorFingerprint.of))
-            let newResults = try allResults.filter { !seenBefore.contains(try MonitorFingerprint.of($0)) }
+            let suppressed = (try? await FindingDecisionController.suppressedFingerprints(
+                for: userID, target: input, on: db
+            )) ?? []
+            let newResults = try allResults.filter {
+                let fp = try MonitorFingerprint.of($0)
+                return !seenBefore.contains(fp) && !suppressed.contains(fp)
+            }
             let toInput: (App.Result) throws -> IdentitySynthesizer.Input = {
                 IdentitySynthesizer.Input(
                     source: $0.source,
@@ -185,6 +191,7 @@ private func finishScheduledScan(
             )
             let exposureLine = exposureDelta.hasExposureChange ? exposureDelta.headline : ""
             let newFixes = try MonitorFingerprint.newUrgentFixes(current: allResults, baseline: baselineResults)
+                .filter { !suppressed.contains($0.id) }
             let risk = try RiskScorer.compute(results: allResults)
             let newBreachesCount = newResults.filter { RiskScorer.category(for: $0.type) == .breach }.count
             let newPortsCount = exposureDelta.newPorts.reduce(0) { $0 + $1.ports.count }
