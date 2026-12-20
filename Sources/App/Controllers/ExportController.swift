@@ -10,6 +10,7 @@ struct ExportController: RouteCollection {
         limited.get("export", ":id", use: exportJSON)
         limited.get("export", ":id", "graph", use: exportGraphML)
         limited.get("export", ":id", "stix", use: exportSTIX)
+        limited.get("export", ":id", "sarif", use: exportSARIF)
         limited.get("export", ":id", "report", use: exportReport)
         limited.get("export", ":id", "report.html", use: exportReportHTML)
     }
@@ -88,6 +89,58 @@ struct ExportController: RouteCollection {
         var headers = HTTPHeaders()
         headers.add(name: .contentType, value: STIXExporter.contentType)
         headers.add(name: .contentDisposition, value: "attachment; filename=\"stix-\(Self.safeName(input)).stix.json\"")
+        return Response(status: .ok, headers: headers, body: .init(data: data))
+    }
+
+    /// GET /export/:id/sarif — OASIS SARIF 2.1.0 report ready for GitHub Code
+    /// Scanning, GitLab SAST, and CI/CD attack-surface gates.
+    @Sendable
+    func exportSARIF(req: Request) async throws -> Response {
+        let scan = try await Scan.readableWithResults(req)
+        let input = try scan.input
+        await AuditLogger.log(req: req, action: "export_sarif", target: input)
+
+        let risk = try RiskScorer.compute(results: scan.results)
+        var fixes = try Remediation.fixes(for: scan.results)
+        if let user = try await req.currentUser(),
+           let userID = user.id,
+           scan.$user.id == userID {
+            let now = Date()
+            let decisions = try await FindingDecisionController.decisions(
+                for: userID, target: input, on: req.db
+            )
+            let byFingerprint = Dictionary(
+                decisions.filter { $0.isActive(at: now) }.map { ($0.fingerprint, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            fixes = try fixes.map { fix in
+                var enriched = fix
+                if let match = byFingerprint[fix.id] {
+                    enriched.decision = try FindingDecisionDTO(match, now: now)
+                }
+                return enriched
+            }
+        }
+        let sarifFindings = try scan.results.map {
+            SARIFExporter.FindingInput(
+                source: $0.source,
+                type: $0.type,
+                rawData: try $0.rawData,
+                metadata: try $0.metadataObject ?? [:]
+            )
+        }
+        let data = try SARIFExporter.reportData(
+            scanID: scan.id,
+            target: input,
+            riskScore: risk.value,
+            riskLevel: risk.level.rawValue,
+            fixes: fixes,
+            findings: sarifFindings,
+            generatedAt: Date()
+        )
+        var headers = HTTPHeaders()
+        headers.add(name: .contentType, value: SARIFExporter.contentType)
+        headers.add(name: .contentDisposition, value: "attachment; filename=\"sarif-\(Self.safeName(input)).sarif.json\"")
         return Response(status: .ok, headers: headers, body: .init(data: data))
     }
 

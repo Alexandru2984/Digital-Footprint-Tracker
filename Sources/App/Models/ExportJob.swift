@@ -9,6 +9,7 @@ enum ExportJobFormat: String, Codable, CaseIterable, Sendable {
     case html
     case pdf
     case stix
+    case sarif
 }
 
 enum ExportJobStatus: String, Codable, CaseIterable, Sendable {

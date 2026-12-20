@@ -1809,6 +1809,16 @@
             document.body.removeChild(a);
         });
 
+        // ─── EXPORT SARIF 2.1 ─────────────────────────────────────────────────────
+        document.getElementById('export-sarif-btn')?.addEventListener('click', () => {
+            if (!lastScanData) return;
+            const a = document.createElement('a');
+            a.href = '/api/export/' + encodeURIComponent(lastScanData.scanID) + '/sarif';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        });
+
         // ─── EXPORT REPORT (print-ready HTML; Ctrl+P → PDF) ───────────────────────
         // Opens the server-rendered report in a new tab. The raw Markdown is still
         // available at /api/export/:id/report for scripting.

@@ -285,6 +285,29 @@ enum ExportArtifactBuilder {
                 contentType: STIXExporter.contentType,
                 filename: "stix-\(safeName).stix.json"
             )
+        case .sarif:
+            let sarifFindings = findings.map {
+                SARIFExporter.FindingInput(
+                    source: $0.source,
+                    type: $0.type,
+                    rawData: $0.rawData,
+                    metadata: $0.metadata ?? [:]
+                )
+            }
+            let sarifData = try SARIFExporter.reportData(
+                scanID: scanID,
+                target: input,
+                riskScore: risk.value,
+                riskLevel: risk.level.rawValue,
+                fixes: fixes,
+                findings: sarifFindings,
+                generatedAt: generatedAt
+            )
+            return ArtifactPayload(
+                data: sarifData,
+                contentType: SARIFExporter.contentType,
+                filename: "sarif-\(safeName).sarif.json"
+            )
         case .markdown:
             var markdown = ExecutiveReport.markdown(
                 input: input, profile: profile, surface: surface, generatedAt: generatedAt,

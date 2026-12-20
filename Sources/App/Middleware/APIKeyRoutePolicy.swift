@@ -98,6 +98,7 @@ enum APIKeyRoutePolicy {
         Rule(.GET, "/export/:id", .require(.scansRead)),
         Rule(.GET, "/export/:id/graph", .require(.scansRead)),
         Rule(.GET, "/export/:id/stix", .require(.scansRead)),
+        Rule(.GET, "/export/:id/sarif", .require(.scansRead)),
         Rule(.GET, "/export/:id/report", .require(.scansRead)),
         Rule(.GET, "/export/:id/report.html", .require(.scansRead)),
         Rule(.POST, "/export-jobs", .require(.scansRead)),

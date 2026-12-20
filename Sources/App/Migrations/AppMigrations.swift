@@ -67,5 +67,6 @@ enum AppMigrations {
         migrations.add(CreateWebAuthnCredentials())
         migrations.add(AllowSTIXExportJobFormat())
         migrations.add(CreateFindingDecisions())
+        migrations.add(AllowSARIFExportJobFormat())
     }
 }
