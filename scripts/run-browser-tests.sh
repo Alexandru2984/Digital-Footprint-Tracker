@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# mcr.microsoft.com/playwright:v1.66.0-noble. The digest pins the bytes; the tag
+# mcr.microsoft.com/playwright:v1.66.1-noble. The digest pins the bytes; the tag
 # is written here so the next bump knows what it is replacing. It must match
 # the locked @playwright/test — the preflight below refuses a mismatch by name.
-readonly PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
+readonly PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly SCRIPT_DIR
 REPOSITORY_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
