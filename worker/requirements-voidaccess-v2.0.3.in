@@ -24,7 +24,7 @@ spacy==3.8.21
 sqlalchemy[asyncio]==2.1.10
 tldextract==5.4.0
 trafilatura==2.4.0
-typer==0.29.4
+typer==0.29.5
 urllib3==2.8.1
 
 # Build tooling is installed inside the isolated venv and pinned as part of
