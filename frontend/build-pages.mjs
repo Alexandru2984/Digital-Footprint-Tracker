@@ -1,25 +1,28 @@
 #!/usr/bin/env node
 // Builds the guide pages (/email-lookup/, /sources/, …) from the definitions
-// below into <slug>/index.html, plus sitemap.xml. Static, crawlable, no
-// JavaScript: each page answers one search intent and links to the scanner.
+// below into <slug>/index.html, plus sitemap.xml. Static and crawlable: each
+// page answers one search intent and links to the scanner. The tool pages
+// (guides-tools.mjs) also load a script that fills #tool-app.
 // Run with `npm run build:pages`; the output is committed and CI checks that
 // a rebuild changes nothing.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { roHome, roNav, roPages, roSourceGroups } from './guides-ro.mjs';
+import { domainCheckApp, domainCheckSummary, roToolPages, toolKeys, toolPages } from './guides-tools.mjs';
 
 const frontendDir = dirname(fileURLToPath(import.meta.url));
 const origin = 'https://swift.micutu.com';
 const siteName = 'Digital Footprint Tracker';
 // Bumped by hand when the guides' content changes; drives <lastmod>.
-const contentDate = '2026-12-20';
+const contentDate = '2026-12-29';
 
 const escapeHTML = text => String(text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const jsonLD = data => JSON.stringify(data, null, 2).replace(/</g, '\\u003c');
 
 const nav = [
+    ['tools', 'Tools'],
     ['email-lookup', 'Email'], ['username-search', 'Username'], ['domain-osint', 'Domain'],
     ['ip-lookup', 'IP'], ['phone-lookup', 'Phone'], ['data-breach-check', 'Breaches'],
     ['sources', 'Sources'], ['status', 'Status'], ['how-it-works', 'How it works'], ['faq', 'FAQ'],
@@ -277,9 +280,11 @@ const pages = [
         h1: 'Email security & DMARC checker',
         lead: 'Find out whether anyone can spoof email from your domain and whether inbound mail is protected in transit across SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI and DANE TLSA.',
         example: 'example.com',
+        app: domainCheckApp,
+        summary: domainCheckSummary.en,
         body: `
 <h2>What the email security check tests</h2>
-<p>A single missing or misconfigured DNS record lets attackers send convincing phishing emails that appear to come from your domain, or downgrade SMTP delivery to cleartext. Every domain scan passively verifies eight DNS-published controls over DNS-over-HTTPS:</p>
+<p>A single missing or misconfigured DNS record lets attackers send convincing phishing emails that appear to come from your domain, or downgrade SMTP delivery to cleartext. The checker above reads these records over DNS-over-HTTPS and shows the exact one to publish; a full scan also probes DKIM selectors:</p>
 <ul>
 <li><strong>SPF policy strength</strong>: distinguishes enforced hard-fail (<code>-all</code>) from weak soft-fail (<code>~all</code>), neutral (<code>?all</code>) or dangerous pass-all (<code>+all</code>) policies.</li>
 <li><strong>DMARC enforcement</strong>: checks <code>_dmarc.&lt;domain&gt;</code> (including organisational-domain fallback per RFC 7489) for <code>p=reject</code>, <code>p=quarantine</code> or monitoring-only <code>p=none</code>.</li>
@@ -289,8 +294,8 @@ const pages = [
 <li><strong>SMTP DANE TLSA</strong>: resolves <code>_25._tcp.&lt;mx&gt;</code> TLSA records to verify DNSSEC-pinned mail transport keys.</li>
 <li><strong>DNSSEC &amp; CAA</strong>: checks for DS delegation records and Certificate Authority Authorisation rules that restrict who can issue TLS certificates.</li>
 </ul>
-<h2>Actionable remediation snippets</h2>
-<p>When a control is missing or weak, the scanner’s Surface tab generates exact copy-paste DNS records ranked by severity — and lets teams triage, snooze or accept risk on individual findings.</p>
+<h2>Track it over time</h2>
+<p>In a full scan, the Surface tab adds the same records to the rest of your attack surface, and lets a team triage, snooze or accept the risk of each finding.</p>
 <h2>Embed a live Security Posture badge in your README</h2>
 <p>Any public domain gets a live passive-DNS posture badge cached over DNS-over-HTTPS with zero tracking:</p>
 <pre><code>[![Security Posture](https://swift.micutu.com/api/badge/example.com.svg)](https://swift.micutu.com/?q=example.com)</code></pre>
@@ -484,7 +489,8 @@ ${rows.map(([name, what]) => `<tr><td>${escapeHTML(name)}</td><td>${escapeHTML(w
         ],
     },
 ];
-
+pages.push(...toolPages);
+roPages.push(...roToolPages);
 
 const sourceTable = (groups, sourceLabel, revealsLabel) => groups.map(([group, rows]) => `
 <h2>${escapeHTML(group)}</h2>
@@ -503,6 +509,7 @@ const locales = {
         inputLabel: 'Target email, username, domain, IP or phone',
         defaultPlaceholder: 'email, username, domain, IP or +phone',
         submitLabel: 'Scan target →',
+        toolsLabel: 'Free tools', noScript: 'This tool runs in your browser and needs JavaScript.',
         scanner: 'Scanner', privacy: 'Privacy', terms: 'Terms', acceptable: 'Acceptable use',
         tagline: 'privacy-first OSINT, no third-party scripts.', other: 'ro', otherLabel: 'Română',
     },
@@ -513,6 +520,7 @@ const locales = {
         inputLabel: 'Email, username, domeniu, IP sau telefon de verificat',
         defaultPlaceholder: 'email, username, domeniu, IP sau +telefon',
         submitLabel: 'Verifică acum →',
+        toolsLabel: 'Instrumente gratuite', noScript: 'Instrumentul rulează în browser și are nevoie de JavaScript.',
         scanner: 'Scaner', privacy: 'Confidențialitate', terms: 'Termeni', acceptable: 'Utilizare acceptabilă',
         tagline: 'OSINT cu respect pentru confidențialitate, fără scripturi terțe.', other: 'en', otherLabel: 'English',
     },
@@ -525,6 +533,15 @@ function lookupForm(l, example) {
 <input id="guide-target-input" name="q" type="text" placeholder="${ph}" autocapitalize="none" spellcheck="false" required>
 <button class="button" type="submit">${escapeHTML(l.submitLabel)}</button>
 </form>`;
+}
+
+function toolCards(l, except) {
+    return `<div class="cards">
+${toolKeys.filter(key => key !== except).map(key => {
+        const page = l.page(key);
+        return `<div class="card"><h3><a href="${l.path(key)}">${escapeHTML(page.h1)}</a></h3><p>${escapeHTML(page.summary)}</p></div>`;
+    }).join('\n')}
+</div>`;
 }
 
 function header(l, current, otherPath) {
@@ -611,12 +628,26 @@ function renderGuide(lang, key) {
             { '@type': 'ListItem', position: 2, name: page.h1, item: url },
         ] },
     ];
+    if (page.app) {
+        graph.push({ '@type': 'WebApplication', name: page.h1, url, applicationCategory: 'SecurityApplication',
+          operatingSystem: 'Any (modern web browser)', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true,
+          inLanguage: l.lang, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, description: page.summary });
+    }
+    if (page.hub) {
+        graph.push({ '@type': 'ItemList', itemListElement: toolKeys.map((tool, index) => ({
+            '@type': 'ListItem', position: index + 1, name: l.page(tool).h1, url: `${origin}${l.path(tool)}` })) });
+    }
     if (page.faq.length) {
         graph.push({ '@type': 'FAQPage', inLanguage: l.lang, mainEntity: page.faq.map(([q, a]) => ({
             '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
     }
     const tryLink = page.example ? `/?q=${encodeURIComponent(page.example)}` : '/';
     const other = locales[l.other];
+    const scripts = page.app || (page.script ? [page.script] : []);
+    const opening = page.app ? `<div id="tool-app"><noscript><p class="note">${escapeHTML(l.noScript)}</p></noscript></div>`
+        : page.hub ? toolCards(l)
+            : `${lookupForm(l, page.example)}
+<div class="cta"><a class="button secondary" href="${tryLink}">${l.cta}</a><a class="button secondary" href="${l.path('how-it-works')}">${l.how}</a></div>`;
     return `${head(l, { title: page.title, description: page.description, url, alternates: alternatesFor(key),
                         type: 'article', robots: 'index, follow, max-image-preview:large',
                         extra: `<script type="application/ld+json">\n${jsonLD({ '@context': 'https://schema.org', '@graph': graph })}\n</script>\n` })}
@@ -627,14 +658,14 @@ ${header(l, key, other.path(key))}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="${l.home}">${l.homeLabel}</a> › ${escapeHTML(page.h1)}</nav>
 <h1>${escapeHTML(page.h1)}</h1>
 <p class="lead">${escapeHTML(page.lead)}</p>
-${lookupForm(l, page.example)}
-<div class="cta"><a class="button secondary" href="${tryLink}">${l.cta}</a><a class="button secondary" href="${l.path('how-it-works')}">${l.how}</a></div>
+${opening}
 ${body.trim()}
 ${page.faq.length ? `<h2>${l.questions}</h2>\n${page.faq.map(([q, a]) => `<details><summary>${escapeHTML(q)}</summary><p>${escapeHTML(a)}</p></details>`).join('\n')}` : ''}
-<div class="cta"><a class="button" href="${tryLink}">${l.cta}</a></div>
+${page.app ? `<h2>${l.toolsLabel}</h2>\n${toolCards(l, key)}` : ''}
+<div class="cta"><a class="button${page.app ? ' secondary' : ''}" href="${tryLink}">${l.cta}</a></div>
 </main>
 ${footer(l)}
-${page.script ? `<script src="${page.script}?v=0" integrity="sha384-0" crossorigin="anonymous"></script>\n` : ''}</body>
+${scripts.map(script => `<script src="${script}?v=0" integrity="sha384-0" crossorigin="anonymous"></script>\n`).join('')}</body>
 </html>
 `;
 }
@@ -677,9 +708,11 @@ ${lookupForm(l, 'nume@exemplu.ro')}
 <div class="cards">
 ${roPages.filter(page => page.example).map(page => `<div class="card"><h3><a href="${l.path(page.key)}">${escapeHTML(page.h1)}</a></h3><p>${escapeHTML(page.lead)}</p></div>`).join('\n')}
 </div>
+<h2>${l.toolsLabel}</h2>
+${toolCards(l)}
 <h2>Mai multe</h2>
 <div class="cards">
-${roPages.filter(page => !page.example).map(page => `<div class="card"><h3><a href="${l.path(page.key)}">${escapeHTML(page.h1)}</a></h3><p>${escapeHTML(page.lead)}</p></div>`).join('\n')}
+${roPages.filter(page => !page.example && !page.app).map(page => `<div class="card"><h3><a href="${l.path(page.key)}">${escapeHTML(page.h1)}</a></h3><p>${escapeHTML(page.lead)}</p></div>`).join('\n')}
 </div>
 </main>
 ${footer(l)}

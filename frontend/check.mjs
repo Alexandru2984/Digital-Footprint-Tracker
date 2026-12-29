@@ -111,11 +111,13 @@ for (const page of pages) {
     }
 }
 
-for (const script of ['app.js', 'admin.js', 'investigation.js', 'dark-web.js', 'status.js']) {
+// Derived, like the pages: a script added to this directory is checked.
+const scripts = readdirSync(frontendDir).filter(name => name.endsWith('.js') && !/^(?:d3|qrcode|leaflet)/.test(name));
+for (const script of scripts) {
     new Function(readFileSync(join(frontendDir, script), 'utf8'));
 }
 
-const firstPartySource = pages.concat(['app.js', 'admin.js', 'investigation.js', 'dark-web.js', 'status.js'])
+const firstPartySource = pages.concat(scripts)
     .map(file => readFileSync(join(frontendDir, file), 'utf8'))
     .join('\n');
 if (/localStorage\.(?:getItem|setItem)\(\s*["']authToken["']/i.test(firstPartySource)) {
@@ -131,9 +133,10 @@ const darkWebSource = readFileSync(join(frontendDir, 'dark-web.js'), 'utf8');
 if (/\.innerHTML\s*=/.test(darkWebSource)) {
     fail('dark-web.js must render untrusted worker data without innerHTML');
 }
-const statusSource = readFileSync(join(frontendDir, 'status.js'), 'utf8');
-if (/\.innerHTML\s*=/.test(statusSource)) {
-    fail('status.js must render live source telemetry without innerHTML');
+for (const script of scripts.filter(name => name === 'status.js' || name === 'reset-password.js' || name.startsWith('tool'))) {
+    if (/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML/.test(readFileSync(join(frontendDir, script), 'utf8'))) {
+        fail(`${script} must render outside data without an HTML parser sink`);
+    }
 }
 for (const required of ['dark-web-overlay', 'dark-web-form', 'dark-web-jobs', 'dark-web-findings']) {
     if (!readFileSync(join(frontendDir, 'index.html'), 'utf8').includes(`id="${required}"`)) {

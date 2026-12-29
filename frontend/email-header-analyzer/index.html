@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Email Header Analyzer — Trace the Sender &amp; Spot Phishing</title>
+<meta name="description" content="Paste an email’s headers to see its route, the first sending server, SPF, DKIM and DMARC results, and signs of phishing. Runs in your browser; nothing is sent.">
+<link rel="canonical" href="https://swift.micutu.com/email-header-analyzer/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/email-header-analyzer/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/analiza-antet-email/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/email-header-analyzer/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Email Header Analyzer — Trace the Sender &amp; Spot Phishing">
+<meta property="og:description" content="Paste an email’s headers to see its route, the first sending server, SPF, DKIM and DMARC results, and signs of phishing. Runs in your browser; nothing is sent.">
+<meta property="og:url" content="https://swift.micutu.com/email-header-analyzer/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Email Header Analyzer — Trace the Sender &amp; Spot Phishing">
+<meta name="twitter:description" content="Paste an email’s headers to see its route, the first sending server, SPF, DKIM and DMARC results, and signs of phishing. Runs in your browser; nothing is sent.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=c0943ba759b8" integrity="sha384-9xAuZf6pMvlDzyXrRc/9j/JUpYWXv9N9IjCGUuyoZuj3nZQtHCpUjVU0LpwE0ks8" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/email-header-analyzer/",
+      "url": "https://swift.micutu.com/email-header-analyzer/",
+      "name": "Email Header Analyzer — Trace the Sender & Spot Phishing",
+      "description": "Paste an email’s headers to see its route, the first sending server, SPF, DKIM and DMARC results, and signs of phishing. Runs in your browser; nothing is sent.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-29"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Email header analyzer",
+          "item": "https://swift.micutu.com/email-header-analyzer/"
+        }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Email header analyzer",
+      "url": "https://swift.micutu.com/email-header-analyzer/",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Any (modern web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "description": "Where a message really came from, and what looks wrong."
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can I find the sender’s location?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Rarely. Gmail, Outlook and other large services hide the sender’s own address, so the first public address belongs to their servers. A small or misconfigured mail server may show more."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "All checks passed. Is the message safe?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not necessarily. Scammers can set up authentication for their own domains. Passing means the domain is real, not that its owner is honest."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Are the headers I paste sent to a server?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. They are analyzed in your browser. Following a lookup link opens the scanner with that address filled in."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/tools/">Tools</a>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/analiza-antet-email/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Email header analyzer</nav>
+<h1>Email header analyzer</h1>
+<p class="lead">Find out where an email really came from, whether the sender was confirmed, and what does not add up.</p>
+<div id="tool-app"><noscript><p class="note">This tool runs in your browser and needs JavaScript.</p></noscript></div>
+<h2>How to copy the headers</h2>
+<ul>
+<li><strong>Gmail</strong>: open the message, choose the three dots, then “Show original”.</li>
+<li><strong>Outlook on the web</strong>: three dots, “View”, then “View message source”.</li>
+<li><strong>Apple Mail</strong>: “View”, “Message”, “All Headers”.</li>
+<li><strong>Thunderbird</strong>: “View”, “Message Source”.</li>
+</ul>
+<h2>How to read the result</h2>
+<p><strong>DMARC</strong> is the result that matters most: it passes only when the domain you see in “From” is the one that was confirmed. <strong>SPF</strong> and <strong>DKIM</strong> can pass for a completely different domain.</p>
+<p>The route is written by each server the message went through, newest at the top of the headers. Everything before the first server you trust could have been invented by the sender.</p>
+<p>Want to stop others from sending as your own domain? Run the <a href="/email-security-check/">domain email security check</a>.</p>
+<h2>Questions</h2>
+<details><summary>Can I find the sender’s location?</summary><p>Rarely. Gmail, Outlook and other large services hide the sender’s own address, so the first public address belongs to their servers. A small or misconfigured mail server may show more.</p></details>
+<details><summary>All checks passed. Is the message safe?</summary><p>Not necessarily. Scammers can set up authentication for their own domains. Passing means the domain is real, not that its owner is honest.</p></details>
+<details><summary>Are the headers I paste sent to a server?</summary><p>No. They are analyzed in your browser. Following a lookup link opens the scanner with that address filled in.</p></details>
+<h2>Free tools</h2>
+<div class="cards">
+<div class="card"><h3><a href="/email-security-check/">Email security &amp; DMARC checker</a></h3><p>Whether anyone can send mail as your domain, and the records that stop it.</p></div>
+<div class="card"><h3><a href="/browser-fingerprint-test/">Browser fingerprint test</a></h3><p>What makes your browser recognisable without cookies.</p></div>
+<div class="card"><h3><a href="/photo-metadata-remover/">Photo metadata viewer and remover</a></h3><p>The place, time and camera hidden in a picture, and a copy without them.</p></div>
+<div class="card"><h3><a href="/leaked-password-check/">Leaked password check</a></h3><p>Whether a password is already on attackers’ lists, without revealing it.</p></div>
+</div>
+<div class="cta"><a class="button secondary" href="/">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<a href="/">Scanner</a>
+<a href="/tools/">Tools</a>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/email-security-check/">Email Security</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+<a href="/osint-alternatives/">Alternatives</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+<script src="/tools.js?v=9e79ed4e61f8" integrity="sha384-FloaZkXGk8i/10TN2oX7bhYAKpYX/35dHGu+t1lDAPbP0f0ZNLgYvA23ZHMDZ57Q" crossorigin="anonymous"></script>
+<script src="/tool-headers.js?v=169b3ed3bf7b" integrity="sha384-HEk4lorxHudkgBO6ZU5kpuQUBKuXtQUj2M5BzuIXN7CChRV8nTP5DuLPfa1nXXdU" crossorigin="anonymous"></script>
+</body>
+</html>

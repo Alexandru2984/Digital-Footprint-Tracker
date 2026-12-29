@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Domain OSINT — WHOIS Owner, DNS, Subdomains &amp; Services Used">
 <meta name="twitter:description" content="Domain OSINT in one scan: RDAP/WHOIS registrant, DNS, subdomains from certificate logs, the SaaS services a company uses, exposed files, web security grade and the owner’s accounts.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=901edc3189aa" integrity="sha384-ztZSHfYtt+gcQntBhmrP7GKVF5J4ZCKcqCPg5EeU+zLl33r11rztrjx1hdUaM6r1" crossorigin="anonymous">
+<link rel="stylesheet" href="/content.css?v=c0943ba759b8" integrity="sha384-9xAuZf6pMvlDzyXrRc/9j/JUpYWXv9N9IjCGUuyoZuj3nZQtHCpUjVU0LpwE0ks8" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-12-20"
+      "dateModified": "2026-12-29"
     },
     {
       "@type": "BreadcrumbList",
@@ -106,6 +106,7 @@
 <header class="site-header"><div class="wrap">
 <a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
 <nav class="site-nav" aria-label="Guides">
+<a href="/tools/">Tools</a>
 <a href="/email-lookup/">Email</a>
 <a href="/username-search/">Username</a>
 <a href="/domain-osint/" aria-current="page">Domain</a>
@@ -160,11 +161,13 @@
 <details><summary>How are subdomains found?</summary><p>From Certificate Transparency logs, which record every publicly trusted certificate, and from historical DNS.</p></details>
 <details><summary>Is the scan intrusive?</summary><p>No. It reads public records and fetches a handful of well-known paths, as a browser would.</p></details>
 <details><summary>How is a subdomain takeover detected?</summary><p>From DNS alone, or one page load: the subdomain’s CNAME target no longer exists, or the service it points at answers with its “nothing here” page. Nothing is claimed or registered.</p></details>
+
 <div class="cta"><a class="button" href="/?q=example.com">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
 <a href="/">Scanner</a>
+<a href="/tools/">Tools</a>
 <a href="/email-lookup/">Email</a>
 <a href="/username-search/">Username</a>
 <a href="/domain-osint/">Domain</a>

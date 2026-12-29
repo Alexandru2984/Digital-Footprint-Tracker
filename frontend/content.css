@@ -1,4 +1,4 @@
-/* Guide pages (/email-lookup/, /sources/, …): readable, fast, no JavaScript. */
+/* Guide pages (/email-lookup/, /sources/, …) and the interactive tools. */
 :root {
     --bg: #0f172a;
     --card: #111827;
@@ -8,6 +8,10 @@
     --brand: #10b981;
     --brand-soft: rgba(16, 185, 129, .12);
     --link: #34d399;
+    --field: #64748b;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
 }
 @media (prefers-color-scheme: light) {
     :root {
@@ -19,6 +23,10 @@
         --brand: #047857;
         --brand-soft: rgba(4, 120, 87, .08);
         --link: #047857;
+        --field: #64748b;
+        --good: #047857;
+        --warn: #92400e;
+        --bad: #b91c1c;
     }
 }
 * { box-sizing: border-box; }
@@ -235,3 +243,86 @@ details p { margin: 10px 0 0; color: var(--muted); }
     .status-canary-ok { color: #065f46; }
     .status-canary-fail { color: #991b1b; }
 }
+
+/* Interactive tools (/tools/ and the pages it lists) */
+#tool-app { margin: 24px 0 8px; }
+.tool-form, .tool-panel, .tool-drop {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+}
+.tool-row { margin-bottom: 14px; }
+.tool-row label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.tool-row input, .tool-row textarea {
+    width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--field);
+    background: var(--bg); color: var(--text); font: 16px/1.4 inherit; font-family: inherit;
+}
+.tool-row textarea { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.tool-row :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.tool-row :is(input, textarea):focus-visible, .tool-copy:focus-visible, .tool-link:focus-visible, summary:focus-visible,
+.tool-drop input:focus-visible + label { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tool-inline { display: flex; gap: 8px; }
+.tool-inline input { flex: 1; min-width: 0; }
+.tool-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.button:disabled { opacity: .6; cursor: progress; }
+.tool-link { min-height: 40px; padding: 0; border: 0; background: none; color: var(--link); font: 600 15px/1.3 inherit; font-family: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tool-copy { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--field); background: var(--bg); color: var(--text); font: 600 14px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.tool-copy:hover { border-color: var(--brand); }
+.tool-status { min-height: 1.65em; margin: 10px 0; }
+.tool-results { display: grid; gap: 14px; }
+.tool-results > * { min-width: 0; }
+.tool-panel h2 { margin: 0 0 10px; font-size: 20px; overflow-wrap: anywhere; }
+.tool-panel h3 { margin: 20px 0 8px; }
+.tool-panel h4 { margin: 14px 0 4px; font-size: 15px; }
+.tool-panel > :last-child { margin-bottom: 0; }
+.tool-panel-bad { border-color: var(--bad); }
+.tool-muted { color: var(--muted); font-size: 15px; }
+.tool-summary { display: flex; align-items: center; gap: 18px; }
+.tool-summary > div { min-width: 0; }
+.tool-summary p { margin: 0 0 4px; }
+.tool-gauge { flex: none; width: 116px; height: 116px; color: var(--good); }
+.tool-gauge-warn { color: var(--warn); }
+.tool-gauge-bad { color: var(--bad); }
+.tool-gauge-track { stroke: var(--line); }
+.tool-gauge-value { stroke: currentColor; transition: stroke-dasharray .6s ease-out; }
+.tool-gauge-grade { font: 800 30px/1 system-ui, sans-serif; fill: var(--text); }
+.tool-gauge-score { font: 600 12px/1 system-ui, sans-serif; fill: var(--muted); }
+.tool-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.5; border: 1px solid currentColor; }
+.tool-chip-good { color: var(--good); }
+.tool-chip-warn { color: var(--warn); }
+.tool-chip-bad { color: var(--bad); }
+.tool-chip-muted { color: var(--muted); }
+.tool-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tool-check summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 400; }
+.tool-check-name { font-weight: 700; }
+.tool-check p { color: var(--text); }
+.tool-check .tool-muted { color: var(--muted); margin: 0; }
+.tool-snippet { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 10px; }
+.tool-snippet code { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; }
+.tool-id { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tool-id code { font-size: 18px; font-weight: 700; letter-spacing: .03em; }
+.tool-pattern { flex: none; width: 84px; height: 84px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.tool-facts { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 16px; margin: 0; }
+.tool-facts dt { color: var(--muted); font-size: 15px; }
+.tool-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.tool-traits td { overflow-wrap: anywhere; }
+.tool-traits th[scope="row"] { color: var(--text); }
+.tool-counted::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--brand); }
+.tool-verdict { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--good); border-radius: 10px; padding: 16px 18px; }
+.tool-verdict strong { font-size: 20px; }
+.tool-verdict p { margin: 6px 0 0; }
+.tool-verdict-bad { border-left-color: var(--bad); }
+.tool-drop { text-align: center; border-style: dashed; border-color: var(--field); padding: 34px 18px; }
+.tool-drop p { margin: 12px 0 0; }
+.tool-drop.is-over { border-color: var(--brand); background: var(--brand-soft); }
+.tool-signs { padding-left: 0; list-style: none; }
+.tool-signs li { padding: 8px 12px; border-left: 4px solid var(--warn); background: var(--bg); border-radius: 0 8px 8px 0; }
+.tool-signs .tool-sign-bad { border-left-color: var(--bad); }
+.tool-hops li { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+    .tool-form, .tool-panel { padding: 14px; }
+    .tool-gauge { width: 92px; height: 92px; }
+    .tool-snippet { flex-direction: column; }
+    .tool-snippet code { width: 100%; }
+    .tool-facts { grid-template-columns: 1fr; gap: 0; }
+    .tool-facts dd { margin-bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .tool-gauge-value { transition: none; } }

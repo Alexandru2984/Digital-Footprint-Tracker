@@ -23,7 +23,7 @@
 <meta name="twitter:title" content="Verificare RPKI ROA, BGP și detectare stack Cloud / CDN / SSO">
 <meta name="twitter:description" content="Validează gratuit rutele BGP (RPKI ROA) prin RIPEstat și identifică pasiv infrastructura Cloud, CDN, PaaS și SSO (Cloudflare, AWS, Fastly, Vercel, Okta) din înregistrările DNS.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=901edc3189aa" integrity="sha384-ztZSHfYtt+gcQntBhmrP7GKVF5J4ZCKcqCPg5EeU+zLl33r11rztrjx1hdUaM6r1" crossorigin="anonymous">
+<link rel="stylesheet" href="/content.css?v=c0943ba759b8" integrity="sha384-9xAuZf6pMvlDzyXrRc/9j/JUpYWXv9N9IjCGUuyoZuj3nZQtHCpUjVU0LpwE0ks8" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +40,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-12-20"
+      "dateModified": "2026-12-29"
     },
     {
       "@type": "BreadcrumbList",
@@ -90,6 +90,7 @@
 <header class="site-header"><div class="wrap">
 <a class="brand" href="/ro/">OSINT <span>Footprint Tracker</span></a>
 <nav class="site-nav" aria-label="Ghiduri">
+<a href="/ro/instrumente/">Instrumente</a>
 <a href="/ro/cautare-email/">Email</a>
 <a href="/ro/cautare-username/">Username</a>
 <a href="/ro/osint-domeniu/">Domeniu</a>
@@ -126,11 +127,13 @@
 <h2>Întrebări</h2>
 <details><summary>Ce înseamnă un rezultat RPKI invalid?</summary><p>Înseamnă că ASN-ul care anunță prefixul nu corespunde autorizării ROA semnate în registrul regional (RIPE, ARIN etc.) — fie un ROA neactualizat, fie o posibilă deturnare BGP.</p></details>
 <details><summary>Detectarea stack-ului cloud trimite trafic către serverul meu web?</summary><p>Nu. Analiza este 100% pasivă, exclusiv pe baza înregistrărilor publice NS, CNAME și TXT rezolvate prin DNS-over-HTTPS.</p></details>
+
 <div class="cta"><a class="button" href="/?q=1.1.1.1">Deschide scanerul</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
 <a href="/">Scaner</a>
+<a href="/ro/instrumente/">Instrumente</a>
 <a href="/ro/cautare-email/">Email</a>
 <a href="/ro/cautare-username/">Username</a>
 <a href="/ro/osint-domeniu/">Domeniu</a>
