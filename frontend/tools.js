@@ -66,5 +66,11 @@ window.DFT = (() => {
         return el('a', { href: `/?q=${encodeURIComponent(target)}`, text: text || target });
     }
 
-    return { lang, el, svg, copyButton, snippet, chip, hex, scanLink };
+    // People paste addresses and URLs; the domain is what they mean.
+    function domainOf(value) {
+        const bare = value.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^[^@/]*@/, '').split(/[/?#:]/, 1)[0].replace(/\.$/, '');
+        return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(bare) ? bare : null;
+    }
+
+    return { lang, el, svg, copyButton, snippet, chip, hex, scanLink, domainOf };
 })();

@@ -75,7 +75,7 @@
       ]
     }
     </script>
-    <link rel="stylesheet" href="/tailwind.css?v=75fa9cf02b82" integrity="sha384-KBc4/HSyfYkSsr4akoqNdpWhKagG4d7w9lG5u3u+wjPY+WcJWZMxVLtjrsWqHEJn" crossorigin="anonymous">
+    <link rel="stylesheet" href="/tailwind.css?v=4ff1be4b7b48" integrity="sha384-qIF12uo+kGnnjJU7u6WJo7lcwOCI3lnKNrWLRrbXy0TKvznF1ZTpnsS9wFi1D/rV" crossorigin="anonymous">
     <style>
         /* ── Theme custom properties (dark default) ───────────────────────── */
         :root {
@@ -1013,14 +1013,16 @@
         <section id="tools-strip" aria-labelledby="tools-strip-heading" class="mb-5">
             <div class="flex items-baseline justify-between gap-2 mb-3">
                 <h2 id="tools-strip-heading" class="text-base font-bold text-white">Free tools, no account</h2>
-                <a href="/tools/" class="text-sm text-brand-400 hover:underline font-semibold">All tools</a>
             </div>
-            <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
                 <a href="/email-security-check/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">Domain check</span><span class="block mt-1 text-xs text-slate-400 leading-snug">Can anyone send mail as your domain?</span></a>
                 <a href="/browser-fingerprint-test/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">Browser fingerprint</span><span class="block mt-1 text-xs text-slate-400 leading-snug">What gives you away without cookies</span></a>
                 <a href="/photo-metadata-remover/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">Photo metadata</span><span class="block mt-1 text-xs text-slate-400 leading-snug">See and remove GPS and camera data</span></a>
                 <a href="/email-header-analyzer/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">Email headers</span><span class="block mt-1 text-xs text-slate-400 leading-snug">Where a message really came from</span></a>
                 <a href="/leaked-password-check/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">Leaked password</span><span class="block mt-1 text-xs text-slate-400 leading-snug">Check it without revealing it</span></a>
+                <a href="/spf-dmarc-generator/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">SPF &amp; DMARC</span><span class="block mt-1 text-xs text-slate-400 leading-snug">Records that stop forged mail</span></a>
+                <a href="/privacy-checkup/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">Privacy checkup</span><span class="block mt-1 text-xs text-slate-400 leading-snug">15 steps to shrink your footprint</span></a>
+                <a href="/tools/" class="block! rounded-xl border border-dark-700 bg-dark-800 p-3.5 hover:border-brand-500/60 transition-colors"><span class="block text-sm font-semibold text-white">All tools</span><span class="block mt-1 text-xs text-slate-400 leading-snug">What each one does and keeps private</span></a>
             </div>
         </section>
 
@@ -1227,6 +1229,8 @@
                     <a href="/photo-metadata-remover/" class="min-h-6 inline-flex items-center hover:text-brand-400 transition-colors">Photo metadata</a>
                     <a href="/email-header-analyzer/" class="min-h-6 inline-flex items-center hover:text-brand-400 transition-colors">Email headers</a>
                     <a href="/leaked-password-check/" class="min-h-6 inline-flex items-center hover:text-brand-400 transition-colors">Leaked password</a>
+                    <a href="/spf-dmarc-generator/" class="min-h-6 inline-flex items-center hover:text-brand-400 transition-colors">SPF &amp; DMARC generator</a>
+                    <a href="/privacy-checkup/" class="min-h-6 inline-flex items-center hover:text-brand-400 transition-colors">Privacy checkup</a>
                     <a href="/rpki-bgp-check/" class="min-h-6 inline-flex items-center hover:text-brand-400 transition-colors">RPKI &amp; BGP</a>
                 </div>
                 <div class="flex flex-col items-start gap-1">

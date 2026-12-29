@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPF &amp; DMARC Generator — Records Ready to Publish</title>
+<meta name="description" content="Pick the services that send your mail and get the SPF and DMARC records to publish. Starts from your current records, counts DNS lookups, covers domains without mail.">
+<link rel="canonical" href="https://swift.micutu.com/spf-dmarc-generator/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/spf-dmarc-generator/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/generator-spf-dmarc/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/spf-dmarc-generator/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="SPF &amp; DMARC Generator — Records Ready to Publish">
+<meta property="og:description" content="Pick the services that send your mail and get the SPF and DMARC records to publish. Starts from your current records, counts DNS lookups, covers domains without mail.">
+<meta property="og:url" content="https://swift.micutu.com/spf-dmarc-generator/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SPF &amp; DMARC Generator — Records Ready to Publish">
+<meta name="twitter:description" content="Pick the services that send your mail and get the SPF and DMARC records to publish. Starts from your current records, counts DNS lookups, covers domains without mail.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=139fb653c5be" integrity="sha384-goQlm+anyNSzi2YEAKtDjbdm5gn0OJsq28Jg+MSeBcPvBJ3j76jhRe8K8InFS+Jv" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/spf-dmarc-generator/",
+      "url": "https://swift.micutu.com/spf-dmarc-generator/",
+      "name": "SPF & DMARC Generator — Records Ready to Publish",
+      "description": "Pick the services that send your mail and get the SPF and DMARC records to publish. Starts from your current records, counts DNS lookups, covers domains without mail.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-30"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "SPF and DMARC record generator",
+          "item": "https://swift.micutu.com/spf-dmarc-generator/"
+        }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "SPF and DMARC record generator",
+      "url": "https://swift.micutu.com/spf-dmarc-generator/",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Any (modern web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "description": "The exact records that stop others from sending mail as your domain."
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is my domain sent anywhere?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The records are put together in your browser. Only the button that reads what is published now asks our server, which looks up public DNS records."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I have two SPF records?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. With two, receivers treat SPF as broken. Put every sender in one record."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does SPF have a limit of 10 lookups?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Each include makes the receiver ask DNS again, and the standard stops at 10. Past that the record counts as an error. The generator adds up the lookups of the services you choose."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/tools/">Tools</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/generator-spf-dmarc/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › SPF and DMARC record generator</nav>
+<h1>SPF and DMARC record generator</h1>
+<p class="lead">Say who sends mail as your domain and copy the records that stop everyone else.</p>
+<div id="tool-app"><noscript><p class="note">This tool runs in your browser and needs JavaScript.</p></noscript></div>
+<h2>How to roll it out without losing mail</h2>
+<ol>
+<li><strong>Watch.</strong> Publish the records with the first setting and a report address. Nothing is blocked.</li>
+<li><strong>Fix.</strong> After two or three weeks the reports name every server that sends as your domain. Add the ones that are yours and turn on DKIM at each.</li>
+<li><strong>Tighten.</strong> Move to the spam folder setting, then to reject.</li>
+</ol>
+<h2>What each record does</h2>
+<ul>
+<li><strong>SPF</strong> lists the servers that may send. On its own it does not protect the address people see in the From line.</li>
+<li><strong>DKIM</strong> signs each message with a key that only the sender has. Your mail provider generates it.</li>
+<li><strong>DMARC</strong> ties the two to the From address and says what to do when neither matches.</li>
+</ul>
+<h2>Domains that never send mail</h2>
+<p>Parked and old domains are popular with forgers because nobody watches them. Tick the box for a domain without mail and publish all four records.</p>
+<h2>Questions</h2>
+<details><summary>Is my domain sent anywhere?</summary><p>The records are put together in your browser. Only the button that reads what is published now asks our server, which looks up public DNS records.</p></details>
+<details><summary>Can I have two SPF records?</summary><p>No. With two, receivers treat SPF as broken. Put every sender in one record.</p></details>
+<details><summary>Why does SPF have a limit of 10 lookups?</summary><p>Each include makes the receiver ask DNS again, and the standard stops at 10. Past that the record counts as an error. The generator adds up the lookups of the services you choose.</p></details>
+<h2>Free tools</h2>
+<div class="cards">
+<div class="card"><h3><a href="/email-security-check/">Email security &amp; DMARC checker</a></h3><p>Whether anyone can send mail as your domain, and the records that stop it.</p></div>
+<div class="card"><h3><a href="/browser-fingerprint-test/">Browser fingerprint test</a></h3><p>What makes your browser recognisable without cookies.</p></div>
+<div class="card"><h3><a href="/photo-metadata-remover/">Photo metadata viewer and remover</a></h3><p>The place, time and camera hidden in a picture, and a copy without them.</p></div>
+<div class="card"><h3><a href="/email-header-analyzer/">Email header analyzer</a></h3><p>Where a message really came from, and what looks wrong.</p></div>
+<div class="card"><h3><a href="/leaked-password-check/">Leaked password check</a></h3><p>Whether a password is already on attackers’ lists, without revealing it.</p></div>
+<div class="card"><h3><a href="/privacy-checkup/">Privacy checkup</a></h3><p>Fifteen steps to lock your accounts and shrink what is public about you.</p></div>
+</div>
+<div class="cta"><a class="button secondary" href="/">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<div><h2>Free tools</h2>
+<a href="/email-security-check/">Domain email security</a>
+<a href="/browser-fingerprint-test/">Browser fingerprint</a>
+<a href="/photo-metadata-remover/">Photo metadata</a>
+<a href="/email-header-analyzer/">Email headers</a>
+<a href="/leaked-password-check/">Leaked password</a>
+<a href="/spf-dmarc-generator/">SPF &amp; DMARC generator</a>
+<a href="/privacy-checkup/">Privacy checkup</a>
+</div>
+<div><h2>Look up</h2>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+</div>
+<div><h2>About</h2>
+<a href="/">Scanner</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/osint-alternatives/">Alternatives</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</div>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+<script src="/tools.js?v=b279eaeaa4f6" integrity="sha384-i2+vlOYN/etp2onmQ2lWuvYRSOmwVBmOs9HCNIhuXcLvfUqDd5JCXVT0fCGd1QSq" crossorigin="anonymous"></script>
+<script src="/tool-records.js?v=8e6d8ee32a1e" integrity="sha384-fU8vVqQovvs7LJmlw2vQGUwbO4dPcXqmWeu9Q5Wte7S62kjORD0tAJTn5/AM9AlM" crossorigin="anonymous"></script>
+</body>
+</html>

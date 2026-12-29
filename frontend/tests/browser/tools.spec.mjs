@@ -264,3 +264,83 @@ test('a password can be reset from the emailed link, which leaves the address ba
     await expect(page.getByRole('alert')).toContainText('incomplete');
     expect(errors).toEqual([]);
 });
+
+test('the record generator builds valid records and keeps what is already published', async ({ page }) => {
+    const errors = await open(page, '/spf-dmarc-generator/');
+    const create = page.getByRole('button', { name: 'Create the records' });
+    const code = page.locator('.tool-results .tool-snippet code');
+    await create.click();
+    await expect(page.getByRole('status')).toContainText('Enter your domain');
+    await page.getByLabel('Your domain').fill('https://Example.com/');
+    await create.click();
+    await expect(page.getByRole('status')).toContainText('Choose at least one sender');
+
+    await page.getByLabel('Google Workspace').check();
+    await page.getByLabel('Other senders, one per line').fill('203.0.113.0/24\n2001:DB8::1\n_spf.service.example');
+    await page.getByLabel(/^Send the reports to/).fill('dmarc@reports.example');
+    await create.click();
+    await expect(code).toHaveText([
+        'v=spf1 include:_spf.google.com ip4:203.0.113.0/24 ip6:2001:db8::1 include:_spf.service.example ~all',
+        'v=DMARC1; p=none; rua=mailto:dmarc@reports.example', 'v=DMARC1',
+    ]);
+    await expect(page.locator('.tool-results')).toContainText('TXT record at example.com._report._dmarc.reports.example');
+    await expect(page.locator('.tool-results')).toContainText('about 2 of the 10');
+
+    for (const bad of ['300.1.1.1', '10.0.0.0/33', '2001:db8::/129', 'two words', '<img src=x>', '10.0.0.1/8/8']) {
+        await page.getByLabel('Other senders, one per line').fill(bad);
+        await create.click();
+        await expect(page.getByRole('status')).toContainText(bad);
+        await expect(code).toHaveCount(0);
+    }
+    await page.getByLabel('Other senders, one per line').fill('');
+    for (const name of ['iCloud Mail', 'Migadu', 'Mailgun']) await page.getByLabel(name).check();
+    await create.click();
+    await expect(page.locator('.tool-results')).toContainText('SPF allows 10');
+
+    await page.route('**/api/posture/*', route => route.fulfill({ json: report('example.com', { checks: [
+        check('spf', 'warn', 'soft_fail', 15, 20, { record: 'v=spf1 +include:_spf.google.com include:mail.zendesk.com a:web.example.com ip4:198.51.100.7 redirect=_spf.old.example' }),
+        check('dmarc', 'warn', 'quarantine', 15, 25, { record: 'v=DMARC1; p=quarantine; rua=mailto:me@example.com!10m,mailto:b@x.example; sp=none' }),
+    ] }) }));
+    await page.getByRole('button', { name: 'Start from what is published now' }).click();
+    await expect(page.getByRole('status')).toContainText('Filled in');
+    await expect(page.getByLabel('Zendesk')).toBeChecked();
+    await expect(page.getByLabel('Migadu')).not.toBeChecked();
+    await create.click();
+    await expect(code).toHaveText([
+        'v=spf1 include:_spf.google.com include:mail.zendesk.com a:web.example.com ip4:198.51.100.7 include:_spf.old.example -all',
+        'v=DMARC1; p=quarantine; rua=mailto:me@example.com',
+    ]);
+    await expectAccessible(page);
+
+    await page.getByLabel('This domain never sends or receives mail').check();
+    await create.click();
+    await expect(code).toHaveText(['v=spf1 -all', 'v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; rua=mailto:me@example.com', 'v=DKIM1; p=', '0 .']);
+    await expect(page.getByRole('link', { name: 'Check it after publishing' })).toHaveAttribute('href', '/email-security-check/?d=example.com');
+    expect(errors).toEqual([]);
+});
+
+test('the privacy checkup remembers ticks in this browser, in either language', async ({ page }) => {
+    const errors = await open(page, '/privacy-checkup/');
+    const sent = [];
+    page.on('request', request => { if (request.method() !== 'GET') sent.push(request.url()); });
+    const boxes = page.locator('.checkup input[type=checkbox]');
+    await expect(boxes).toHaveCount(15);
+    await expect(page.getByRole('status')).toHaveText('0 of 15 steps done');
+    await page.getByRole('checkbox', { name: 'Give your email its own password' }).check();
+    await page.getByText('Use a password manager', { exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('2 of 15 steps done');
+    await expect(page.locator('#tool-app')).toContainText('Next: Turn on a passkey');
+    await expectAccessible(page);
+
+    await page.goto('/ro/verificare-confidentialitate/', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('status')).toHaveText('2 din 15 pași făcuți');
+    await expect(page.getByRole('checkbox', { name: 'Folosește un manager de parole' })).toBeChecked();
+    await page.getByRole('button', { name: 'Ia-o de la capăt' }).click();
+    await expect(page.getByRole('status')).toHaveText('0 din 15 pași făcuți');
+    await page.reload();
+    await expect(page.getByRole('status')).toHaveText('0 din 15 pași făcuți');
+    for (const box of await boxes.all()) await box.check();
+    await expect(page.locator('#tool-app')).toContainText('Gata.');
+    expect(sent).toEqual([]);
+    expect(errors).toEqual([]);
+});

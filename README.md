@@ -39,11 +39,12 @@ Markdown, HTML, and PDF.
 - **Email & network posture hardening** — passive checks for SPF, DMARC, DKIM,
   MTA-STS, DNSSEC, CAA, **BIMI**, **SMTP DANE TLSA**, **Cloud/Edge/SSO stack**,
   and **BGP/RPKI ROA validation** via RIPEstat.
-- **Five free tools, no account** (`/tools/`, English and Romanian) — a domain
+- **Seven free tools, no account** (`/tools/`, English and Romanian) — a domain
   email-security checker that shows the exact DNS record to publish and compares
   two domains, a browser fingerprint test, a photo metadata viewer and remover,
-  an email header analyzer, and a leaked-password check that sends only five
-  digits of a hash. Photos, headers and fingerprints never leave the browser.
+  an email header analyzer, a leaked-password check that sends only five digits
+  of a hash, an SPF and DMARC record generator, and a privacy checklist. Photos,
+  headers, fingerprints and checklist progress never leave the browser.
 - **Embeddable SVG Security Posture Badges** — drop a live passive-DNS grade
   badge (`A+`–`F`) into any `README.md` via
   `GET /api/badge/<domain>.svg` (24 h `PluginCache`, strict CSP/sandbox, zero

@@ -263,6 +263,23 @@ details p { margin: 10px 0 0; color: var(--muted); }
 .tool-row :is(input, textarea):focus-visible, .tool-copy:focus-visible, .tool-link:focus-visible, summary:focus-visible,
 .tool-drop input:focus-visible + label { outline: 2px solid var(--brand); outline-offset: 2px; }
 .tool-inline { display: flex; gap: 8px; }
+.tool-fieldset { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.tool-fieldset:disabled { opacity: .45; }
+.tool-fieldset legend { padding: 0; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.tool-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 14px; }
+.tool-choice { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 15px; line-height: 1.45; cursor: pointer; }
+.tool-choice-wide { margin-bottom: 4px; }
+.tool-choice input, .checkup input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--brand); }
+.tool-row .tool-muted { margin: 6px 0 0; }
+.checkup { list-style: none; padding: 0; }
+.checkup > li { display: flex; gap: 14px; margin: 0 0 10px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.checkup > li > div { min-width: 0; }
+.checkup strong { scroll-margin-top: 80px; }
+.checkup input ~ div strong { cursor: pointer; }
+.checkup p { margin: 4px 0 0; }
+.checkup .is-done { border-color: var(--good); }
+.tool-count { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+#tool-app progress { width: 100%; height: 12px; accent-color: var(--brand); }
 .tool-inline input { flex: 1; min-width: 0; }
 .tool-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .button:disabled { opacity: .6; cursor: progress; }
@@ -273,6 +290,8 @@ details p { margin: 10px 0 0; color: var(--muted); }
 .tool-results { display: grid; gap: 14px; }
 .tool-results > * { min-width: 0; }
 .tool-panel h2 { margin: 0 0 10px; font-size: 20px; overflow-wrap: anywhere; }
+/* Focused by script so a screen reader starts there; it is not a control. */
+.tool-panel h2:focus { outline: none; }
 .tool-panel h3 { margin: 20px 0 8px; }
 .tool-panel h4 { margin: 14px 0 4px; font-size: 15px; }
 .tool-panel > :last-child { margin-bottom: 0; }
