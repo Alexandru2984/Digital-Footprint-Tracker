@@ -69,11 +69,6 @@ struct ScanResponse: Content {
     }
 }
 
-/// Process-wide counter of active SSE connections. Prevents a burst of open streams
-/// from exhausting the PostgreSQL connection pool (default max: 100 connections).
-private let activeSSEConnections = NIOLockedValueBox<Int>(0)
-private let maxSSEConnections = 30
-
 private struct SSEProgressPayload: Encodable {
     let done: Int
     let total: Int
@@ -518,10 +513,8 @@ struct ScanController: RouteCollection {
             throw Abort(.badRequest, reason: "SSE cursor is outside this scan's retained history.")
         }
 
-        // Enforce a global cap on concurrent SSE connections to protect the DB pool.
-        let current = activeSSEConnections.withLockedValue { $0 += 1; return $0 }
-        guard current <= maxSSEConnections else {
-            activeSSEConnections.withLockedValue { $0 -= 1 }
+        let client = req.authenticatedUserID?.uuidString ?? req.rateLimitAddress
+        guard let lease = StreamSlots.results.acquire(for: client) else {
             throw Abort(.serviceUnavailable, reason: "Too many active streams; please retry shortly.")
         }
 
@@ -536,7 +529,7 @@ struct ScanController: RouteCollection {
         let application = req.application
 
         let body = Response.Body(managedAsyncStream: { writer in
-            defer { activeSSEConnections.withLockedValue { $0 -= 1 } }
+            defer { lease.end() }
             var cursor = initialCursor
             var lastProgress: (done: Int, total: Int, lastPlugin: String)?
             var heartbeatTick = 0
