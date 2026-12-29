@@ -201,7 +201,7 @@ struct InvestigationController: RouteCollection {
         )
         let safe = name
             .replacingOccurrences(of: " ", with: "-")
-            .filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+            .filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
         let fileStem = safe.isEmpty ? "investigation" : String(safe.prefix(64))
         var headers = HTTPHeaders()
         headers.add(name: .contentType, value: STIXExporter.contentType)

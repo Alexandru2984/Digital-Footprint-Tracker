@@ -186,7 +186,7 @@ struct AccountController: RouteCollection {
         let jsonData = try JSONSerialization.data(withJSONObject: bundle, options: [.prettyPrinted, .sortedKeys])
 
         let safeName = user.username
-            .filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+            .filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
         var headers = HTTPHeaders()
         headers.add(name: .contentType, value: "application/json; charset=utf-8")
