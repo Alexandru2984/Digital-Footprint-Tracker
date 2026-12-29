@@ -2532,14 +2532,16 @@
             svg.on('click', () => document.getElementById('graph-detail-panel').classList.add('hidden'));
         }
 
-        // Works out most of the layout before the first frame. Left to the
-        // animation, a slow phone watches the nodes drift for many seconds and
-        // cannot tap one. People who ask for less motion get it at rest.
+        // Works out the layout before the first frame. Left to the animation, a
+        // slow phone watches the nodes drift for many seconds and cannot tap one.
+        // Only a large graph may still be moving when it appears, so that it does
+        // not hold up the page. People who ask for less motion get it at rest.
         function settleGraph(simulation) {
             const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const small = simulation.nodes().length <= 150;
             const deadline = performance.now() + (still ? 1000 : 200);
-            for (let tick = 0; tick < (still ? 300 : 280) && performance.now() < deadline; tick += 1) simulation.tick();
-            if (still) simulation.stop();
+            for (let tick = 0; tick < 300 && (small || performance.now() < deadline); tick += 1) simulation.tick();
+            if (still || small) simulation.stop();
             simulation.on('tick')();
         }
 
