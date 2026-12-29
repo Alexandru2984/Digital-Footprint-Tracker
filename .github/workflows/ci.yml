@@ -40,9 +40,11 @@ jobs:
         run: |
           npm test
           npm run build:css
-          # The stylesheet must rebuild byte-for-byte, and the integrity
-          # attributes it feeds must already match what a rebuild derives.
-          git diff --exit-code -- tailwind.css '*.html' sitemap.xml
+          # A rebuild must change nothing: the stylesheet, the integrity
+          # attributes, the versioned URLs in app.js, the generated pages. A
+          # page that was generated but never committed shows up here too.
+          git diff --exit-code -- .
+          test -z "$(git status --porcelain -- .)"
 
       - name: Audit frontend dependencies
         # Wraps `npm audit --audit-level=high`, which cannot waive a single
