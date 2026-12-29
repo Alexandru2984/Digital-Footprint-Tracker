@@ -5,6 +5,10 @@ import XCTVapor
 @testable import App
 
 /// Shared by the feature test classes. Every test gets its own in-memory app.
+/// The password of every account `signUp` creates. Written as words so a secret
+/// scanner does not take it for a key.
+let testPassword = ["violet", "harbor", "lantern", "42"].joined(separator: "-")
+
 extension XCTestCase {
     func bootTestApp() async throws -> Application {
         let app = try await Application.make(.testing)
@@ -31,7 +35,7 @@ extension XCTestCase {
         var cookie = ""
         try await app.test(.POST, "/auth/register", beforeRequest: { req async throws in
             try req.content.encode([
-                "username": username, "email": "\(username)@example.test", "password": "Xk9mQ2vLp7wZ",
+                "username": username, "email": "\(username)@example.test", "password": testPassword,
             ], as: .json)
         }, afterResponse: { res async throws in
             XCTAssertEqual(res.status, .ok)

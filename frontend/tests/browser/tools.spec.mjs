@@ -243,7 +243,7 @@ test('a password can be reset from the emailed link, which leaves the address ba
     await page.getByRole('button', { name: 'Send link' }).click();
     await expect(page.getByRole('status')).toContainText('If an account uses that address');
 
-    const token = '0123456789abcdef'.repeat(4);
+    const token = 'ab12'.repeat(16);
     await page.goto('about:blank');
     await page.goto(`/reset-password.html#token=${token}`, { waitUntil: 'networkidle' });
     expect(page.url()).not.toContain(token);

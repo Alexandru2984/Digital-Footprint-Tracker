@@ -70,3 +70,8 @@ af2995e7cb9a19bb5464fb53c36deacd11e472cb:Tests/AppTests/AppTests.swift:generic-a
 
 # Synthetic Playwright webhook-secret mock fixture (`whsec_test_fixture_...`, not a credential), reviewed 2026-12-20.
 7aadef73f0d573a0cfc31da9729eee7ef4df97d8:frontend/tests/browser/fixtures.mjs:generic-api-key:420
+
+# Password and reset-token fixtures of the test suites (made up, never used anywhere), reviewed 2026-12-29.
+ee9277b003ffd2491bd74c3c2159be795a5f594a:Tests/AppTests/SecurityHardeningTests.swift:generic-api-key:38
+4bae3e9e798ff7c2d516a5e3242d80968c96b4d9:Tests/AppTests/TestSupport.swift:generic-api-key:34
+fc0464c255159a8cb3c969c0a3bb2391a635ee4c:frontend/tests/browser/tools.spec.mjs:generic-api-key:246

@@ -57,7 +57,7 @@ final class PasswordResetTests: XCTestCase {
         try await app.test(.GET, "/auth/me", beforeRequest: { req in
             req.headers.replaceOrAdd(name: .cookie, value: account.cookie)
         }, afterResponse: { res in XCTAssertEqual(res.status, .unauthorized) })
-        let old = try await login(app, "forgetful", "Xk9mQ2vLp7wZ")
+        let old = try await login(app, "forgetful", testPassword)
         XCTAssertEqual(old.0, .unauthorized)
         let new = try await login(app, "forgetful", newPassword)
         XCTAssertEqual(new.0, .ok)
@@ -139,7 +139,7 @@ final class PasswordResetTests: XCTestCase {
             }, afterResponse: { res in XCTAssertEqual(res.status, .ok) })
         }
 
-        try await changePassword(from: "Xk9mQ2vLp7wZ", to: newPassword)
+        try await changePassword(from: testPassword, to: newPassword)
         var titles = try await queuedEmails(app, for: account.userID).map(\.title)
         XCTAssertFalse(titles.contains("Your password was changed"), "the address is not confirmed yet")
 
