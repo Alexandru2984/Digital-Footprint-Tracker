@@ -972,17 +972,12 @@ paths:
   /auth/passkeys/login/options:
     post:
       summary: Issue a WebAuthn assertion challenge for passwordless or 2FA sign-in
-      description: Supports usernameless resident passkeys, username-scoped passkeys, and pending 2FA completion.
+      description: >-
+        Without a pending login, credentials are never listed: the browser offers the passkeys it holds
+        for this site and must verify the user. After the password step of a 2FA login, the account's
+        own passkeys are listed.
       tags: [Auth]
       security: []
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                username: { type: string, maxLength: 64 }
       responses:
         '200':
           description: PublicKeyCredentialRequestOptions payload
@@ -994,7 +989,7 @@ paths:
   /auth/passkeys/login/verify:
     post:
       summary: Verify a WebAuthn assertion to complete passwordless or 2FA login
-      description: Validates ES256 signature, monotonic signCount, origin, RP ID hash, and requires authenticator UV when signing in passwordlessly to a 2FA-enabled account.
+      description: Validates ES256 signature, monotonic signCount, origin, RP ID hash, and requires user verification by the authenticator when signing in without a password.
       tags: [Auth]
       security: []
       requestBody:

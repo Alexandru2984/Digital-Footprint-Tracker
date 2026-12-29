@@ -204,12 +204,11 @@
             btn.disabled = true;
             errEl.classList.add('hidden');
             try {
-                const usernameVal = (document.getElementById('username').value || '').trim();
                 const optRes = await fetch('/api/auth/passkeys/login/options', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     credentials: 'include',
-                    body: JSON.stringify(usernameVal ? { username: usernameVal } : {})
+                    body: '{}'
                 });
                 const opts = await optRes.json().catch(() => ({}));
                 if (!optRes.ok) {
