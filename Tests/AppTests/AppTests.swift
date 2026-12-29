@@ -9480,9 +9480,9 @@ final class AppTests: XCTestCase {
                                                 targetExists: false, body: nil), "the owner's own record")
         XCTAssertNil(SubdomainTakeover.evaluate(host: "a.example.com", domain: "example.com", cname: "x.cdn.test",
                                                 targetExists: nil, body: nil), "no answer is not a finding")
-        XCTAssertEqual(DoHResolver.existence(Data(#"{"Status":3}"#.utf8)), false)
-        XCTAssertEqual(DoHResolver.existence(Data(#"{"Status":0,"Answer":[]}"#.utf8)), true)
-        XCTAssertNil(DoHResolver.existence(Data(#"{"Status":2}"#.utf8)))
+        XCTAssertEqual(DoHResolver.answer(from: Data(#"{"Status":3}"#.utf8), type: "A")?.nameExists, false)
+        XCTAssertEqual(DoHResolver.answer(from: Data(#"{"Status":0,"Answer":[]}"#.utf8), type: "A")?.nameExists, true)
+        XCTAssertNil(DoHResolver.answer(from: Data(#"{"Status":2}"#.utf8), type: "A")?.nameExists)
     }
 
     func testASubdomainInheritsItsParentsDMARC() {

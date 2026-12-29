@@ -202,71 +202,35 @@ enum DomainPostureBadge {
         return merged
     }
 
-    /// Fetches cached DNS posture signals for `domain`, falling back to
-    /// concurrent DoH queries and storing the result for 24 hours.
-    static func fetchSignals(for domain: String, on app: Application) async -> Signals {
+    enum Outcome: Equatable, Sendable {
+        case assessed(Signals)
+        case noSuchDomain
+        /// The resolver did not answer. Not a grade: reporting missing answers
+        /// as missing records would publish an "F" for a well-run domain, and
+        /// caching it would keep that up for a day.
+        case unavailable
+    }
+
+    typealias Lookup = @Sendable (_ name: String, _ type: String) async -> DoHResolver.Answer?
+
+    /// The posture of `domain`: cached for 24 hours, otherwise asked over DoH.
+    static func fetchSignals(
+        for domain: String,
+        on app: Application,
+        lookup: Lookup? = nil
+    ) async -> Outcome {
         if let cached = await PluginCacheStore.lookup(
             pluginName: cachePluginName,
             input: domain,
             on: app.db,
             logger: app.logger
         ), let decoded = decodeCachedSignals(from: cached) {
-            return decoded
+            return .assessed(decoded)
         }
 
-        async let rootTXTs = DoHResolver.resolve(domain, type: "TXT", on: app)
-        async let dmarcTXTs = DoHResolver.resolve("_dmarc.\(domain)", type: "TXT", on: app)
-        async let dsRecords = DoHResolver.resolve(domain, type: "DS", on: app)
-        async let caaRecords = DoHResolver.resolve(domain, type: "CAA", on: app)
-        async let mtaStsTXTs = DoHResolver.resolve("_mta-sts.\(domain)", type: "TXT", on: app)
-        async let bimiTXTs = DoHResolver.resolve("default._bimi.\(domain)", type: "TXT", on: app)
-        async let mxRecords = DoHResolver.resolve(domain, type: "MX", on: app)
-
-        let (txt, dmarcList, ds, caa, mtaSts, bimi, mx) = await (
-            rootTXTs, dmarcTXTs, dsRecords, caaRecords, mtaStsTXTs, bimiTXTs, mxRecords
-        )
-
-        var hasDANE = false
-        if let primaryMX = mx.first.map(DoHResolver.mxHost), !primaryMX.isEmpty {
-            let tlsa = await DoHResolver.resolve("_25._tcp.\(primaryMX)", type: "TLSA", on: app)
-            hasDANE = !tlsa.isEmpty
-        }
-
-        let spf = txt.first { $0.lowercased().hasPrefix("v=spf1") }
-        let dmarc = dmarcList.first { $0.lowercased().hasPrefix("v=dmarc1") }
-        var signals = Signals(
-            spf: spf,
-            dmarc: dmarc,
-            dnssec: !ds.isEmpty,
-            hasCAA: !caa.isEmpty,
-            hasMTASTS: mtaSts.contains { $0.lowercased().contains("v=stsv1") },
-            hasBIMI: bimi.contains { $0.lowercased().contains("v=bimi1") },
-            hasDANE: hasDANE
-        )
-
-        // Walk parent domains per RFC 7489 (DMARC), RFC 8659 (CAA), and
-        // RFC 4035 (zone-apex DS) when a subdomain omits its own records.
-        for parent in EmailAuth.dmarcParents(of: domain) {
-            if signals.dmarc != nil && signals.dnssec && signals.hasCAA { break }
-            async let parentDMARC = signals.dmarc == nil
-                ? DoHResolver.resolve("_dmarc.\(parent)", type: "TXT", on: app)
-                : []
-            async let parentDS = !signals.dnssec
-                ? DoHResolver.resolve(parent, type: "DS", on: app)
-                : []
-            async let parentCAA = !signals.hasCAA
-                ? DoHResolver.resolve(parent, type: "CAA", on: app)
-                : []
-            let (pDMARC, pDS, pCAA) = await (parentDMARC, parentDS, parentCAA)
-            let fallback = Signals(
-                dmarc: pDMARC.first { $0.lowercased().hasPrefix("v=dmarc1") },
-                dnssec: !pDS.isEmpty,
-                hasCAA: !pCAA.isEmpty
-            )
-            signals = mergeParentFallback(direct: signals, parent: fallback)
-        }
-
-        if let encoded = encodeCachedSignals(signals) {
+        let ask: Lookup = lookup ?? { name, type in await DoHResolver.lookup(name, type: type, on: app) }
+        let outcome = await assess(domain, ask: ask)
+        if case .assessed(let signals) = outcome, let encoded = encodeCachedSignals(signals) {
             await PluginCacheStore.store(
                 pluginName: cachePluginName,
                 input: domain,
@@ -276,8 +240,60 @@ enum DomainPostureBadge {
                 logger: app.logger
             )
         }
-        return signals
+        return outcome
     }
+
+    private static func assess(_ domain: String, ask: Lookup) async -> Outcome {
+        async let rootTXT = ask(domain, "TXT")
+        async let dmarcTXT = ask("_dmarc.\(domain)", "TXT")
+        async let dsRecords = ask(domain, "DS")
+        async let caaRecords = ask(domain, "CAA")
+        async let mtaStsTXT = ask("_mta-sts.\(domain)", "TXT")
+        async let bimiTXT = ask("default._bimi.\(domain)", "TXT")
+        async let mxRecords = ask(domain, "MX")
+
+        guard let root = await rootTXT, let dmarc = await dmarcTXT, let ds = await dsRecords,
+              let caa = await caaRecords, let mtaSts = await mtaStsTXT, let bimi = await bimiTXT,
+              let mx = await mxRecords else { return .unavailable }
+        if root.status == DoHResolver.Answer.nxDomain { return .noSuchDomain }
+        guard root.status == DoHResolver.Answer.noError else { return .unavailable }
+
+        var hasDANE = false
+        if let primaryMX = mx.records.first.map(DoHResolver.mxHost), !primaryMX.isEmpty {
+            guard let tlsa = await ask("_25._tcp.\(primaryMX)", "TLSA") else { return .unavailable }
+            hasDANE = !tlsa.records.isEmpty
+        }
+
+        var signals = Signals(
+            spf: root.records.first { $0.lowercased().hasPrefix("v=spf1") },
+            dmarc: dmarc.records.first { $0.lowercased().hasPrefix("v=dmarc1") },
+            dnssec: !ds.records.isEmpty,
+            hasCAA: !caa.records.isEmpty,
+            hasMTASTS: mtaSts.records.contains { $0.lowercased().contains("v=stsv1") },
+            hasBIMI: bimi.records.contains { $0.lowercased().contains("v=bimi1") },
+            hasDANE: hasDANE
+        )
+
+        // Walk parent domains per RFC 7489 (DMARC), RFC 8659 (CAA), and
+        // RFC 4035 (zone-apex DS) when a subdomain omits its own records.
+        for parent in EmailAuth.dmarcParents(of: domain) {
+            if signals.dmarc != nil && signals.dnssec && signals.hasCAA { break }
+            let direct = signals
+            async let parentDMARC = direct.dmarc == nil ? ask("_dmarc.\(parent)", "TXT") : nothing
+            async let parentDS = direct.dnssec ? nothing : ask(parent, "DS")
+            async let parentCAA = direct.hasCAA ? nothing : ask(parent, "CAA")
+            guard let pDMARC = await parentDMARC, let pDS = await parentDS,
+                  let pCAA = await parentCAA else { return .unavailable }
+            signals = mergeParentFallback(direct: signals, parent: Signals(
+                dmarc: pDMARC.records.first { $0.lowercased().hasPrefix("v=dmarc1") },
+                dnssec: !pDS.records.isEmpty,
+                hasCAA: !pCAA.records.isEmpty
+            ))
+        }
+        return .assessed(signals)
+    }
+
+    private static let nothing: DoHResolver.Answer? = .init(status: DoHResolver.Answer.noError, records: [])
 
     static func encodeCachedSignals(_ signals: Signals) -> PluginResult? {
         guard let data = try? JSONEncoder().encode(signals),
@@ -301,18 +317,28 @@ enum DomainPostureBadge {
         return try? JSONDecoder().decode(Signals.self, from: data)
     }
 
-    /// Renders a static-template flat SVG badge. All rendered values are
-    /// derived strictly from `Assessment` enums and integers (never user text).
     static func renderSVG(_ assessment: Assessment) -> String {
+        renderSVG(
+            value: "\(assessment.grade.rawValue) \u{00B7} \(assessment.score)/100",
+            title: "Security Posture: \(assessment.grade.rawValue) (\(assessment.score)/100)",
+            color: assessment.grade.colorHex
+        )
+    }
+
+    /// The badge for a domain without a grade, in neutral grey.
+    static func renderUngradedSVG(_ value: StaticString) -> String {
+        renderSVG(value: "\(value)", title: "Security Posture: \(value)", color: "#475569")
+    }
+
+    /// Renders a static-template flat SVG badge. The text comes from enums,
+    /// integers and literals in this file, never from the request.
+    private static func renderSVG(value: String, title titleText: String, color: String) -> String {
         let label = "security posture"
-        let value = "\(assessment.grade.rawValue) \u{00B7} \(assessment.score)/100"
-        let color = assessment.grade.colorHex
         let leftWidth = 104
         let rightWidth = 82
         let totalWidth = leftWidth + rightWidth
         let leftMid = leftWidth * 5
         let rightMid = (leftWidth * 10) + (rightWidth * 5)
-        let titleText = "Security Posture: \(assessment.grade.rawValue) (\(assessment.score)/100)"
 
         return """
         <svg xmlns="http://www.w3.org/2000/svg" width="\(totalWidth)" height="20" role="img" aria-label="\(titleText)">

@@ -16,9 +16,19 @@ struct BadgeController: RouteCollection {
             throw Abort(.badRequest, reason: "Invalid public domain name.")
         }
 
-        let signals = await DomainPostureBadge.fetchSignals(for: domain, on: req.application)
-        let assessment = DomainPostureBadge.evaluate(signals)
-        let svg = DomainPostureBadge.renderSVG(assessment)
+        let svg: String
+        let maxAge: Int
+        switch await DomainPostureBadge.fetchSignals(for: domain, on: req.application) {
+        case .assessed(let signals):
+            svg = DomainPostureBadge.renderSVG(DomainPostureBadge.evaluate(signals))
+            maxAge = 3600
+        case .noSuchDomain:
+            svg = DomainPostureBadge.renderUngradedSVG("no such domain")
+            maxAge = 300
+        case .unavailable:
+            svg = DomainPostureBadge.renderUngradedSVG("unavailable")
+            maxAge = 60
+        }
 
         var headers = HTTPHeaders()
         headers.replaceOrAdd(name: .contentType, value: "image/svg+xml; charset=utf-8")
@@ -27,7 +37,7 @@ struct BadgeController: RouteCollection {
             value: "default-src 'none'; style-src 'unsafe-inline'; sandbox"
         )
         headers.replaceOrAdd(name: "X-Content-Type-Options", value: "nosniff")
-        headers.replaceOrAdd(name: .cacheControl, value: "public, max-age=3600, s-maxage=3600")
+        headers.replaceOrAdd(name: .cacheControl, value: "public, max-age=\(maxAge), s-maxage=\(maxAge)")
         headers.replaceOrAdd(name: "X-Robots-Tag", value: "noindex, nofollow")
         return Response(status: .ok, headers: headers, body: .init(string: svg))
     }

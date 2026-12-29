@@ -13,42 +13,55 @@ enum DoHResolver {
         "AAAA": 28, "SRV": 33, "DS": 43, "DNSKEY": 48, "TLSA": 52, "CAA": 257
     ]
 
-    /// Resolves `name` records of `type` (e.g. "A", "MX", "TXT", "PTR"). Returns
-    /// the record `data` strings, or [] on failure.
-    static func resolve(_ name: String, type: String, on app: Application) async -> [String] {
+    /// What the resolver said about one name: its DNS status code, and the
+    /// records of the requested type.
+    struct Answer: Sendable {
+        static let noError = 0
+        static let nxDomain = 3
+
+        let status: Int
+        let records: [String]
+
+        /// Whether the name exists at all; nil for anything but a clear answer
+        /// (SERVFAIL, refused).
+        var nameExists: Bool? {
+            switch status {
+            case Self.noError: return true
+            case Self.nxDomain: return false
+            default: return nil
+            }
+        }
+    }
+
+    /// Asks for `name` records of `type` (e.g. "A", "MX", "TXT", "PTR"). Nil when
+    /// the resolver could not be reached, which is not the same as "no records".
+    static func lookup(_ name: String, type: String, on app: Application) async -> Answer? {
         let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name
-        guard let url = URL(string: "https://cloudflare-dns.com/dns-query?name=\(encoded)&type=\(type)") else { return [] }
-        guard let resp = await PluginHTTP.request(
+        guard let url = URL(string: "https://cloudflare-dns.com/dns-query?name=\(encoded)&type=\(type)"),
+              let resp = await PluginHTTP.request(
                 url,
                 headers: ["Accept": "application/dns-json"],
                 bodyMode: .complete(maxBytes: 512 * 1_024),
                 on: app
               ),
-              resp.status == 200 else { return [] }
-        return parse(resp.data, type: type)
-    }
-
-    /// Whether `name` exists at all: false on NXDOMAIN, nil when the resolver
-    /// gave no usable answer.
-    static func exists(_ name: String, on app: Application) async -> Bool? {
-        let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name
-        guard let url = URL(string: "https://cloudflare-dns.com/dns-query?name=\(encoded)&type=A"),
-              let resp = await PluginHTTP.request(url, headers: ["Accept": "application/dns-json"],
-                                                  bodyMode: .complete(maxBytes: 512 * 1_024), on: app),
               resp.status == 200 else { return nil }
-        return existence(resp.data)
+        return answer(from: resp.data, type: type)
     }
 
-    /// DNS status 0 (NOERROR) exists, 3 (NXDOMAIN) does not; anything else
-    /// (SERVFAIL, refused) is no answer.
-    static func existence(_ data: Data) -> Bool? {
+    static func answer(from data: Data, type: String) -> Answer? {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let status = json["Status"] as? Int else { return nil }
-        switch status {
-        case 0: return true
-        case 3: return false
-        default: return nil
-        }
+        return Answer(status: status, records: parse(data, type: type))
+    }
+
+    /// The record `data` strings, or [] when there are none or the lookup failed.
+    static func resolve(_ name: String, type: String, on app: Application) async -> [String] {
+        await lookup(name, type: type, on: app)?.records ?? []
+    }
+
+    /// Whether `name` exists at all, nil when the resolver gave no usable answer.
+    static func exists(_ name: String, on app: Application) async -> Bool? {
+        await lookup(name, type: "A", on: app)?.nameExists
     }
 
     /// Parses a Cloudflare DoH JSON body into the `data` strings for `type`.
