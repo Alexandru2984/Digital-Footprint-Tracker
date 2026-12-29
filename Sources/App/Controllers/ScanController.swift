@@ -258,17 +258,22 @@ struct ScanController: RouteCollection {
         let effectiveSkipReason = TargetOwnership.skipReason(for: plan.skipped)
             ?? (tierWithheld.isEmpty ? nil : "unverified_account")
 
-        // Check whether a fresh completed scan already exists for the caller.
+        // Check whether the caller already has a fresh completed scan. Only an
+        // account has scans of its own: for a signed-out caller a match would be
+        // somebody else's, and naming it here would tell anyone who asks that a
+        // target was scanned recently, and when.
         let staleThreshold = Date().addingTimeInterval(-7 * 24 * 3600)
-        var reuseQuery = Scan.query(on: req.db)
-            .filterInput(input)
-            .filter(\.$statusRaw == ScanStatus.completed.rawValue)
+        let existing: Scan?
         if let userID {
-            reuseQuery = reuseQuery.filter(\.$user.$id == userID)
+            existing = try await Scan.query(on: req.db)
+                .filterInput(input)
+                .filter(\.$statusRaw == ScanStatus.completed.rawValue)
+                .filter(\.$user.$id == userID)
+                .sort(\.$createdAt, .descending)
+                .first()
         } else {
-            reuseQuery = reuseQuery.filter(\.$user.$id == nil)
+            existing = nil
         }
-        let existing = try await reuseQuery.sort(\.$createdAt, .descending).first()
         let freshCached: Scan?
         if let existing,
            let createdAt = existing.createdAt,
