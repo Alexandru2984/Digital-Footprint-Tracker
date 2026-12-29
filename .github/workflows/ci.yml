@@ -113,7 +113,28 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-spm-
 
+      # The path and the locked packages of scripts/install-python-runtime.sh. Ubuntu 22.04
+      # has no Python that is new enough for them, so this is a pinned standalone build.
+      - name: Install the report runtime
+        env:
+          PYTHON: 20261215/cpython-3.14.11+20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
+          SHA256: af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends curl >/dev/null
+          curl -fsSLo /tmp/python.tar.gz "https://github.com/astral-sh/python-build-standalone/releases/download/$PYTHON"
+          echo "$SHA256  /tmp/python.tar.gz" | sha256sum --check --quiet
+          mkdir -p /opt/swift-vapor-python
+          tar -xzf /tmp/python.tar.gz -C /opt
+          /opt/python/bin/python3 -m venv /opt/swift-vapor-python/current
+          /opt/swift-vapor-python/current/bin/python -m pip install \
+            --no-cache-dir --disable-pip-version-check --quiet \
+            --require-hashes --only-binary=:all: --no-binary=holehe \
+            --requirement requirements-runtime.txt
+
       - name: Build & Test
+        env:
+          REQUIRE_REPORT_RUNTIME: '1'
         run: swift test
 
   lint:
