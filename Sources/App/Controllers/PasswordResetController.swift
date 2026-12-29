@@ -96,13 +96,14 @@ struct PasswordResetController: RouteCollection {
         )
         let passwordHash = try await req.password.async.hash(body.newPassword)
 
-        try await req.db.transaction { transaction in
+        let firstProof = try await req.db.transaction { transaction -> Bool in
             if let sql = transaction as? SQLDatabase,
                sql.dialect.name.lowercased().contains("postgres") {
                 try await sql.raw("SELECT id FROM users WHERE id = \(bind: userID) FOR UPDATE").run()
             }
             guard let locked = try await User.find(userID, on: transaction),
                   locked.passwordResetToken == hash else { throw invalidLink }
+            let firstProof = !locked.emailVerified
             locked.passwordHash = passwordHash
             locked.passwordResetToken = nil
             locked.passwordResetExpires = nil
@@ -110,14 +111,30 @@ struct PasswordResetController: RouteCollection {
             locked.emailVerified = true
             locked.emailVerificationToken = nil
             locked.emailVerificationExpires = nil
+            if firstProof { try await Self.removeEarlierAccess(to: locked, userID: userID, on: transaction) }
             try await locked.save(on: transaction)
+            _ = try await SessionSecurity.revokeOtherSessions(for: userID, keeping: nil, on: transaction)
+            return firstProof
         }
 
-        _ = try await SessionSecurity.revokeOtherSessions(for: userID, keeping: nil, on: req.db)
         await AccountThrottle.passwords.recordSuccess(AccountThrottle.usernameKey(user.username))
         await AuditLogger.log(req: req, userID: userID, action: "password_reset", target: user.username)
         user.emailVerified = true
-        await AccountMail.notify(.passwordReset, user: user, req: req)
+        await AccountMail.notify(.passwordReset(removedEarlierAccess: firstProof), user: user, req: req)
         return .noContent
+    }
+
+    /// Anyone can register with somebody else's address. When its owner then
+    /// takes the account over, whatever else could sign in or receive its
+    /// alerts was set up by a person who never proved the address. The second
+    /// factor stays: it can only keep people out, never let one in.
+    private static func removeEarlierAccess(to user: User, userID: UUID, on db: Database) async throws {
+        try await WebAuthnCredential.query(on: db).filter(\.$user.$id == userID).delete()
+        try await APIKey.query(on: db).filter(\.$user.$id == userID).delete()
+        user.setWebhookURL(nil)
+        user.setDiscordWebhookURL(nil)
+        user.setSlackWebhookURL(nil)
+        user.setTelegramBotToken(nil)
+        user.setTelegramChatID(nil)
     }
 }

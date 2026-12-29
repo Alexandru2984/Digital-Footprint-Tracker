@@ -137,4 +137,27 @@ final class DomainPostureReportTests: XCTestCase {
             })
         }
     }
+
+    /// Against the real resolver and password list: `LIVE_TOOLS=1 swift test --filter testLiveTools`.
+    func testLiveToolsAnswer() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["LIVE_TOOLS"] == "1")
+        let app = try await bootTestApp()
+        try await app.test(.GET, "/posture/cloudflare.com", afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok)
+            let report = try res.content.decode(DomainPostureReport.self)
+            XCTAssertEqual(report.checks.first { $0.id == "dnssec" }?.status, .pass)
+            XCTAssertEqual(report.checks.first { $0.id == "dmarc" }?.status, .pass)
+            XCTAssertFalse(report.mailHosts.isEmpty)
+        })
+        try await app.test(.GET, "/posture/no-such-name-7f3a9c.com", afterResponse: { res async in
+            XCTAssertEqual(res.status, .notFound)
+        })
+        // SHA-1 of "password" is 5BAA6 1E4C9B93F3F0682250B6CF8331B7EE68FD8.
+        try await app.test(.POST, "/tools/password-range", beforeRequest: { req async throws in
+            try req.content.encode(["prefix": "5BAA6"], as: .json)
+        }, afterResponse: { res async in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertTrue(res.body.string.contains("1E4C9B93F3F0682250B6CF8331B7EE68FD8:"))
+        })
+    }
 }

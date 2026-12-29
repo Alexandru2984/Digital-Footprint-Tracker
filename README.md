@@ -204,7 +204,8 @@ PostgreSQL
 - BCrypt password hashing (cost factor 12)
 - **Password reset by email** — single-use link (hash stored, one hour), same
   answer and timing whether or not the address has an account; signs out every
-  session and leaves two-factor authentication on
+  session and leaves two-factor authentication on. If the address had never been
+  confirmed, passkeys, API keys and alert channels set up earlier are removed
 - Email notice to the verified address when the password, two-factor
   authentication or passkeys change
 - Passkey sign-in requires user verification (PIN or biometrics)

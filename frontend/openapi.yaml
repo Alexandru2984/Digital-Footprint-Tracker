@@ -2454,6 +2454,8 @@ paths:
       summary: Set a new password with the token from a reset email
       description: >-
         Signs out every session. Two-factor authentication stays on and is asked for at the next sign-in.
+        If the address had never been confirmed, passkeys, API keys and alert channels already on the
+        account are removed, because whoever added them did not prove the address.
       tags: [Auth]
       security: []
       requestBody:

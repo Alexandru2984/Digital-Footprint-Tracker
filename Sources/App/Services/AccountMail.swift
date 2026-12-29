@@ -33,7 +33,7 @@ enum AccountMail {
 
     enum Notice {
         case passwordChanged
-        case passwordReset
+        case passwordReset(removedEarlierAccess: Bool)
         case passkeyAdded(String)
         case passkeyRemoved(String)
         case twoFactorDisabled
@@ -54,8 +54,11 @@ enum AccountMail {
             switch self {
             case .passwordChanged:
                 return "The password was changed and every other session was signed out."
-            case .passwordReset:
-                return "The password was reset through a link sent to this address, and every session was signed out."
+            case .passwordReset(let removedEarlierAccess):
+                let reset = "The password was reset through a link sent to this address, and every session was signed out."
+                guard removedEarlierAccess else { return reset }
+                return reset + " The address had never been confirmed before, so passkeys, API keys and alert "
+                    + "channels that were already on the account were removed."
             case .passkeyAdded(let label): return "The passkey \"\(label)\" can now sign in to the account."
             case .passkeyRemoved(let label): return "The passkey \"\(label)\" can no longer sign in to the account."
             case .twoFactorDisabled: return "Signing in no longer asks for an authenticator code."

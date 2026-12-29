@@ -121,6 +121,41 @@ final class PasswordResetTests: XCTestCase {
         XCTAssertTrue(answer.1.contains("\"twoFactorRequired\":true"), answer.1)
     }
 
+    func testTheAddressOwnerInheritsNoAccessFromWhoeverRegisteredIt() async throws {
+        let app = try await bootTestApp()
+        // Same account state twice; only whether the address was confirmed differs.
+        for (name, confirmed) in [("squatted", false), ("settled", true)] {
+            let account = try await signUp(app, name)
+            let found = try await User.find(account.userID, on: app.db)
+            let user = try XCTUnwrap(found)
+            user.emailVerified = confirmed
+            user.setWebhookURL("https://hooks.example.test/\(name)")
+            try await user.save(on: app.db)
+            try await WebAuthnCredential(
+                userID: account.userID, credentialID: "credential-\(name)", publicKeyX963: "key", signCount: 0, label: "Phone"
+            ).save(on: app.db)
+            try await APIKey(
+                userID: account.userID, keyHash: sha256Hex(name), label: "script",
+                expiresAt: Date().addingTimeInterval(3600)
+            ).save(on: app.db)
+
+            _ = try await forgot(app, "\(name)@example.test")
+            let done = try await reset(app, token: try await emailedToken(app, account.userID), password: newPassword)
+            XCTAssertEqual(done, .noContent)
+
+            let kept = confirmed ? 1 : 0
+            let passkeys = try await WebAuthnCredential.query(on: app.db)
+                .filter(\.$user.$id == account.userID).count()
+            let keys = try await APIKey.query(on: app.db).filter(\.$user.$id == account.userID).count()
+            let after = try await User.find(account.userID, on: app.db)
+            XCTAssertEqual(passkeys, kept, name)
+            XCTAssertEqual(keys, kept, name)
+            XCTAssertEqual(try after?.webhookURL != nil, confirmed, name)
+            let notice = try await queuedEmails(app, for: account.userID).last?.message ?? ""
+            XCTAssertEqual(notice.contains("never been confirmed"), !confirmed, name)
+        }
+    }
+
     func testNoticesGoOnlyToAConfirmedAddressAndOnlyByEmail() async throws {
         let app = try await bootTestApp()
         let account = try await signUp(app, "noticed")
