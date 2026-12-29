@@ -75,7 +75,9 @@ the admin SRI value and regenerate the exact CSP script hashes. `npm test` and
 - all primary pages expose skip navigation and keyboard focus that remains
   visible even where older utility classes removed outlines;
 - reduced-motion users no longer receive scan loops or long transitions;
-- the keyboard-help dialog announces its title and returns focus on close.
+- the keyboard-help dialog announces its title and returns focus on close;
+- prose uses the system sans-serif and data uses monospace; exports share one
+  menu, and an open report hides the home page's introduction and tools.
 
 ## Limits and live acceptance
 
