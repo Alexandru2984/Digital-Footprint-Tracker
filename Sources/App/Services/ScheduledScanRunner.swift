@@ -76,9 +76,7 @@ func runDueScheduledScansOnce(app: Application) async {
             app.logger.warning("[ScheduledScanRunner] Skipping scan \(ss.id?.uuidString ?? "?") — input failed validation: \(error)")
             // Advance the schedule so we don't busy-loop on this row.
             ss.lastRunAt = now
-            ss.nextRunAt = ss.interval == .daily
-                ? now.addingTimeInterval(86400)
-                : now.addingTimeInterval(604800)
+            ss.nextRunAt = now.addingTimeInterval(ss.interval.duration)
             try? await ss.save(on: db)
             continue
         }
@@ -99,9 +97,7 @@ func runDueScheduledScansOnce(app: Application) async {
 
         // Update timing before running so we don't requeue on crash.
         ss.lastRunAt = now
-        ss.nextRunAt = ss.interval == .daily
-            ? now.addingTimeInterval(86400)
-            : now.addingTimeInterval(604800)
+        ss.nextRunAt = now.addingTimeInterval(ss.interval.duration)
         try? await ss.save(on: db)
 
         // Detach so we can keep dispatching other due scans without waiting

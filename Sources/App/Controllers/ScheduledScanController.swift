@@ -84,9 +84,7 @@ struct ScheduledScanController: RouteCollection {
             throw Abort(.forbidden, reason: "Monitoring is only available for targets you have proven are yours: "
                         + "your account email, or an address or domain added under Settings → Verified targets.")
         }
-        let nextRun: Date = interval == .daily
-            ? Date().addingTimeInterval(86400)
-            : Date().addingTimeInterval(604800)
+        let nextRun = Date().addingTimeInterval(interval.duration)
         let ss = ScheduledScan(userID: user.id!, input: input, interval: interval, nextRunAt: nextRun, policy: policy)
         try await ss.save(on: req.db)
         return try ScheduledScanDTO(ss)
@@ -106,7 +104,12 @@ struct ScheduledScanController: RouteCollection {
             guard let parsed = ScheduledScan.Interval(rawValue: rawInterval) else {
                 throw Abort(.badRequest, reason: "Interval must be 'daily' or 'weekly'.")
             }
-            ss.interval = parsed
+            if ss.interval != parsed {
+                ss.interval = parsed
+                // The stored next run belongs to the old interval: without this
+                // a weekly monitor made daily would still wait out its week.
+                ss.nextRunAt = max(Date(), (ss.lastRunAt ?? Date()).addingTimeInterval(parsed.duration))
+            }
         }
         if let patch = body.alertPolicy {
             let updated = try Self.mergedPolicy(base: ss.alertPolicy, patch: patch)
