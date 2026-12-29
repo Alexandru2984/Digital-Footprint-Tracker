@@ -205,6 +205,6 @@ struct ExportController: RouteCollection {
     private static func safeName(_ input: String) -> String {
         input
             .replacingOccurrences(of: "@", with: "_at_")
-            .filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+            .filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
     }
 }

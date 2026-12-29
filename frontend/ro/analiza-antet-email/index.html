@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analiză antet email — află expeditorul real și semnele de phishing</title>
+<meta name="description" content="Lipește antetul unui email și vezi traseul, primul server, rezultatele SPF, DKIM și DMARC și semnele de înșelătorie. Rulează în browser; nu trimite nimic.">
+<link rel="canonical" href="https://swift.micutu.com/ro/analiza-antet-email/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/email-header-analyzer/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/analiza-antet-email/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/email-header-analyzer/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:title" content="Analiză antet email — află expeditorul real și semnele de phishing">
+<meta property="og:description" content="Lipește antetul unui email și vezi traseul, primul server, rezultatele SPF, DKIM și DMARC și semnele de înșelătorie. Rulează în browser; nu trimite nimic.">
+<meta property="og:url" content="https://swift.micutu.com/ro/analiza-antet-email/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Analiză antet email — află expeditorul real și semnele de phishing">
+<meta name="twitter:description" content="Lipește antetul unui email și vezi traseul, primul server, rezultatele SPF, DKIM și DMARC și semnele de înșelătorie. Rulează în browser; nu trimite nimic.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=ef4f58cf8f4d" integrity="sha384-docZC2xTisy4oMsZuuSZ9sNbda2qX0IQMhABKBo+rgXgjwUiDGebQYOd6rX3Srtz" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/ro/analiza-antet-email/",
+      "url": "https://swift.micutu.com/ro/analiza-antet-email/",
+      "name": "Analiză antet email — află expeditorul real și semnele de phishing",
+      "description": "Lipește antetul unui email și vezi traseul, primul server, rezultatele SPF, DKIM și DMARC și semnele de înșelătorie. Rulează în browser; nu trimite nimic.",
+      "inLanguage": "ro",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-29"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Acasă",
+          "item": "https://swift.micutu.com/ro/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Analiză de antet email",
+          "item": "https://swift.micutu.com/ro/analiza-antet-email/"
+        }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Analiză de antet email",
+      "url": "https://swift.micutu.com/ro/analiza-antet-email/",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Any (modern web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "inLanguage": "ro",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "description": "De unde a venit de fapt un mesaj și ce pare suspect."
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "ro",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Pot afla unde se află expeditorul?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Rar. Gmail, Outlook și alte servicii mari ascund adresa expeditorului, deci prima adresă publică e a serverelor lor. Un server mic sau prost configurat poate arăta mai mult."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Toate verificările au trecut. E sigur mesajul?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nu neapărat. Escrocii își pot configura autentificarea pe propriile domenii. Verificările trecute spun că domeniul e real, nu că proprietarul e cinstit."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Antetul lipit e trimis la un server?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nu. E analizat în browser. Un link de căutare deschide scanerul cu adresa respectivă completată."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Sari la conținut</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/ro/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Ghiduri">
+<a href="/ro/instrumente/">Instrumente</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/email-header-analyzer/" hreflang="en" lang="en">English</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/ro/">Acasă</a> › Analiză de antet email</nav>
+<h1>Analiză de antet email</h1>
+<p class="lead">Află de unde a venit de fapt un email, dacă expeditorul a fost confirmat și ce nu se leagă.</p>
+<div id="tool-app"><noscript><p class="note">Instrumentul rulează în browser și are nevoie de JavaScript.</p></noscript></div>
+<h2>Cum copiezi antetul</h2>
+<ul>
+<li><strong>Gmail</strong>: deschide mesajul, apasă pe cele trei puncte, apoi „Afișează originalul”.</li>
+<li><strong>Outlook pe web</strong>: trei puncte, „Vizualizare”, apoi „Vizualizare sursă mesaj”.</li>
+<li><strong>Apple Mail</strong>: meniul de vizualizare, „Mesaj”, apoi toate antetele.</li>
+<li><strong>Thunderbird</strong>: „Vizualizare”, „Sursa mesajului”.</li>
+</ul>
+<h2>Cum citești rezultatul</h2>
+<p><strong>DMARC</strong> contează cel mai mult: trece doar dacă domeniul pe care îl vezi la „De la” e cel confirmat. <strong>SPF</strong> și <strong>DKIM</strong> pot trece pentru cu totul alt domeniu.</p>
+<p>Traseul e scris de fiecare server prin care a trecut mesajul, cu cel mai nou sus. Tot ce e înainte de primul server în care ai încredere putea fi inventat de expeditor.</p>
+<p>Vrei să nu mai poată trimite nimeni în numele domeniului tău? Rulează <a href="/ro/verificare-securitate-email/">verificarea de securitate a emailului</a>.</p>
+<h2>Întrebări</h2>
+<details><summary>Pot afla unde se află expeditorul?</summary><p>Rar. Gmail, Outlook și alte servicii mari ascund adresa expeditorului, deci prima adresă publică e a serverelor lor. Un server mic sau prost configurat poate arăta mai mult.</p></details>
+<details><summary>Toate verificările au trecut. E sigur mesajul?</summary><p>Nu neapărat. Escrocii își pot configura autentificarea pe propriile domenii. Verificările trecute spun că domeniul e real, nu că proprietarul e cinstit.</p></details>
+<details><summary>Antetul lipit e trimis la un server?</summary><p>Nu. E analizat în browser. Un link de căutare deschide scanerul cu adresa respectivă completată.</p></details>
+<h2>Instrumente gratuite</h2>
+<div class="cards">
+<div class="card"><h3><a href="/ro/verificare-securitate-email/">Verificare securitate email și DMARC</a></h3><p>Dacă poate trimite cineva mail în numele domeniului tău și înregistrările care opresc asta.</p></div>
+<div class="card"><h3><a href="/ro/test-amprenta-browser/">Test de amprentă a browserului</a></h3><p>Ce face browserul tău ușor de recunoscut fără cookie-uri.</p></div>
+<div class="card"><h3><a href="/ro/sterge-metadate-poze/">Vezi și șterge metadatele din poze</a></h3><p>Locul, ora și aparatul ascunse într-o poză și o copie fără ele.</p></div>
+<div class="card"><h3><a href="/ro/verificare-parola/">Verificare de parolă compromisă</a></h3><p>Dacă o parolă e deja pe listele atacatorilor, fără să o dezvălui.</p></div>
+</div>
+<div class="cta"><a class="button secondary" href="/">Deschide scanerul</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<div><h2>Instrumente gratuite</h2>
+<a href="/ro/verificare-securitate-email/">Securitate email domeniu</a>
+<a href="/ro/test-amprenta-browser/">Amprentă browser</a>
+<a href="/ro/sterge-metadate-poze/">Metadate poze</a>
+<a href="/ro/analiza-antet-email/">Antet email</a>
+<a href="/ro/verificare-parola/">Parolă scursă</a>
+</div>
+<div><h2>Caută</h2>
+<a href="/ro/cautare-email/">Email</a>
+<a href="/ro/cautare-username/">Username</a>
+<a href="/ro/osint-domeniu/">Domeniu</a>
+<a href="/ro/cautare-ip/">IP</a>
+<a href="/ro/cautare-telefon/">Telefon</a>
+<a href="/ro/verificare-bresa-date/">Breșe</a>
+<a href="/ro/verificare-rpki-bgp/">RPKI / BGP</a>
+<a href="/ro/easm-ci-cd-sarif/">EASM CI / SARIF</a>
+</div>
+<div><h2>Despre</h2>
+<a href="/">Scaner</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/ro/alternative-osint/">Alternative OSINT</a>
+<a href="/privacy.html">Confidențialitate</a>
+<a href="/terms.html">Termeni</a>
+<a href="/acceptable-use.html">Utilizare acceptabilă</a>
+</div>
+</nav>
+<p>Digital Footprint Tracker — OSINT cu respect pentru confidențialitate, fără scripturi terțe.</p>
+</div></footer>
+<script src="/tools.js?v=9e79ed4e61f8" integrity="sha384-FloaZkXGk8i/10TN2oX7bhYAKpYX/35dHGu+t1lDAPbP0f0ZNLgYvA23ZHMDZ57Q" crossorigin="anonymous"></script>
+<script src="/tool-headers.js?v=169b3ed3bf7b" integrity="sha384-HEk4lorxHudkgBO6ZU5kpuQUBKuXtQUj2M5BzuIXN7CChRV8nTP5DuLPfa1nXXdU" crossorigin="anonymous"></script>
+</body>
+</html>

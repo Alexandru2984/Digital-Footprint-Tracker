@@ -12,6 +12,8 @@
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#0f172a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Digital Footprint Tracker">
 <meta property="og:locale" content="en_US">
@@ -23,7 +25,7 @@
 <meta name="twitter:title" content="Username Search Across 480+ Sites — With False Positives Removed">
 <meta name="twitter:description" content="Search a username across 480+ websites and dedicated profile lookups. Every hit is checked against a name nobody has, and accounts are tied together by SSH keys and Keybase proofs.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=901edc3189aa" integrity="sha384-ztZSHfYtt+gcQntBhmrP7GKVF5J4ZCKcqCPg5EeU+zLl33r11rztrjx1hdUaM6r1" crossorigin="anonymous">
+<link rel="stylesheet" href="/content.css?v=ef4f58cf8f4d" integrity="sha384-docZC2xTisy4oMsZuuSZ9sNbda2qX0IQMhABKBo+rgXgjwUiDGebQYOd6rX3Srtz" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +42,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-12-20"
+      "dateModified": "2026-12-29"
     },
     {
       "@type": "BreadcrumbList",
@@ -98,12 +100,7 @@
 <header class="site-header"><div class="wrap">
 <a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
 <nav class="site-nav" aria-label="Guides">
-<a href="/email-lookup/">Email</a>
-<a href="/username-search/" aria-current="page">Username</a>
-<a href="/domain-osint/">Domain</a>
-<a href="/ip-lookup/">IP</a>
-<a href="/phone-lookup/">Phone</a>
-<a href="/data-breach-check/">Breaches</a>
+<a href="/tools/">Tools</a>
 <a href="/sources/">Sources</a>
 <a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
@@ -140,28 +137,39 @@
 <details><summary>How many sites are checked?</summary><p>Around 480 through the Sherlock project’s site data, plus about twenty platforms read through their own profile APIs.</p></details>
 <details><summary>Why are some accounts marked unconfirmed?</summary><p>A matching username proves only that the name is taken. Unless something ties the account to the others — a shared SSH key, a signed proof, a published link, the same profile picture — it stays unconfirmed.</p></details>
 <details><summary>Do I need an account?</summary><p>The 480-site sweep needs a free, verified account. The dedicated profile lookups run anonymously.</p></details>
+
 <div class="cta"><a class="button" href="/?q=username">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
-<a href="/">Scanner</a>
+<div><h2>Free tools</h2>
+<a href="/email-security-check/">Domain email security</a>
+<a href="/browser-fingerprint-test/">Browser fingerprint</a>
+<a href="/photo-metadata-remover/">Photo metadata</a>
+<a href="/email-header-analyzer/">Email headers</a>
+<a href="/leaked-password-check/">Leaked password</a>
+</div>
+<div><h2>Look up</h2>
 <a href="/email-lookup/">Email</a>
 <a href="/username-search/">Username</a>
 <a href="/domain-osint/">Domain</a>
 <a href="/ip-lookup/">IP</a>
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+</div>
+<div><h2>About</h2>
+<a href="/">Scanner</a>
 <a href="/sources/">Sources</a>
 <a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
-<a href="/email-security-check/">Email Security</a>
-<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
-<a href="/easm-ci-gate/">EASM CI / SARIF</a>
 <a href="/osint-alternatives/">Alternatives</a>
 <a href="/privacy.html">Privacy</a>
 <a href="/terms.html">Terms</a>
 <a href="/acceptable-use.html">Acceptable use</a>
+</div>
 </nav>
 <p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
 </div></footer>

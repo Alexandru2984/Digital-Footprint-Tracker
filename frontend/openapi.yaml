@@ -37,6 +37,39 @@ components:
       description: User API key with the route's required scope.
 
   schemas:
+    DomainPostureReport:
+      type: object
+      required: [domain, score, grade, checksPassed, checksTotal, mailHosts, checks]
+      properties:
+        domain: { type: string }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        grade: { type: string, enum: [A+, A, B, C, D, F] }
+        checksPassed: { type: integer }
+        checksTotal: { type: integer }
+        receivesMail: { type: boolean, nullable: true }
+        mailHosts: { type: array, items: { type: string } }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, status, verdict, points, maxPoints]
+            properties:
+              id: { type: string, enum: [spf, dmarc, dnssec, caa, mta_sts, dane, bimi, tls_rpt] }
+              status: { type: string, enum: [pass, warn, fail, not_applicable] }
+              verdict: { type: string }
+              points: { type: integer }
+              maxPoints: { type: integer }
+              record: { type: string, nullable: true }
+              inheritedFrom: { type: string, nullable: true }
+              fix:
+                type: object
+                nullable: true
+                required: [name, type, value]
+                properties:
+                  name: { type: string }
+                  type: { type: string }
+                  value: { type: string }
+                  file: { type: string, nullable: true }
     ScanResult:
       type: object
       properties:
@@ -972,17 +1005,12 @@ paths:
   /auth/passkeys/login/options:
     post:
       summary: Issue a WebAuthn assertion challenge for passwordless or 2FA sign-in
-      description: Supports usernameless resident passkeys, username-scoped passkeys, and pending 2FA completion.
+      description: >-
+        Without a pending login, credentials are never listed: the browser offers the passkeys it holds
+        for this site and must verify the user. After the password step of a 2FA login, the account's
+        own passkeys are listed.
       tags: [Auth]
       security: []
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                username: { type: string, maxLength: 64 }
       responses:
         '200':
           description: PublicKeyCredentialRequestOptions payload
@@ -994,7 +1022,7 @@ paths:
   /auth/passkeys/login/verify:
     post:
       summary: Verify a WebAuthn assertion to complete passwordless or 2FA login
-      description: Validates ES256 signature, monotonic signCount, origin, RP ID hash, and requires authenticator UV when signing in passwordlessly to a 2FA-enabled account.
+      description: Validates ES256 signature, monotonic signCount, origin, RP ID hash, and requires user verification by the authenticator when signing in without a password.
       tags: [Auth]
       security: []
       requestBody:
@@ -2391,6 +2419,60 @@ paths:
         '400': { description: Weak or reused password }
         '401': { description: Recent authentication, current password, or 2FA code invalid }
 
+  /auth/password/forgot:
+    post:
+      summary: Email a single-use link for choosing a new password
+      description: >-
+        Always answers 202 with the same body and timing, so it does not reveal whether the address has
+        an account. The link works once and expires after one hour; one is sent per account every two minutes.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202':
+          description: Accepted, whether or not an account uses the address
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
+        '400': { description: Not an email address }
+        '429': { description: Too many attempts }
+
+  /auth/password/reset:
+    post:
+      summary: Set a new password with the token from a reset email
+      description: >-
+        Signs out every session. Two-factor authentication stays on and is asked for at the next sign-in.
+        If the address had never been confirmed, passkeys, API keys and alert channels already on the
+        account are removed, because whoever added them did not prove the address.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, pattern: '^[0-9a-f]{64}$' }
+                newPassword: { type: string, format: password, minLength: 8, maxLength: 72 }
+      responses:
+        '204': { description: Password replaced }
+        '400': { description: Link invalid or expired, or the password is too weak }
+        '429': { description: Too many attempts }
+
   /auth/sessions:
     get:
       summary: List active browser sessions for the current account
@@ -2939,3 +3021,52 @@ paths:
       responses:
         '200': { description: Embeddable SVG security posture badge }
         '400': { description: Invalid or non-public domain name }
+
+  /posture/{domain}:
+    parameters:
+      - { name: domain, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Grade a public domain's DNS security and explain every check
+      description: >-
+        The checks behind the badge: SPF, DMARC, DNSSEC, CAA, MTA-STS, DANE and BIMI, with TLS reporting
+        listed but not graded. Only public DNS records are read. Checks that make no sense for a domain
+        that takes no mail are marked not_applicable and left out of the score.
+      tags: [Scan]
+      security: []
+      responses:
+        '200':
+          description: Posture report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DomainPostureReport' }
+        '400': { description: Invalid or non-public domain name }
+        '404': { description: The domain does not exist in DNS }
+        '429': { description: Rate limit exceeded }
+        '503': { description: The DNS resolver did not answer }
+
+  /tools/password-range:
+    post:
+      summary: List leaked password hashes that share a five-digit prefix
+      description: >-
+        k-anonymity lookup in Have I Been Pwned's password list. Hash the password with SHA-1 on the
+        client, send only the first five hexadecimal digits, and look for the remaining 35 in the answer.
+      tags: [Scan]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefix]
+              properties:
+                prefix: { type: string, pattern: '^[0-9A-Fa-f]{5}$' }
+      responses:
+        '200':
+          description: One SUFFIX:COUNT per line; a count of 0 is padding
+          content:
+            text/plain:
+              schema: { type: string }
+        '400': { description: Not a five-digit prefix }
+        '429': { description: Rate limit exceeded }
+        '503': { description: The password list did not answer }

@@ -44,6 +44,7 @@ func routes(_ app: Application) throws {
 
 private func registerAuthAndAccountControllers(on app: Application) throws {
     try app.register(collection: AuthController())
+    try app.register(collection: PasswordResetController())
     try app.register(collection: TwoFactorController())
     try app.register(collection: WebAuthnController())
     try app.register(collection: UserController())
@@ -72,6 +73,7 @@ private func registerPlatformControllers(on app: Application) throws {
     try app.register(collection: NotificationController())
     try app.register(collection: HealthController())
     try app.register(collection: BadgeController())
+    try app.register(collection: ToolsController())
     try app.register(collection: ShareController())
     try app.register(collection: BulkScanController())
     try app.register(collection: InvestigationController())

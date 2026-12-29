@@ -4,7 +4,11 @@ import Vapor
 final class ScheduledScan: Model {
     static let schema = "scheduled_scans"
 
-    enum Interval: String, Codable { case daily, weekly }
+    enum Interval: String, Codable {
+        case daily, weekly
+
+        var duration: TimeInterval { self == .daily ? 86_400 : 7 * 86_400 }
+    }
 
     struct AlertPolicy: Content, Equatable, Sendable {
         let minRiskScore: Int?

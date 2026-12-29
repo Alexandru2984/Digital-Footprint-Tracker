@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leaked Password Check — Private, Without Sending the Password</title>
+<meta name="description" content="Check whether a password appears in known data leaks. It is hashed on your device and only five digits of the hash are sent. Includes a strong password generator.">
+<link rel="canonical" href="https://swift.micutu.com/leaked-password-check/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/leaked-password-check/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/verificare-parola/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/leaked-password-check/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Leaked Password Check — Private, Without Sending the Password">
+<meta property="og:description" content="Check whether a password appears in known data leaks. It is hashed on your device and only five digits of the hash are sent. Includes a strong password generator.">
+<meta property="og:url" content="https://swift.micutu.com/leaked-password-check/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Leaked Password Check — Private, Without Sending the Password">
+<meta name="twitter:description" content="Check whether a password appears in known data leaks. It is hashed on your device and only five digits of the hash are sent. Includes a strong password generator.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=ef4f58cf8f4d" integrity="sha384-docZC2xTisy4oMsZuuSZ9sNbda2qX0IQMhABKBo+rgXgjwUiDGebQYOd6rX3Srtz" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/leaked-password-check/",
+      "url": "https://swift.micutu.com/leaked-password-check/",
+      "name": "Leaked Password Check — Private, Without Sending the Password",
+      "description": "Check whether a password appears in known data leaks. It is hashed on your device and only five digits of the hash are sent. Includes a strong password generator.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-29"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://swift.micutu.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Leaked password check",
+          "item": "https://swift.micutu.com/leaked-password-check/"
+        }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Leaked password check",
+      "url": "https://swift.micutu.com/leaked-password-check/",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Any (modern web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "description": "Whether a password is already on attackers’ lists, without revealing it."
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is it safe to type my real password here?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The password never leaves the page, and the code is open source. If you would rather not type it anywhere, a password manager can run the same check for you."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "The password was not found. Is it strong?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not necessarily. It only means it is not in the known leaks. Short or predictable passwords can still be guessed."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Guides">
+<a href="/tools/">Tools</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/ro/verificare-parola/" hreflang="ro" lang="ro">Română</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Leaked password check</nav>
+<h1>Leaked password check</h1>
+<p class="lead">See whether a password is on the lists attackers use, without revealing it to anyone.</p>
+<div id="tool-app"><noscript><p class="note">This tool runs in your browser and needs JavaScript.</p></noscript></div>
+<h2>How it stays private</h2>
+<ol>
+<li>Your browser turns the password into a SHA-1 hash: 40 digits that cannot simply be turned back.</li>
+<li>Only the first 5 digits are sent. Some thousand leaked passwords share them, so they do not say which one is yours.</li>
+<li>The answer lists every leaked hash that starts with those digits, and your browser looks for yours in it.</li>
+</ol>
+<p>The list is <a href="https://haveibeenpwned.com/Passwords" rel="noopener">Pwned Passwords</a> by Have I Been Pwned.</p>
+<h2>If your password was leaked</h2>
+<ol>
+<li>Change it everywhere you used it, starting with your email: whoever controls it can reset the rest.</li>
+<li>Let a password manager create a different one for each site.</li>
+<li>Turn on two-factor authentication or a passkey where you can.</li>
+</ol>
+<p>To see which leaks your address appears in, use the <a href="/data-breach-check/">data breach check</a>.</p>
+<h2>Questions</h2>
+<details><summary>Is it safe to type my real password here?</summary><p>The password never leaves the page, and the code is open source. If you would rather not type it anywhere, a password manager can run the same check for you.</p></details>
+<details><summary>The password was not found. Is it strong?</summary><p>Not necessarily. It only means it is not in the known leaks. Short or predictable passwords can still be guessed.</p></details>
+<h2>Free tools</h2>
+<div class="cards">
+<div class="card"><h3><a href="/email-security-check/">Email security &amp; DMARC checker</a></h3><p>Whether anyone can send mail as your domain, and the records that stop it.</p></div>
+<div class="card"><h3><a href="/browser-fingerprint-test/">Browser fingerprint test</a></h3><p>What makes your browser recognisable without cookies.</p></div>
+<div class="card"><h3><a href="/photo-metadata-remover/">Photo metadata viewer and remover</a></h3><p>The place, time and camera hidden in a picture, and a copy without them.</p></div>
+<div class="card"><h3><a href="/email-header-analyzer/">Email header analyzer</a></h3><p>Where a message really came from, and what looks wrong.</p></div>
+</div>
+<div class="cta"><a class="button secondary" href="/">Open in scanner</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<div><h2>Free tools</h2>
+<a href="/email-security-check/">Domain email security</a>
+<a href="/browser-fingerprint-test/">Browser fingerprint</a>
+<a href="/photo-metadata-remover/">Photo metadata</a>
+<a href="/email-header-analyzer/">Email headers</a>
+<a href="/leaked-password-check/">Leaked password</a>
+</div>
+<div><h2>Look up</h2>
+<a href="/email-lookup/">Email</a>
+<a href="/username-search/">Username</a>
+<a href="/domain-osint/">Domain</a>
+<a href="/ip-lookup/">IP</a>
+<a href="/phone-lookup/">Phone</a>
+<a href="/data-breach-check/">Breaches</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+</div>
+<div><h2>About</h2>
+<a href="/">Scanner</a>
+<a href="/sources/">Sources</a>
+<a href="/status/">Status</a>
+<a href="/how-it-works/">How it works</a>
+<a href="/faq/">FAQ</a>
+<a href="/osint-alternatives/">Alternatives</a>
+<a href="/privacy.html">Privacy</a>
+<a href="/terms.html">Terms</a>
+<a href="/acceptable-use.html">Acceptable use</a>
+</div>
+</nav>
+<p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
+</div></footer>
+<script src="/tools.js?v=9e79ed4e61f8" integrity="sha384-FloaZkXGk8i/10TN2oX7bhYAKpYX/35dHGu+t1lDAPbP0f0ZNLgYvA23ZHMDZ57Q" crossorigin="anonymous"></script>
+<script src="/tool-password.js?v=41cc8c83e57f" integrity="sha384-Nf9y0B4NXYPXkDwKri150dNK6AN3Fg5VDNl5/VLdBNVNt/IYlPElYiIqw/vLgj0x" crossorigin="anonymous"></script>
+</body>
+</html>

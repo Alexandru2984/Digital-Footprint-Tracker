@@ -73,10 +73,6 @@ struct WebAuthnController: RouteCollection {
         let transports: [String]?
     }
 
-    struct LoginOptionsRequest: Content {
-        let username: String?
-    }
-
     struct AssertionOptionsResponse: Content {
         let rpId: String
         let challenge: String
@@ -153,7 +149,7 @@ struct WebAuthnController: RouteCollection {
     func registerVerify(req: Request) async throws -> WebAuthnCredential.Public {
         let user = try await req.requireRecentSessionUser()
         guard let userID = user.id else { throw Abort(.internalServerError) }
-        let (challenge, rpID) = try Self.consumeChallenge(on: req, expectedPurpose: "register")
+        let (challenge, rpID) = try await Self.consumeChallenge(on: req, expectedPurpose: "register")
         let body = try req.content.decode(RegisterVerifyRequest.self)
 
         let existingCount = try await WebAuthnCredential.query(on: req.db)
@@ -195,6 +191,7 @@ struct WebAuthnController: RouteCollection {
         )
         try await model.save(on: req.db)
         await AuditLogger.log(req: req, action: "passkey_registered", target: "\(user.username) (\(cleanLabel))")
+        await AccountMail.notify(.passkeyAdded(cleanLabel), user: user, req: req)
         return model.toPublic()
     }
 
@@ -214,6 +211,7 @@ struct WebAuthnController: RouteCollection {
         let label = row.label
         try await row.delete(on: req.db)
         await AuditLogger.log(req: req, action: "passkey_deleted", target: "\(user.username) (\(label))")
+        await AccountMail.notify(.passkeyRemoved(label), user: user, req: req)
         return .noContent
     }
 
@@ -222,17 +220,14 @@ struct WebAuthnController: RouteCollection {
     @Sendable
     func loginOptions(req: Request) async throws -> AssertionOptionsResponse {
         let rpID = try Self.resolveRPID(for: req)
-        let body = try? req.content.decode(LoginOptionsRequest.self)
+        // Credential IDs are named only once the password step has proven the
+        // account. Listing them for a submitted username would tell anyone which
+        // accounts exist, which use passkeys, and what those passkeys' IDs are.
+        // Without a list the browser offers the passkeys it holds for this site.
+        let pendingID = Self.validPending2FAUserID(on: req)
         var descriptors: [CredentialDescriptorDTO] = []
-
-        if let pendingID = Self.validPending2FAUserID(on: req) {
+        if let pendingID {
             descriptors = try await Self.descriptors(forUserID: pendingID, on: req.db)
-        } else if let rawName = body?.username?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !rawName.isEmpty, rawName.utf8.count <= 64 {
-            if let user = try await User.query(on: req.db).filter(\.$username == rawName).first(),
-               let uid = user.id {
-                descriptors = try await Self.descriptors(forUserID: uid, on: req.db)
-            }
         }
 
         let challenge = Self.randomChallenge()
@@ -243,14 +238,14 @@ struct WebAuthnController: RouteCollection {
             rpId: rpID,
             challenge: challengeB64,
             timeout: 60_000,
-            userVerification: "preferred",
+            userVerification: pendingID == nil ? "required" : "preferred",
             allowCredentials: descriptors
         )
     }
 
     @Sendable
     func loginVerify(req: Request) async throws -> User.Public {
-        let (challenge, rpID) = try Self.consumeChallenge(on: req, expectedPurpose: "login")
+        let (challenge, rpID) = try await Self.consumeChallenge(on: req, expectedPurpose: "login")
         let body = try req.content.decode(AssertionVerifyRequest.self)
         let normalizedID = body.credentialID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedID.isEmpty, normalizedID.utf8.count <= 1024 else {
@@ -266,18 +261,22 @@ struct WebAuthnController: RouteCollection {
         }
         let user = credential.user
 
-        let throttleKey = userID.uuidString
-        if let retry = await AccountThrottle.secondFactor.retryAfter(throttleKey) {
-            throw AccountThrottle.tooManyAttempts(retryAfter: retry)
-        }
-
+        // The per-account budget applies only after the password step. A bare
+        // passkey attempt proves nothing about who is asking, so counting its
+        // failures would let anyone holding a credential ID lock the owner out of
+        // their second factor. A signature cannot be guessed, and `auth` is
+        // limited per network, so nothing is lost.
         let pending2FAUser = Self.validPending2FAUserID(on: req)
-        if let pending2FAUser, pending2FAUser != userID {
-            await AccountThrottle.secondFactor.recordFailure(throttleKey)
-            throw Abort(.unauthorized, reason: "Passkey does not belong to the pending account.")
+        if let pending2FAUser {
+            let pendingKey = pending2FAUser.uuidString
+            if let retry = await AccountThrottle.secondFactor.retryAfter(pendingKey) {
+                throw AccountThrottle.tooManyAttempts(retryAfter: retry)
+            }
+            guard pending2FAUser == userID else {
+                await AccountThrottle.secondFactor.recordFailure(pendingKey)
+                throw Abort(.unauthorized, reason: "Passkey does not belong to the pending account.")
+            }
         }
-        // Direct passwordless login on a 2FA-enabled account requires UV (biometric/PIN).
-        let requireUV = (pending2FAUser == nil) && user.totpEnabled
 
         try await Self.verifyAndAdvanceCounter(
             credential: credential,
@@ -285,8 +284,10 @@ struct WebAuthnController: RouteCollection {
             body: body,
             challenge: challenge,
             rpID: rpID,
-            requireUV: requireUV,
-            throttleKey: throttleKey,
+            // On its own a passkey replaces the password, so possession of the
+            // device is not enough: it must have checked a fingerprint, face or PIN.
+            requireUV: pending2FAUser == nil,
+            throttleKey: pending2FAUser?.uuidString,
             req: req
         )
 
@@ -314,7 +315,7 @@ struct WebAuthnController: RouteCollection {
             rpId: rpID,
             challenge: challengeB64,
             timeout: 60_000,
-            userVerification: user.totpEnabled ? "required" : "preferred",
+            userVerification: "required",
             allowCredentials: descriptors
         )
     }
@@ -323,7 +324,7 @@ struct WebAuthnController: RouteCollection {
     func reauthVerify(req: Request) async throws -> HTTPStatus {
         let user = try await req.requireSessionUser()
         guard let userID = user.id else { throw Abort(.internalServerError) }
-        let (challenge, rpID) = try Self.consumeChallenge(on: req, expectedPurpose: "reauth")
+        let (challenge, rpID) = try await Self.consumeChallenge(on: req, expectedPurpose: "reauth")
         let body = try req.content.decode(AssertionVerifyRequest.self)
 
         let throttleKey = userID.uuidString
@@ -346,7 +347,7 @@ struct WebAuthnController: RouteCollection {
             body: body,
             challenge: challenge,
             rpID: rpID,
-            requireUV: user.totpEnabled,
+            requireUV: true,
             throttleKey: throttleKey,
             req: req
         )
@@ -365,7 +366,7 @@ struct WebAuthnController: RouteCollection {
         challenge: Data,
         rpID: String,
         requireUV: Bool,
-        throttleKey: String,
+        throttleKey: String?,
         req: Request
     ) async throws {
         guard let credRowID = credential.id else { throw Abort(.internalServerError) }
@@ -399,9 +400,9 @@ struct WebAuthnController: RouteCollection {
                 locked.lastUsedAt = Date()
                 try await locked.save(on: transaction)
             }
-            await AccountThrottle.secondFactor.recordSuccess(throttleKey)
+            if let throttleKey { await AccountThrottle.secondFactor.recordSuccess(throttleKey) }
         } catch let err as WebAuthnVerifier.VerificationError {
-            await AccountThrottle.secondFactor.recordFailure(throttleKey)
+            if let throttleKey { await AccountThrottle.secondFactor.recordFailure(throttleKey) }
             if err == .clonedAuthenticatorSuspected {
                 await AuditLogger.log(req: req, action: "passkey_clone_suspected", target: user.username)
             }
@@ -451,16 +452,24 @@ struct WebAuthnController: RouteCollection {
         req.session.data["webauthnAt"] = String(Date().timeIntervalSince1970)
     }
 
-    private static func consumeChallenge(on req: Request, expectedPurpose: String) throws -> (Data, String) {
+    private static func consumeChallenge(
+        on req: Request, expectedPurpose: String
+    ) async throws -> (Data, String) {
         let rawChallenge = req.session.data["webauthnChallenge"]
         let rawRPID = req.session.data["webauthnRPID"]
         let rawPurpose = req.session.data["webauthnPurpose"]
         let rawAt = req.session.data["webauthnAt"]
-        // Always consume immediately so a challenge can never be replayed.
+        // Consume it now, in the store: Vapor saves the session only when the
+        // response succeeds, so clearing it here alone would leave the challenge
+        // usable after every failed verification.
         req.session.data["webauthnChallenge"] = nil
         req.session.data["webauthnRPID"] = nil
         req.session.data["webauthnPurpose"] = nil
         req.session.data["webauthnAt"] = nil
+        if rawChallenge != nil, let sessionID = req.session.id {
+            _ = try await req.application.sessions.driver
+                .updateSession(sessionID, to: req.session.data, for: req).get()
+        }
 
         let now = Date().timeIntervalSince1970
         guard let challengeB64 = rawChallenge,

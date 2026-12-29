@@ -1,7 +1,10 @@
+import { domainCheckApp, domainCheckSummary } from './guides-tools.mjs';
+
 // Romanian guides, paired with the English ones by `key` (the English slug).
 // Written for how people search in Romanian, not translated word for word.
 
 export const roNav = [
+    ['tools', 'Instrumente'],
     ['email-lookup', 'Email'], ['username-search', 'Username'], ['domain-osint', 'Domeniu'],
     ['ip-lookup', 'IP'], ['phone-lookup', 'Telefon'], ['data-breach-check', 'Breșe'],
     ['sources', 'Surse'], ['status', 'Stare'], ['how-it-works', 'Cum funcționează'], ['faq', 'Întrebări'],
@@ -259,9 +262,12 @@ export const roPages = [
         h1: 'Verificare securitate email și DMARC',
         lead: 'Află dacă cineva poate trimite emailuri falsificate de pe domeniul tău și dacă traficul SMTP este protejat prin SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA.',
         example: 'exemplu.ro',
+        app: domainCheckApp,
+        short: 'Securitate email domeniu',
+        summary: domainCheckSummary.ro,
         body: `
 <h2>Ce verifică testul de securitate email</h2>
-<p>O singură înregistrare DNS lipsă sau configurată slab permite atacatorilor să trimită emailuri de phishing care par expediate de pe domeniul tău. Fiecare scanare verifică pasiv, prin DNS-over-HTTPS, opt controale publicate în DNS:</p>
+<p>O singură înregistrare DNS lipsă sau configurată slab permite atacatorilor să trimită emailuri de phishing care par expediate de pe domeniul tău. Instrumentul de mai sus citește aceste înregistrări prin DNS-over-HTTPS și îți arată exact ce să publici; o scanare completă caută și selectori DKIM:</p>
 <ul>
 <li><strong>Politică SPF</strong>: deosebește aplicarea strictă (<code>-all</code>) de variantele slabe (<code>~all</code>, <code>?all</code>) sau periculoase (<code>+all</code>).</li>
 <li><strong>Aplicare DMARC</strong>: verifică <code>_dmarc.&lt;domeniu&gt;</code> (inclusiv moștenirea de la domeniul organizațional conform RFC 7489) pentru <code>p=reject</code>, <code>p=quarantine</code> sau doar monitorizare <code>p=none</code>.</li>
@@ -271,8 +277,8 @@ export const roPages = [
 <li><strong>SMTP DANE TLSA</strong>: verifică înregistrările <code>_25._tcp.&lt;mx&gt;</code> care leagă criptografic certificatele SMTP prin DNSSEC.</li>
 <li><strong>DNSSEC și CAA</strong>: verifică delegarea DS și restricțiile privind autoritățile de certificare (CAA).</li>
 </ul>
-<h2>Remediere rapidă și badge SVG pentru README</h2>
-<p>În tab-ul Surface primești exact înregistrările DNS lipsă, gata de copiat, plus un badge SVG live pe care îl poți integra în orice repository:</p>
+<h2>Badge SVG pentru README</h2>
+<p>Orice domeniu public are un badge live pe care îl poți pune într-un repository:</p>
 <pre><code>[![Security Posture](https://swift.micutu.com/api/badge/exemplu.ro.svg)](https://swift.micutu.com/?q=exemplu.ro)</code></pre>
 <p>Ghiduri conexe: <a href="/ro/osint-domeniu/">OSINT domeniu</a> · <a href="/ro/verificare-rpki-bgp/">Validare RPKI &amp; BGP</a> · <a href="/ro/easm-ci-cd-sarif/">EASM în CI/CD (SARIF)</a>.</p>`,
         faq: [

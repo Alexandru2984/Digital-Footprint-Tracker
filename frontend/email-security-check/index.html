@@ -12,6 +12,8 @@
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#0f172a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Digital Footprint Tracker">
 <meta property="og:locale" content="en_US">
@@ -23,7 +25,7 @@
 <meta name="twitter:title" content="Free Email Security Checker — SPF, DMARC, DKIM, MTA-STS, BIMI &amp; DANE TLSA">
 <meta name="twitter:description" content="Check any domain’s email authentication and transport hardening: SPF, DMARC enforcement, DKIM selectors, MTA-STS, DNSSEC, CAA, BIMI and SMTP DANE TLSA — plus an embeddable SVG posture badge.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=901edc3189aa" integrity="sha384-ztZSHfYtt+gcQntBhmrP7GKVF5J4ZCKcqCPg5EeU+zLl33r11rztrjx1hdUaM6r1" crossorigin="anonymous">
+<link rel="stylesheet" href="/content.css?v=ef4f58cf8f4d" integrity="sha384-docZC2xTisy4oMsZuuSZ9sNbda2qX0IQMhABKBo+rgXgjwUiDGebQYOd6rX3Srtz" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,7 +42,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-12-20"
+      "dateModified": "2026-12-29"
     },
     {
       "@type": "BreadcrumbList",
@@ -58,6 +60,22 @@
           "item": "https://swift.micutu.com/email-security-check/"
         }
       ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Email security & DMARC checker",
+      "url": "https://swift.micutu.com/email-security-check/",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Any (modern web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "description": "Whether anyone can send mail as your domain, and the records that stop it."
     },
     {
       "@type": "FAQPage",
@@ -106,12 +124,7 @@
 <header class="site-header"><div class="wrap">
 <a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
 <nav class="site-nav" aria-label="Guides">
-<a href="/email-lookup/">Email</a>
-<a href="/username-search/">Username</a>
-<a href="/domain-osint/">Domain</a>
-<a href="/ip-lookup/">IP</a>
-<a href="/phone-lookup/">Phone</a>
-<a href="/data-breach-check/">Breaches</a>
+<a href="/tools/">Tools</a>
 <a href="/sources/">Sources</a>
 <a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
@@ -123,14 +136,9 @@
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Email security &amp; DMARC checker</nav>
 <h1>Email security &amp; DMARC checker</h1>
 <p class="lead">Find out whether anyone can spoof email from your domain and whether inbound mail is protected in transit across SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI and DANE TLSA.</p>
-<form class="lookup-form" action="/" method="get">
-<label class="sr-only" for="guide-target-input">Target email, username, domain, IP or phone</label>
-<input id="guide-target-input" name="q" type="text" placeholder="example.com" autocapitalize="none" spellcheck="false" required>
-<button class="button" type="submit">Scan target →</button>
-</form>
-<div class="cta"><a class="button secondary" href="/?q=example.com">Open in scanner</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+<div id="tool-app"><noscript><p class="note">This tool runs in your browser and needs JavaScript.</p></noscript></div>
 <h2>What the email security check tests</h2>
-<p>A single missing or misconfigured DNS record lets attackers send convincing phishing emails that appear to come from your domain, or downgrade SMTP delivery to cleartext. Every domain scan passively verifies eight DNS-published controls over DNS-over-HTTPS:</p>
+<p>A single missing or misconfigured DNS record lets attackers send convincing phishing emails that appear to come from your domain, or downgrade SMTP delivery to cleartext. The checker above reads these records over DNS-over-HTTPS and shows the exact one to publish; a full scan also probes DKIM selectors:</p>
 <ul>
 <li><strong>SPF policy strength</strong>: distinguishes enforced hard-fail (<code>-all</code>) from weak soft-fail (<code>~all</code>), neutral (<code>?all</code>) or dangerous pass-all (<code>+all</code>) policies.</li>
 <li><strong>DMARC enforcement</strong>: checks <code>_dmarc.&lt;domain&gt;</code> (including organisational-domain fallback per RFC 7489) for <code>p=reject</code>, <code>p=quarantine</code> or monitoring-only <code>p=none</code>.</li>
@@ -140,8 +148,8 @@
 <li><strong>SMTP DANE TLSA</strong>: resolves <code>_25._tcp.&lt;mx&gt;</code> TLSA records to verify DNSSEC-pinned mail transport keys.</li>
 <li><strong>DNSSEC &amp; CAA</strong>: checks for DS delegation records and Certificate Authority Authorisation rules that restrict who can issue TLS certificates.</li>
 </ul>
-<h2>Actionable remediation snippets</h2>
-<p>When a control is missing or weak, the scanner’s Surface tab generates exact copy-paste DNS records ranked by severity — and lets teams triage, snooze or accept risk on individual findings.</p>
+<h2>Track it over time</h2>
+<p>In a full scan, the Surface tab adds the same records to the rest of your attack surface, and lets a team triage, snooze or accept the risk of each finding.</p>
 <h2>Embed a live Security Posture badge in your README</h2>
 <p>Any public domain gets a live passive-DNS posture badge cached over DNS-over-HTTPS with zero tracking:</p>
 <pre><code>[![Security Posture](https://swift.micutu.com/api/badge/example.com.svg)](https://swift.micutu.com/?q=example.com)</code></pre>
@@ -151,30 +159,49 @@
 <details><summary>Why does DMARC p=none still flag as spoofable?</summary><p>Because p=none only requests aggregate reports and instructs receiving mail servers to deliver spoofed mail normally. Move to p=quarantine and then p=reject once legitimate senders pass SPF/DKIM alignment.</p></details>
 <details><summary>How is the SVG posture badge scored?</summary><p>The badge grades public DNS controls from 0 to 100 (A+ through F) across SPF, DMARC, DNSSEC, CAA, MTA-STS, BIMI and DANE TLSA, cached for 24 hours without accessing any private scan data.</p></details>
 <details><summary>Can I monitor my domain for DNS security regressions?</summary><p>Yes. Verify ownership of your domain, enable scheduled monitoring or run our CI/CD SARIF gate to alert via signed webhooks, Slack, Discord or Telegram whenever posture changes.</p></details>
-<div class="cta"><a class="button" href="/?q=example.com">Open in scanner</a></div>
+<h2>Free tools</h2>
+<div class="cards">
+<div class="card"><h3><a href="/browser-fingerprint-test/">Browser fingerprint test</a></h3><p>What makes your browser recognisable without cookies.</p></div>
+<div class="card"><h3><a href="/photo-metadata-remover/">Photo metadata viewer and remover</a></h3><p>The place, time and camera hidden in a picture, and a copy without them.</p></div>
+<div class="card"><h3><a href="/email-header-analyzer/">Email header analyzer</a></h3><p>Where a message really came from, and what looks wrong.</p></div>
+<div class="card"><h3><a href="/leaked-password-check/">Leaked password check</a></h3><p>Whether a password is already on attackers’ lists, without revealing it.</p></div>
+</div>
+<div class="cta"><a class="button secondary" href="/?q=example.com">Open in scanner</a></div>
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
-<a href="/">Scanner</a>
+<div><h2>Free tools</h2>
+<a href="/email-security-check/">Domain email security</a>
+<a href="/browser-fingerprint-test/">Browser fingerprint</a>
+<a href="/photo-metadata-remover/">Photo metadata</a>
+<a href="/email-header-analyzer/">Email headers</a>
+<a href="/leaked-password-check/">Leaked password</a>
+</div>
+<div><h2>Look up</h2>
 <a href="/email-lookup/">Email</a>
 <a href="/username-search/">Username</a>
 <a href="/domain-osint/">Domain</a>
 <a href="/ip-lookup/">IP</a>
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+</div>
+<div><h2>About</h2>
+<a href="/">Scanner</a>
 <a href="/sources/">Sources</a>
 <a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
-<a href="/email-security-check/">Email Security</a>
-<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
-<a href="/easm-ci-gate/">EASM CI / SARIF</a>
 <a href="/osint-alternatives/">Alternatives</a>
 <a href="/privacy.html">Privacy</a>
 <a href="/terms.html">Terms</a>
 <a href="/acceptable-use.html">Acceptable use</a>
+</div>
 </nav>
 <p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
 </div></footer>
+<script src="/tools.js?v=9e79ed4e61f8" integrity="sha384-FloaZkXGk8i/10TN2oX7bhYAKpYX/35dHGu+t1lDAPbP0f0ZNLgYvA23ZHMDZ57Q" crossorigin="anonymous"></script>
+<script src="/tool-domain.js?v=2fc0380b7fc9" integrity="sha384-vhczDwrXaPwQxsdo59NaemUXxb0kqov1xixj2xZEcR29su14/FQnI0TqLHd4/zIS" crossorigin="anonymous"></script>
 </body>
 </html>

@@ -119,44 +119,25 @@ struct AuthController: RouteCollection {
 
     /// Generate + persist a fresh verification token and email the link.
     private func sendVerificationEmail(for user: User, req: Request) async {
-        // 32 random bytes as hex (URL-safe, no encoding pitfalls). Only the hash
-        // is stored; the raw token lives only in the email link.
-        let rawToken = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
-        user.emailVerificationToken = sha256Hex(rawToken)
+        let token = AccountMail.makeToken()
+        user.emailVerificationToken = token.hash
         user.emailVerificationExpires = Date().addingTimeInterval(24 * 3600)
         try? await user.save(on: req.db)
+        await AccountMail.queue(
+            title: "Verify your email",
+            body: """
+            Hi \(user.username),
 
-        let base = Environment.get("ALLOWED_ORIGIN") ?? "https://swift.micutu.com"
-        let link = "\(base)/api/auth/verify-email?token=\(rawToken)"
-        let body = """
-        Hi \(user.username),
+            Confirm your email address for the OSINT Footprint Tracker by opening:
 
-        Confirm your email address for the OSINT Footprint Tracker by opening:
+            \(AccountMail.origin)/api/auth/verify-email?token=\(token.raw)
 
-        \(link)
-
-        This link expires in 24 hours. If you didn't create an account, ignore this email.
-        """
-        guard let userID = user.id else {
-            req.logger.error("Email verification could not be queued for a user without an ID.")
-            return
-        }
-        do {
-            _ = try await NotificationOutbox.enqueue(
-                userID: userID,
-                title: "Verify your email",
-                message: body,
-                scanID: nil,
-                idempotencyKey: "email-verification:\(sha256Hex(rawToken))",
-                channels: [.email],
-                app: req.application
-            )
-        } catch {
-            // Registration remains recoverable through resend-verification, but
-            // unlike the old fire-and-forget SMTP call the durable enqueue gap
-            // is now explicit in operations logs.
-            req.logger.error("Email verification could not be queued.")
-        }
+            This link expires in 24 hours. If you didn't create an account, ignore this email.
+            """,
+            key: "email-verification:\(token.hash)",
+            to: user,
+            app: req.application
+        )
     }
 
     /// GET /auth/verify-email?token=… — clicked from the email, so it returns a
@@ -412,6 +393,7 @@ struct AuthController: RouteCollection {
         )
         try await SessionSecurity.establishAuthenticated(userID: userID, on: req)
         await AuditLogger.log(req: req, action: "password_changed", target: user.username)
+        await AccountMail.notify(.passwordChanged, user: user, req: req)
         return try user.toPublic()
     }
 

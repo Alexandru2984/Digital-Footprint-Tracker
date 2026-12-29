@@ -12,6 +12,10 @@ async function auditable(page) {
 const pages = [
     { path: '/', heading: /OSINT.*FOOTPRINT TRACKER/i, authenticated: false },
     { path: '/login.html', heading: /OSINT.*TRACKER/i, authenticated: false },
+    { path: '/reset-password.html', heading: /OSINT.*TRACKER/i, authenticated: false },
+    { path: `/reset-password.html#token=${'a'.repeat(64)}`, heading: /OSINT.*TRACKER/i, authenticated: false },
+    { path: '/tools/', heading: /Privacy and security tools/i, authenticated: false },
+    { path: '/ro/instrumente/', heading: /Instrumente de confidențialitate/i, authenticated: false },
     { path: '/register.html', heading: /OSINT.*TRACKER/i, authenticated: false },
     { path: '/admin.html', heading: /ADMIN.*DASHBOARD/i, authenticated: true, admin: true },
     { path: '/email-lookup/', heading: /Email OSINT lookup/i, authenticated: false },

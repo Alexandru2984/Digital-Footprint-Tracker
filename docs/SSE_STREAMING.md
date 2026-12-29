@@ -39,6 +39,13 @@ The migration fails safely after a 5-second lock wait or 60-second statement
 budget. Investigate long transactions and retry the deployment gate; do not
 raise these limits blindly on a busy production database.
 
+## Connection limits
+
+A process serves 30 streams at once and at most 6 per client address (IPv6 is
+counted per /64). Over either limit the client gets an error and falls back to
+polling. A slot is a lease: it is returned when the stream ends, and also when
+the response body never runs, as with a `HEAD` request.
+
 ## Rollback
 
 Application rollback is additive: switch back to the previous binary but keep

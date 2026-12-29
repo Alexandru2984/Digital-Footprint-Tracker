@@ -120,6 +120,7 @@ struct TwoFactorController: RouteCollection {
         // do not remain valid after this high-impact operation.
         try await SessionSecurity.establishAuthenticated(userID: userID, on: req)
         await AuditLogger.log(req: req, action: "2fa_disabled", target: user.username)
+        await AccountMail.notify(.twoFactorDisabled, user: user, req: req)
         return try user.toPublic()
     }
 
@@ -174,6 +175,7 @@ struct TwoFactorController: RouteCollection {
             try await lockedUser.save(on: transaction)
         }
         await AuditLogger.log(req: req, action: "2fa_recovery_regenerated", target: user.username)
+        await AccountMail.notify(.recoveryCodesReplaced, user: user, req: req)
         return EnableResponse(recoveryCodes: codes)
     }
 

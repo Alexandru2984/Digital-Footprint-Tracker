@@ -269,7 +269,6 @@ final class Phase2FeaturesTests: XCTestCase {
         var badOriginChallenge = ""
         try await app.test(.POST, "/auth/passkeys/login/options", beforeRequest: { req async throws in
             req.headers.replaceOrAdd(name: "Origin", value: Self.testOrigin)
-            try req.content.encode(WebAuthnController.LoginOptionsRequest(username: nil))
         }, afterResponse: { res async throws in
             XCTAssertEqual(res.status, .ok)
             if let raw = res.headers.first(name: "set-cookie"),
@@ -278,6 +277,7 @@ final class Phase2FeaturesTests: XCTestCase {
             }
             let opts = try res.content.decode(WebAuthnController.AssertionOptionsResponse.self)
             XCTAssertTrue(opts.allowCredentials.isEmpty, "Usernameless login should allow discoverable resident keys")
+            XCTAssertEqual(opts.userVerification, "required")
             badOriginChallenge = opts.challenge
         })
         XCTAssertFalse(anonSessionCookie.isEmpty)
@@ -298,16 +298,32 @@ final class Phase2FeaturesTests: XCTestCase {
             XCTAssertEqual(res.status, .unauthorized)
         })
 
+        // The failed attempt used the challenge up: a correct answer to it is late.
+        let lateAssertion = try makeAssertionPayload(
+            privateKey: key,
+            credentialIDB64: att.credentialIDB64,
+            challengeB64: badOriginChallenge,
+            signCount: 2
+        )
+        try await app.test(.POST, "/auth/passkeys/login/verify", beforeRequest: { req async throws in
+            req.headers.replaceOrAdd(name: .cookie, value: anonSessionCookie)
+            req.headers.replaceOrAdd(name: "Origin", value: Self.testOrigin)
+            try req.content.encode(lateAssertion)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .unauthorized)
+            XCTAssertTrue(res.body.string.contains("challenge expired"), res.body.string)
+        })
+
         // Valid passwordless login rotates session and authenticates the user.
         var loginChallenge = ""
         try await app.test(.POST, "/auth/passkeys/login/options", beforeRequest: { req async throws in
             req.headers.replaceOrAdd(name: .cookie, value: anonSessionCookie)
             req.headers.replaceOrAdd(name: "Origin", value: Self.testOrigin)
-            try req.content.encode(WebAuthnController.LoginOptionsRequest(username: "passkeyhero"))
+            try req.content.encode(["username": "passkeyhero"], as: .json)
         }, afterResponse: { res async throws in
             XCTAssertEqual(res.status, .ok)
             let opts = try res.content.decode(WebAuthnController.AssertionOptionsResponse.self)
-            XCTAssertEqual(opts.allowCredentials.count, 1)
+            XCTAssertTrue(opts.allowCredentials.isEmpty, "a username must not reveal whose passkeys exist")
             loginChallenge = opts.challenge
         })
 

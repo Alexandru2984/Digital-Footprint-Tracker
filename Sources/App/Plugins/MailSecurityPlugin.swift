@@ -31,14 +31,43 @@ enum EmailAuth {
         var metadata: [String: String] = [:]
     }
 
+    enum SPFAll: String { case hardFail, softFail, neutral, passAll, none }
+
+    /// What an SPF record says about senders it does not list. Read from the
+    /// `all` term itself: `include:mall-all.example` is not one.
+    static func spfAll(_ record: String) -> SPFAll {
+        for term in record.lowercased().split(separator: " ") {
+            switch term {
+            case "-all": return .hardFail
+            case "~all": return .softFail
+            case "?all": return .neutral
+            case "+all", "all": return .passAll
+            default: continue
+            }
+        }
+        return .none
+    }
+
+    /// The domain whose SPF record takes over, when this one names no `all`
+    /// (RFC 7208 §6.1), as gmail.com's does.
+    static func spfRedirect(_ record: String?) -> String? {
+        guard let record, spfAll(record) == .none else { return nil }
+        for term in record.lowercased().split(separator: " ") where term.hasPrefix("redirect=") {
+            return DomainPostureBadge.normalizeDomain(String(term.dropFirst("redirect=".count)), allowingUnderscores: true)
+        }
+        return nil
+    }
+
     /// SPF `all` qualifier strength.
     static func spfPolicy(_ record: String?) -> (verdict: String, spoofable: Bool)? {
-        guard let r = record?.lowercased() else { return nil }
-        if r.contains("-all") { return ("hard fail (-all) — enforced", false) }
-        if r.contains("~all") { return ("soft fail (~all) — weak, spoofed mail may still deliver", true) }
-        if r.contains("?all") { return ("neutral (?all) — effectively no protection", true) }
-        if r.contains("+all") { return ("pass-all (+all) — anyone may send as this domain", true) }
-        return ("no explicit `all` — implicit neutral", true)
+        guard let record else { return nil }
+        switch spfAll(record) {
+        case .hardFail: return ("hard fail (-all) — enforced", false)
+        case .softFail: return ("soft fail (~all) — weak, spoofed mail may still deliver", true)
+        case .neutral: return ("neutral (?all) — effectively no protection", true)
+        case .passAll: return ("pass-all (+all) — anyone may send as this domain", true)
+        case .none: return ("no explicit `all` — implicit neutral", true)
+        }
     }
 
     /// DMARC policy (`p=`).
@@ -163,7 +192,8 @@ struct MailSecurityPlugin: FootprintPlugin {
     let cacheTTL: TimeInterval = 21_600 // 6 h
     /// v2: a mail provider's domain is not graded for one of its users.
     /// v3: a subdomain without its own DMARC record inherits its parent's.
-    let cacheVersion = 3
+    /// v4: SPF `redirect=` is followed to the record that holds the policy.
+    let cacheVersion = 4
 
     func scan(input: String, on app: Application) async throws -> [PluginResult] {
         // Domain targets only. Strip an email local-part so scanning
@@ -205,6 +235,10 @@ struct MailSecurityPlugin: FootprintPlugin {
 
         // SPF: a v=spf1 TXT at the apex. DMARC: a v=DMARC1 TXT at _dmarc.<domain>.
         signals.spf = await spf.first { $0.lowercased().hasPrefix("v=spf1") }
+        if let target = EmailAuth.spfRedirect(signals.spf) {
+            let records = await DoHResolver.resolve(target, type: "TXT", on: app)
+            signals.spf = records.first { $0.lowercased().hasPrefix("v=spf1") } ?? signals.spf
+        }
         signals.dmarc = await dmarc.first { $0.lowercased().hasPrefix("v=dmarc1") }
         if signals.dmarc == nil {
             for parent in EmailAuth.dmarcParents(of: domain).prefix(3) {

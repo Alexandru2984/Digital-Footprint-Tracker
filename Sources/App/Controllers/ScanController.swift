@@ -69,11 +69,6 @@ struct ScanResponse: Content {
     }
 }
 
-/// Process-wide counter of active SSE connections. Prevents a burst of open streams
-/// from exhausting the PostgreSQL connection pool (default max: 100 connections).
-private let activeSSEConnections = NIOLockedValueBox<Int>(0)
-private let maxSSEConnections = 30
-
 private struct SSEProgressPayload: Encodable {
     let done: Int
     let total: Int
@@ -263,17 +258,22 @@ struct ScanController: RouteCollection {
         let effectiveSkipReason = TargetOwnership.skipReason(for: plan.skipped)
             ?? (tierWithheld.isEmpty ? nil : "unverified_account")
 
-        // Check whether a fresh completed scan already exists for the caller.
+        // Check whether the caller already has a fresh completed scan. Only an
+        // account has scans of its own: for a signed-out caller a match would be
+        // somebody else's, and naming it here would tell anyone who asks that a
+        // target was scanned recently, and when.
         let staleThreshold = Date().addingTimeInterval(-7 * 24 * 3600)
-        var reuseQuery = Scan.query(on: req.db)
-            .filterInput(input)
-            .filter(\.$statusRaw == ScanStatus.completed.rawValue)
+        let existing: Scan?
         if let userID {
-            reuseQuery = reuseQuery.filter(\.$user.$id == userID)
+            existing = try await Scan.query(on: req.db)
+                .filterInput(input)
+                .filter(\.$statusRaw == ScanStatus.completed.rawValue)
+                .filter(\.$user.$id == userID)
+                .sort(\.$createdAt, .descending)
+                .first()
         } else {
-            reuseQuery = reuseQuery.filter(\.$user.$id == nil)
+            existing = nil
         }
-        let existing = try await reuseQuery.sort(\.$createdAt, .descending).first()
         let freshCached: Scan?
         if let existing,
            let createdAt = existing.createdAt,
@@ -518,10 +518,8 @@ struct ScanController: RouteCollection {
             throw Abort(.badRequest, reason: "SSE cursor is outside this scan's retained history.")
         }
 
-        // Enforce a global cap on concurrent SSE connections to protect the DB pool.
-        let current = activeSSEConnections.withLockedValue { $0 += 1; return $0 }
-        guard current <= maxSSEConnections else {
-            activeSSEConnections.withLockedValue { $0 -= 1 }
+        let client = req.authenticatedUserID?.uuidString ?? req.rateLimitAddress
+        guard let lease = StreamSlots.results.acquire(for: client) else {
             throw Abort(.serviceUnavailable, reason: "Too many active streams; please retry shortly.")
         }
 
@@ -536,7 +534,7 @@ struct ScanController: RouteCollection {
         let application = req.application
 
         let body = Response.Body(managedAsyncStream: { writer in
-            defer { activeSSEConnections.withLockedValue { $0 -= 1 } }
+            defer { lease.end() }
             var cursor = initialCursor
             var lastProgress: (done: Int, total: Int, lastPlugin: String)?
             var heartbeatTick = 0

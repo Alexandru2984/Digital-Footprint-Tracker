@@ -2,20 +2,28 @@ import Vapor
 import Fluent
 import SQLKit
 
-/// Deletes scans (and their results via cascade) older than 30 days.
-/// Runs once per day in a detached background task for the lifetime of the app.
+/// Applies the retention policy: scans (and their results via cascade), audit
+/// entries, cached plugin answers and sessions past their time are deleted.
+///
+/// Runs shortly after boot and then once a day. The first run cannot wait a full
+/// day: a process that is redeployed daily would never reach it, and the promised
+/// retention would silently not happen.
 struct ScanCleanupLifecycle: LifecycleHandler {
+    private let initialDelay: Duration
     private let interval: Duration
 
-    init(interval: Duration = .seconds(86400)) {
+    init(initialDelay: Duration = .seconds(300), interval: Duration = .seconds(86400)) {
+        self.initialDelay = initialDelay
         self.interval = interval
     }
 
     func didBoot(_ app: Application) throws {
         let cleanupInterval = interval
+        var delay = initialDelay
         Task.detached(priority: .background) {
             while !Task.isCancelled {
-                try? await Task.sleep(for: cleanupInterval)
+                try? await Task.sleep(for: delay)
+                delay = cleanupInterval
                 guard !Task.isCancelled else { break }
                 guard let db = app.databases.database(
                     nil, logger: app.logger, on: app.eventLoopGroup.any()
@@ -103,12 +111,13 @@ struct ScanCleanupLifecycle: LifecycleHandler {
                 }
 
                 // Session rows — the .fluent driver never expires them
-                // server-side. Prune anything older than 30 days so the
-                // _fluent_sessions table doesn't grow without bound. The
+                // server-side. No session is valid past the absolute lifetime,
+                // so a row older than that (and a day's margin) is only a
+                // stored identifier waiting to leak. The
                 // startup migration is fail-closed on PostgreSQL, so a missing
                 // created_at column cannot silently accumulate rows forever.
                 if let sql = db as? SQLDatabase {
-                    let sessionCutoff = now.addingTimeInterval(-30 * 86400)
+                    let sessionCutoff = now.addingTimeInterval(-SessionSecurity.absoluteTTL - 86400)
                     do {
                         try await sql.raw("DELETE FROM _fluent_sessions WHERE created_at < \(bind: sessionCutoff)").run()
                     } catch {

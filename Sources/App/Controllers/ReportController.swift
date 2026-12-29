@@ -88,7 +88,7 @@ struct ReportController: RouteCollection {
 
         let safeName = input
             .replacingOccurrences(of: "@", with: "_at_")
-            .filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+            .filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
         var headers = HTTPHeaders()
         headers.add(name: .contentType, value: "application/pdf")
         headers.add(name: .contentDisposition, value: "attachment; filename=\"report-\(safeName).pdf\"")

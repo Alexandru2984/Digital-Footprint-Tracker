@@ -1,0 +1,7 @@
+# Named, dated exceptions for the OSV gate in CI. Each one must say why the
+# advisory cannot be reached here, and it stops applying on its own date.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-02-28
+reason = "Pillow ImageMath divide/modulo crash; no fixed release exists yet. Nothing here uses ImageMath: AvatarMatch only opens, converts and resizes PNG/JPEG/GIF/WEBP (never TIFF), in a bounded child process, and fpdf2 does not call it."

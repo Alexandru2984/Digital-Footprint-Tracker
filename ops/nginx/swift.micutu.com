@@ -1,6 +1,15 @@
+# One client, one bucket. An IPv6 subscriber is handed a whole /64, so keying on
+# the full address would give each of them 2^64 separate budgets. The binary
+# form is 4 bytes for IPv4 and 16 for IPv6; the first 8 bytes are the /64.
+# `RateLimitKey` in the application applies the same rule.
+map $binary_remote_addr $swift_client_bucket {
+    default                        $binary_remote_addr;
+    "~(?s)^(?<swift_net>.{8}).{8}$" $swift_net;
+}
+
 # Rate-limit zones: burst allows momentary spikes, excess requests get 429
-limit_req_zone $binary_remote_addr zone=scan_limit:10m rate=10r/s;
-limit_req_zone $binary_remote_addr zone=api_limit:10m  rate=30r/s;
+limit_req_zone $swift_client_bucket zone=scan_limit:10m rate=10r/s;
+limit_req_zone $swift_client_bucket zone=api_limit:10m  rate=30r/s;
 
 server {
     include snippets/block-dotfiles.conf;

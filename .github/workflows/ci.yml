@@ -40,9 +40,11 @@ jobs:
         run: |
           npm test
           npm run build:css
-          # The stylesheet must rebuild byte-for-byte, and the integrity
-          # attributes it feeds must already match what a rebuild derives.
-          git diff --exit-code -- tailwind.css '*.html' sitemap.xml
+          # A rebuild must change nothing: the stylesheet, the integrity
+          # attributes, the versioned URLs in app.js, the generated pages. A
+          # page that was generated but never committed shows up here too.
+          git diff --exit-code -- .
+          test -z "$(git status --porcelain -- .)"
 
       - name: Audit frontend dependencies
         # Wraps `npm audit --audit-level=high`, which cannot waive a single
@@ -98,6 +100,17 @@ jobs:
     timeout-minutes: 30
     container:
       image: ${{ needs.toolchain.outputs.image }}
+    services:
+      postgres:
+        # Same image as DEFAULT_IMAGE in scripts/restore-drill.sh.
+        image: postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+        env:
+          POSTGRES_DB: swift_test
+          POSTGRES_USER: swift_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U swift_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
 
     steps:
       - name: Check out repository
@@ -115,6 +128,13 @@ jobs:
 
       - name: Build & Test
         run: swift test
+
+      # Production runs on PostgreSQL and the suite above on SQLite. This runs
+      # every migration, and the account and session queries, on the real engine.
+      - name: Test against PostgreSQL
+        env:
+          TEST_POSTGRES_URL: postgres://swift_test@postgres:5432/swift_test?sslmode=disable
+        run: swift test --skip-build --filter 'SecurityHardeningTests|PasswordResetTests|DomainPostureReportTests'
 
   lint:
     name: SwiftLint

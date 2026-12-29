@@ -10,13 +10,13 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="color-scheme" content="dark light">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/favicon.svg">
-    <link rel="stylesheet" href="/tailwind.css?v=db9138739773" integrity="sha384-ie9NQFcYo9dSGN+ZQZ/EljaV/aSkxmVd0bZbg3zndP6sT8nrjiFFxL85JWgN5iS1" crossorigin="anonymous">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="stylesheet" href="/tailwind.css?v=75fa9cf02b82" integrity="sha384-KBc4/HSyfYkSsr4akoqNdpWhKagG4d7w9lG5u3u+wjPY+WcJWZMxVLtjrsWqHEJn" crossorigin="anonymous">
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
     </style>
 </head>
-<body class="font-mono min-h-screen flex items-center justify-center relative overflow-x-hidden py-6 sm:py-10">
+<body class="font-sans min-h-screen flex items-center justify-center relative overflow-x-hidden py-6 sm:py-10">
     <a class="skip-link" href="#main-content">Skip to main content</a>
     <!-- Grid Background -->
     <div class="absolute inset-0 pointer-events-none opacity-10" style="background-image: linear-gradient(#334155 1px, transparent 1px), linear-gradient(90deg, #334155 1px, transparent 1px); background-size: 30px 30px;"></div>
@@ -89,6 +89,9 @@
             </form>
 
             <p class="text-center text-xs text-slate-500 mt-4">
+                <a href="/reset-password.html" class="text-brand-400 hover:text-brand-300 underline transition-colors">Forgot your password?</a>
+            </p>
+            <p class="text-center text-xs text-slate-500 mt-2">
                 No account? <a href="/register.html" class="text-brand-400 hover:text-brand-300 underline transition-colors">Register here</a>
             </p>
             <p class="text-center text-xs text-slate-600 mt-2">
@@ -204,12 +207,11 @@
             btn.disabled = true;
             errEl.classList.add('hidden');
             try {
-                const usernameVal = (document.getElementById('username').value || '').trim();
                 const optRes = await fetch('/api/auth/passkeys/login/options', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     credentials: 'include',
-                    body: JSON.stringify(usernameVal ? { username: usernameVal } : {})
+                    body: '{}'
                 });
                 const opts = await optRes.json().catch(() => ({}));
                 if (!optRes.ok) {

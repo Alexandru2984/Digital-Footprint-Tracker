@@ -147,6 +147,14 @@ final class User: Model {
     @OptionalField(key: "email_verification_expires")
     var emailVerificationExpires: Date?
 
+    // ── Password reset ────────────────────────────────────────────────────
+    /// SHA-256 hash of the emailed token, while a reset is pending.
+    @OptionalField(key: "password_reset_token")
+    var passwordResetToken: String?
+
+    @OptionalField(key: "password_reset_expires")
+    var passwordResetExpires: Date?
+
     @Timestamp(key: "created_at", on: .create)
     var createdAt: Date?
 

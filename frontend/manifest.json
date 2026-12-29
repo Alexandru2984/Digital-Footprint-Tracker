@@ -3,13 +3,58 @@
   "short_name": "Footprint",
   "description": "Privacy-first OSINT & EASM scanner: find accounts, breaches, email security, RPKI and attack surface across 69 sources.",
   "lang": "en",
-  "categories": ["security", "utilities"],
+  "categories": [
+    "security",
+    "utilities"
+  ],
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#0f172a",
   "background_color": "#0f172a",
   "icons": [
-    { "src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" }
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/",
+  "shortcuts": [
+    {
+      "name": "Check a domain",
+      "url": "/email-security-check/"
+    },
+    {
+      "name": "Remove photo metadata",
+      "url": "/photo-metadata-remover/"
+    },
+    {
+      "name": "Browser fingerprint",
+      "url": "/browser-fingerprint-test/"
+    },
+    {
+      "name": "Check a password",
+      "url": "/leaked-password-check/"
+    }
   ]
 }

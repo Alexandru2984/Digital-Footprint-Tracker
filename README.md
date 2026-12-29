@@ -26,6 +26,7 @@ Markdown, HTML, and PDF.
 [all 69 OSINT sources](https://swift.micutu.com/sources/) ·
 [comparing OSINT tools](https://swift.micutu.com/osint-alternatives/) ·
 [how attribution scoring works](https://swift.micutu.com/how-it-works/) ·
+[free privacy tools](https://swift.micutu.com/tools/) ·
 [în română](https://swift.micutu.com/ro/)
 
 ---
@@ -38,6 +39,11 @@ Markdown, HTML, and PDF.
 - **Email & network posture hardening** — passive checks for SPF, DMARC, DKIM,
   MTA-STS, DNSSEC, CAA, **BIMI**, **SMTP DANE TLSA**, **Cloud/Edge/SSO stack**,
   and **BGP/RPKI ROA validation** via RIPEstat.
+- **Five free tools, no account** (`/tools/`, English and Romanian) — a domain
+  email-security checker that shows the exact DNS record to publish and compares
+  two domains, a browser fingerprint test, a photo metadata viewer and remover,
+  an email header analyzer, and a leaked-password check that sends only five
+  digits of a hash. Photos, headers and fingerprints never leave the browser.
 - **Embeddable SVG Security Posture Badges** — drop a live passive-DNS grade
   badge (`A+`–`F`) into any `README.md` via
   `GET /api/badge/<domain>.svg` (24 h `PluginCache`, strict CSP/sandbox, zero
@@ -196,7 +202,14 @@ PostgreSQL
 - **My Scans** — authenticated users see their own scan history
 - **Admin panel** (`/admin.html`) — full scan history + per-user stats
 - BCrypt password hashing (cost factor 12)
-- Auth rate limiting on `/auth/login` and `/auth/register`
+- **Password reset by email** — single-use link (hash stored, one hour), same
+  answer and timing whether or not the address has an account; signs out every
+  session and leaves two-factor authentication on. If the address had never been
+  confirmed, passkeys, API keys and alert channels set up earlier are removed
+- Email notice to the verified address when the password, two-factor
+  authentication or passkeys change
+- Passkey sign-in requires user verification (PIN or biometrics)
+- Auth rate limiting per address: IPv6 clients are counted per /64
 - CSRF middleware on state-changing requests
 
 ### API Keys
@@ -237,7 +250,7 @@ PostgreSQL
 - **Durable Server-Sent Events** — each result has a persistent, per-scan monotonic ID
 - Native `Last-Event-ID` resume, duplicate-safe rendering and bounded 100-row replay pages
 - Proxy-safe reconnect boundaries plus automatic fallback to 3-second polling if SSE stays unavailable
-- SSE connection limit (30 concurrent per process) via a locked counter
+- SSE connection limits: 30 concurrent per process, 6 per client address
 
 ### Frontend
 - **Stats dashboard** — total scans, last 24 h / 7 d activity, top sources bar chart
@@ -246,7 +259,7 @@ PostgreSQL
   CT and Wayback chronology with confidence, source provenance, recurrence,
   conflict indicators, category filtering and bounded expansion
 - **Filters & sorting** — by type (social_media, breach_data, dns_record, …), confidence, source A–Z
-- **Exports** — CSV, JSON, PDF
+- **Exports** — one menu: executive report, PDF, JSON, CSV, GraphML, STIX 2.1, SARIF 2.1, background jobs
 - **Dark / light mode**, keyboard shortcuts, skip navigation, reduced-motion
   support and mobile-responsive layouts validated at four viewport widths
 - Share link, force-rescan (bypass cache), input-type auto-detection (EMAIL / USERNAME / DOMAIN / PHONE)
@@ -296,6 +309,8 @@ page (cookie auth is persisted across reloads).
   breach recurrence and conflicting-date summary
 - `GET  /api/scans/:id/exposure-diff` — owner-scoped attack-surface delta
 - `GET  /api/stats` — aggregate stats
+- `GET  /api/posture/:domain` — public email and DNS posture of a domain, with the records that would improve it
+- `POST /api/tools/password-range` — k-anonymous leaked-password lookup (`{ "prefix": "5 hex digits" }`)
 
 ### Auth
 - `POST /api/auth/register`
@@ -303,6 +318,8 @@ page (cookie auth is persisted across reloads).
 - `POST /api/auth/logout`
 - `POST /api/auth/reauth` — refresh recent authentication for sensitive actions
 - `POST /api/auth/2fa/disable` — requires both the current password and a fresh TOTP/recovery code
+- `POST /api/auth/password/forgot` — email a password reset link
+- `POST /api/auth/password/reset` — set a new password with that link's token
 - `GET  /api/auth/me`
 
 ### User
@@ -456,15 +473,12 @@ swift test --enable-test-discovery
 
 ```
 Sources/App/
-├── Controllers/        — 16 controllers (Auth, Scan, Stats, Admin, APIKey,
-│                         BulkScan, Correlation, Diff, Export, Health,
-│                         Notification, Report, ScheduledScan, Share,
-│                         Tag, User)
+├── Controllers/        — one per API area (auth, scans, exports, sharing, tools…)
 ├── Middleware/         — APIKeyMiddleware, CSRFMiddleware
-├── Migrations/         — 18 migrations
+├── Migrations/         — schema changes, ordered in AppMigrations.swift
 ├── Models/             — User, Scan, Result, Tag, ScanTag, ScheduledScan,
 │                         ScanNotification, APIKey, SharedReport, AuditLog
-├── Plugins/            — 25 OSINT plugins + sherlock_data.json (481 sites)
+├── Plugins/            — 69 OSINT plugins + sherlock_data.json (481 sites)
 ├── Services/           — AuditLogger, AuthRateLimiter, EmailService,
 │                         NotificationDispatcher, RiskScorer, TokenEncryption,
 │                         ScanCleanupLifecycle, ScanProgressTracker,
@@ -474,13 +488,16 @@ Sources/App/
 frontend/
 ├── index.html              — single-page app
 ├── admin.html / admin.js   — admin dashboard
-├── login.html / register.html
+├── login.html / register.html / reset-password.html
+├── build-pages.mjs         — generates the guide and tool pages (guides-*.mjs)
+├── tools.js, tool-*.js     — the free tools
 ├── openapi.yaml            — full API spec
 ├── tailwind.css            — compiled Tailwind (SRI hash in HTML)
 └── d3.min.js               — D3.js v7 (local, no CDN)
 scripts/
 └── generate_report.py      — server-side PDF report generator
-Tests/AppTests/AppTests.swift  — 27 XCTests
+Tests/AppTests/               — XCTest suites
+frontend/tests/browser/       — Playwright suites (behaviour, WCAG, CSP)
 ```
 
 ---

@@ -16,7 +16,7 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="color-scheme" content="dark light">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/tailwind.css?v=db9138739773" integrity="sha384-ie9NQFcYo9dSGN+ZQZ/EljaV/aSkxmVd0bZbg3zndP6sT8nrjiFFxL85JWgN5iS1" crossorigin="anonymous">
+    <link rel="stylesheet" href="/tailwind.css?v=75fa9cf02b82" integrity="sha384-KBc4/HSyfYkSsr4akoqNdpWhKagG4d7w9lG5u3u+wjPY+WcJWZMxVLtjrsWqHEJn" crossorigin="anonymous">
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
         .prose h2 { margin-top: 2rem; margin-bottom: 0.75rem; font-size: 1.125rem; font-weight: 700; color: #fff; }
@@ -36,7 +36,7 @@
         <nav class="mb-8 text-sm"><a href="/" class="text-brand-500 hover:underline">&larr; Back to the scanner</a></nav>
 
         <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">Privacy Notice</h1>
-        <p class="text-slate-400 text-sm mb-8">Last updated: 2 November 2026</p>
+        <p class="text-slate-400 text-sm mb-8">Last updated: 29 December 2026</p>
 
         <div class="prose text-sm">
             <p>This notice explains what personal data this service handles and why. It
@@ -71,12 +71,21 @@
                     Settings → Verified targets, stored encrypted, with how control was proven. A code sent to a
                     claimed address is stored only as a salted hash and expires after 15 minutes; the email
                     carrying it does not name your account.</li>
+                <li><strong class="text-white">Password resets and security notices:</strong> a reset link is stored
+                    only as a hash and expires after one hour. We email your verified address when your password,
+                    two-factor authentication or passkeys change.</li>
                 <li><strong class="text-white">Technical logs:</strong> an audit trail of security-relevant actions.
                     IP addresses are truncated to a network prefix (/24 for IPv4, /48 for
                     IPv6) before being recorded, and the truncated value is stored
                     encrypted. Application logs record a coarse target kind such as
                     &ldquo;email&rdquo; or &ldquo;non_email&rdquo;, never the target itself.</li>
             </ul>
+            <p><strong class="text-white">Free tools.</strong> The photo metadata, email header and browser
+            fingerprint tools work entirely in your browser: the photo, the headers and the fingerprint are
+            never sent to us. The password check hashes the password in your browser and sends only the first
+            five digits of that hash, which many other passwords share; we pass them on to Have I Been
+            Pwned's Pwned Passwords without your address and keep nothing. The domain check reads public DNS
+            records and keeps the answer for a day.</p>
             <p>Scanning is available without an account. Anonymous scans are not linked to an
             identity, and are deleted automatically after 30 days.</p>
 
