@@ -40,10 +40,12 @@ fi
 
 # Rate limits count a client's network, not one of the 2^64 addresses an IPv6
 # subscriber can send from.
+# shellcheck disable=SC2016  # nginx variables, not shell ones
 if grep -E '^limit_req_zone' "$CLEARNET" | grep -vqF 'limit_req_zone $swift_client_bucket '; then
     echo "rate-limit zones must be keyed on the client bucket" >&2
     exit 1
 fi
+# shellcheck disable=SC2016
 grep -qF '"~(?s)^(?<swift_net>.{8}).{8}$" $swift_net;' "$CLEARNET"
 
 for source in "$REALIP" "$GENERATOR"; do
