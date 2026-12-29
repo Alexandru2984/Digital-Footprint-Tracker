@@ -38,6 +38,14 @@ if grep -qF 'include snippets/cloudflare-realip.conf;' "$CLEARNET"; then
     exit 1
 fi
 
+# Rate limits count a client's network, not one of the 2^64 addresses an IPv6
+# subscriber can send from.
+if grep -E '^limit_req_zone' "$CLEARNET" | grep -vqF 'limit_req_zone $swift_client_bucket '; then
+    echo "rate-limit zones must be keyed on the client bucket" >&2
+    exit 1
+fi
+grep -qF '"~(?s)^(?<swift_net>.{8}).{8}$" $swift_net;' "$CLEARNET"
+
 for source in "$REALIP" "$GENERATOR"; do
     grep -qF 'set_real_ip_from 127.0.0.1;' "$source"
     grep -qF 'set_real_ip_from ::1;' "$source"

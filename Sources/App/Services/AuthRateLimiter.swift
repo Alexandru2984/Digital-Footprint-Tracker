@@ -1,57 +1,24 @@
 import Vapor
-import NIOConcurrencyHelpers
 
-/// Strict per-IP rate limiter for authentication endpoints.
-/// Allows up to `maxAttempts` requests per `windowSeconds` per IP.
+/// Strict per-network rate limiter for authentication endpoints.
 /// On violation returns 429 with a Retry-After header.
 final class AuthRateLimiter: AsyncMiddleware {
-    private struct Entry {
-        var count: Int
-        var windowStart: Date
-    }
-
     private let maxAttempts: Int
-    private let windowSeconds: TimeInterval
-    private let maxTrackedKeys: Int
-    private let lock = NIOLock()
-    private var entries: [String: Entry] = [:]
+    private let attempts: WindowCounter
 
     /// - Parameters:
     ///   - maxAttempts: Maximum number of requests per window (default: 10).
-    ///   - windowSeconds: Rolling window length in seconds (default: 300 = 5 min).
+    ///   - windowSeconds: Window length in seconds (default: 300 = 5 min).
     init(maxAttempts: Int = 10, windowSeconds: TimeInterval = 300,
          maxTrackedKeys: Int = 10_000) {
-        precondition(maxTrackedKeys > 0)
         self.maxAttempts = maxAttempts
-        self.windowSeconds = windowSeconds
-        self.maxTrackedKeys = maxTrackedKeys
+        self.attempts = WindowCounter(window: windowSeconds, maxTrackedKeys: maxTrackedKeys)
     }
 
     func respond(to request: Request, chainingTo next: AsyncResponder) async throws -> Response {
-        let ip = request.clientIP
-
-        let now = Date()
-        let allowed: Bool = lock.withLock {
-            if entries[ip] == nil, entries.count >= maxTrackedKeys {
-                entries = entries.filter {
-                    now.timeIntervalSince($0.value.windowStart) < windowSeconds
-                }
-                guard entries.count < maxTrackedKeys else { return false }
-            }
-            var entry = entries[ip] ?? Entry(count: 0, windowStart: now)
-            if now.timeIntervalSince(entry.windowStart) >= windowSeconds {
-                entry = Entry(count: 0, windowStart: now)
-            }
-            entry.count += 1
-            entries[ip] = entry
-
-            return entry.count <= maxAttempts
-        }
-
-        guard allowed else {
-            var headers = HTTPHeaders()
-            headers.add(name: "Retry-After", value: "\(Int(windowSeconds))")
-            throw Abort(.tooManyRequests, headers: headers, reason: "Too many attempts. Please wait before trying again.")
+        if let retryAfter = attempts.hit(request.rateLimitAddress, limit: maxAttempts) {
+            throw Abort(.tooManyRequests, headers: ["Retry-After": String(retryAfter)],
+                        reason: "Too many attempts. Please wait before trying again.")
         }
         return try await next.respond(to: request)
     }

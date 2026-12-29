@@ -1,5 +1,6 @@
-import Vapor
+import Foundation
 import NIOCore
+import Vapor
 
 extension Request {
     /// Best-effort real-client IP behind the deployment's reverse-proxy chain.
@@ -46,6 +47,9 @@ extension Request {
         }
         return peerIP ?? "unknown"
     }
+
+    /// What the request limiters count on. See `ClientIPResolver.rateLimitKey`.
+    var rateLimitAddress: String { ClientIPResolver.rateLimitKey(clientIP) }
 }
 
 enum ClientIPResolver {
@@ -70,14 +74,29 @@ enum ClientIPResolver {
         }
         return address.ipAddress
     }
+
+    /// The network one client controls: the address itself for IPv4, the /64
+    /// for IPv6. A subscriber is handed a whole /64, so counting full IPv6
+    /// addresses would give each of them 2^64 separate budgets. nginx applies
+    /// the same rule in `ops/nginx/swift.micutu.com`.
+    static func rateLimitKey(_ ip: String) -> String {
+        var parsed = in6_addr()
+        guard ip.contains(":"), inet_pton(AF_INET6, ip, &parsed) == 1 else { return ip }
+        let bytes = withUnsafeBytes(of: &parsed) { Array($0) }
+        // An IPv4 client seen through a dual-stack socket is still IPv4.
+        if bytes[0..<10].allSatisfy({ $0 == 0 }), bytes[10] == 0xff, bytes[11] == 0xff {
+            return bytes[12..<16].map(String.init).joined(separator: ".")
+        }
+        return bytes[0..<8].map { String(format: "%02x", $0) }.joined() + "::/64"
+    }
 }
 
 /// IP anonymisation for anything persisted (audit log, exports).
 ///
 /// Privacy-first: we keep enough of the address to correlate abuse from the same
 /// network (an IPv4 /24, an IPv6 /48) but drop the host-precise bits that would
-/// pin the record to one machine/person. The full IP is still used transiently
-/// for rate limiting — only the *stored* value is coarsened.
+/// pin the record to one machine/person. Rate limiting works on the finer
+/// `rateLimitKey`, held in memory only.
 enum IPPrivacy {
     static func anonymize(_ ip: String) -> String {
         let trimmed = ip.trimmingCharacters(in: .whitespaces)
