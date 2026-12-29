@@ -1,5 +1,4 @@
 import Fluent
-import FluentSQLiteDriver
 import Foundation
 import NIOConcurrencyHelpers
 import SQLKit
@@ -10,41 +9,6 @@ import XCTVapor
 /// Regression tests for the December 2026 audit: request limits, stream slots,
 /// retention, session lookup, schedules, preflight disclosure and badge grades.
 final class SecurityHardeningTests: XCTestCase {
-    private func makeTestApp() async throws -> Application {
-        let app = try await Application.make(.testing)
-        app.databases.use(.sqlite(.memory), as: .psql, isDefault: true)
-        app.sessions.use(.fluent)
-        app.middleware.use(app.sessions.middleware)
-        app.middleware.use(SessionSecurityMiddleware())
-        app.middleware.use(APIKeyMiddleware())
-        app.middleware.use(APIKeyScopeMiddleware())
-        app.middleware.use(CSRFMiddleware())
-        app.auditIntegrityConfiguration = try AuditIntegrityConfiguration(
-            keyID: "test-key",
-            privateKeyHex: String(repeating: "42", count: 32),
-            commitmentKeyHex: String(repeating: "44", count: 32)
-        )
-        AppMigrations.register(on: app.migrations)
-        try await app.autoMigrate()
-        try routes(app)
-        addTeardownBlock { try await app.asyncShutdown() }
-        return app
-    }
-
-    private func register(_ app: Application, _ username: String) async throws -> (cookie: String, userID: UUID) {
-        var cookie = ""
-        try await app.test(.POST, "/auth/register", beforeRequest: { req async throws in
-            try req.content.encode([
-                "username": username, "email": "\(username)@example.test", "password": "Xk9mQ2vLp7wZ",
-            ], as: .json)
-        }, afterResponse: { res async throws in
-            XCTAssertEqual(res.status, .ok)
-            cookie = res.headers.first(name: "set-cookie")?.split(separator: ";").first.map(String.init) ?? ""
-        })
-        let user = try await User.query(on: app.db).filter(\.$username == username).first()
-        return (cookie, try XCTUnwrap(user?.id))
-    }
-
     // MARK: - Request limits
 
     func testRateLimitKeyCoversAWholeIPv6Subscriber() {
@@ -60,7 +24,7 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testLimitersCountAnIPv6NetworkOnceAndSayWhenToRetry() async throws {
-        let app = try await makeTestApp()
+        let app = try await bootTestApp()
         app.grouped(ScanRateLimiter(anonMax: 2, authedMax: 2, windowSeconds: 60))
             .get("_test", "scan") { _ in HTTPStatus.ok }
         app.grouped(AuthRateLimiter(maxAttempts: 2, windowSeconds: 60))
@@ -84,8 +48,8 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testAnonymousFloodCannotLockSignedInUsersOut() async throws {
-        let app = try await makeTestApp()
-        let account = try await register(app, "flood-victim")
+        let app = try await bootTestApp()
+        let account = try await signUp(app, "flood-victim")
         app.grouped(ScanRateLimiter(anonMax: 5, authedMax: 5, windowSeconds: 60, maxTrackedKeys: 1))
             .get("_test", "flood") { _ in HTTPStatus.ok }
         for (address, expected) in [("198.51.100.1", HTTPStatus.ok), ("198.51.100.2", .tooManyRequests)] {
@@ -99,7 +63,7 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testAccountOnlyRoutesAskSignedOutVisitorsToSignIn() async throws {
-        let app = try await makeTestApp()
+        let app = try await bootTestApp()
         for path in ["/targets", "/correlations"] {
             try await app.test(.GET, path, afterResponse: { res in
                 XCTAssertEqual(res.status, .unauthorized, path)
@@ -129,7 +93,7 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testHeadRequestsDoNotUseUpTheResultStreams() async throws {
-        let app = try await makeTestApp()
+        let app = try await bootTestApp()
         let scan = Scan(input: "head-stream", status: .completed)
         scan.completedAt = Date()
         try await scan.save(on: app.db)
@@ -151,9 +115,9 @@ final class SecurityHardeningTests: XCTestCase {
     // MARK: - Sessions, retention and schedules
 
     func testSessionsAreFoundByAccount() async throws {
-        let app = try await makeTestApp()
-        let mine = try await register(app, "session-owner")
-        let other = try await register(app, "session-other")
+        let app = try await bootTestApp()
+        let mine = try await signUp(app, "session-owner")
+        let other = try await signUp(app, "session-other")
         for (name, expected) in [("session-owner", mine.userID), ("session-other", other.userID)] {
             let sessions = try await SessionSecurity.activeSessions(
                 for: expected, currentSessionKey: nil, on: app.db)
@@ -168,7 +132,7 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testRetentionRunsSoonAfterBoot() async throws {
-        let app = try await makeTestApp()
+        let app = try await bootTestApp()
         let old = Scan(input: "expired-anonymous", status: .completed)
         try await old.save(on: app.db)
         old.createdAt = Date().addingTimeInterval(-31 * 86_400)
@@ -187,8 +151,8 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testChangingAnIntervalMovesTheNextRun() async throws {
-        let app = try await makeTestApp()
-        let account = try await register(app, "interval-owner")
+        let app = try await bootTestApp()
+        let account = try await signUp(app, "interval-owner")
         let lastRun = Date().addingTimeInterval(-3600)
         let schedule = ScheduledScan(userID: account.userID, input: "interval-owner@example.test",
                                      interval: .weekly, nextRunAt: lastRun.addingTimeInterval(7 * 86_400))
@@ -210,8 +174,8 @@ final class SecurityHardeningTests: XCTestCase {
     // MARK: - Preflight
 
     func testPreflightNamesOnlyTheCallersOwnScans() async throws {
-        let app = try await makeTestApp()
-        let account = try await register(app, "preflight-owner")
+        let app = try await bootTestApp()
+        let account = try await signUp(app, "preflight-owner")
         let anonymous = Scan(input: "someone.else", status: .completed)
         try await anonymous.save(on: app.db)
         let owned = Scan(input: "my.own.scan", status: .completed, userID: account.userID)
@@ -250,7 +214,7 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testAnUnreachableResolverIsNotAFailingGrade() async throws {
-        let app = try await makeTestApp()
+        let app = try await bootTestApp()
         let domain = "outage.example.com"
         let published = ["TXT \(domain)": ["v=spf1 -all"], "TXT _dmarc.\(domain)": ["v=DMARC1; p=reject"]]
 
@@ -272,7 +236,7 @@ final class SecurityHardeningTests: XCTestCase {
     }
 
     func testAMissingDomainGetsNoGrade() async throws {
-        let app = try await makeTestApp()
+        let app = try await bootTestApp()
         let missing = await DomainPostureBadge.fetchSignals(
             for: "missing.example.com", on: app, lookup: answers([:], status: 3))
         XCTAssertEqual(missing, .noSuchDomain)

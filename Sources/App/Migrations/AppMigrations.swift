@@ -47,6 +47,9 @@ enum AppMigrations {
         migrations.add(CreatePluginCache())
         migrations.add(AddVerboseAlertsToUser())
         migrations.add(AddAccountSecurityToUsers())
+        // Here for the reason given at AddUnavailableSourcesToScans: the data
+        // migration below loads `User` with every field it declares.
+        migrations.add(AddPasswordResetToUsers())
         migrations.add(AddLastTotpStepToUsers())
         migrations.add(AddInputHashToScans())
         migrations.add(CreateInvestigations())

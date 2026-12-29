@@ -44,6 +44,7 @@ func routes(_ app: Application) throws {
 
 private func registerAuthAndAccountControllers(on app: Application) throws {
     try app.register(collection: AuthController())
+    try app.register(collection: PasswordResetController())
     try app.register(collection: TwoFactorController())
     try app.register(collection: WebAuthnController())
     try app.register(collection: UserController())

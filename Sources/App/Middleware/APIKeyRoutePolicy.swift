@@ -56,6 +56,8 @@ enum APIKeyRoutePolicy {
         Rule(.POST, "/auth/login", .deny),
         Rule(.POST, "/auth/reauth", .deny),
         Rule(.POST, "/auth/password", .deny),
+        Rule(.POST, "/auth/password/forgot", .deny),
+        Rule(.POST, "/auth/password/reset", .deny),
         Rule(.POST, "/auth/logout", .deny),
         Rule(.GET, "/auth/me", .require(.scansRead)),
         Rule(.GET, "/auth/sessions", .deny),

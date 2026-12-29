@@ -191,6 +191,7 @@ struct WebAuthnController: RouteCollection {
         )
         try await model.save(on: req.db)
         await AuditLogger.log(req: req, action: "passkey_registered", target: "\(user.username) (\(cleanLabel))")
+        await AccountMail.notify(.passkeyAdded(cleanLabel), user: user, req: req)
         return model.toPublic()
     }
 
@@ -210,6 +211,7 @@ struct WebAuthnController: RouteCollection {
         let label = row.label
         try await row.delete(on: req.db)
         await AuditLogger.log(req: req, action: "passkey_deleted", target: "\(user.username) (\(label))")
+        await AccountMail.notify(.passkeyRemoved(label), user: user, req: req)
         return .noContent
     }
 
