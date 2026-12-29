@@ -113,7 +113,21 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-spm-
 
+      # The path and the locked packages of scripts/install-python-runtime.sh. The
+      # image's own Python 3.10 is too old for the locked Pillow.
+      - name: Install the report runtime
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3.11 python3.11-venv
+          python3.11 -m venv /opt/swift-vapor-python/current
+          /opt/swift-vapor-python/current/bin/python -m pip install \
+            --no-cache-dir --disable-pip-version-check --quiet \
+            --require-hashes --only-binary=:all: --no-binary=holehe \
+            --requirement requirements-runtime.txt
+
       - name: Build & Test
+        env:
+          REQUIRE_REPORT_RUNTIME: '1'
         run: swift test
 
   lint:

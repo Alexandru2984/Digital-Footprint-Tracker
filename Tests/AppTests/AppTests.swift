@@ -4890,7 +4890,10 @@ final class AppTests: XCTestCase {
 
     func testAvatarFingerprintsSurviveResizingAndRecompression() async throws {
         let python = "/opt/swift-vapor-python/current/bin/python3"
-        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: python), "the report runtime is not installed here")
+        // CI installs the runtime and sets the variable, so there the test cannot be skipped in silence.
+        if ProcessInfo.processInfo.environment["REQUIRE_REPORT_RUNTIME"] != "1" {
+            try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: python), "the report runtime is not installed here")
+        }
         let generator = """
         import base64, io, json
         from PIL import Image, ImageDraw
