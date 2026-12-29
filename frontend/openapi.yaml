@@ -37,6 +37,39 @@ components:
       description: User API key with the route's required scope.
 
   schemas:
+    DomainPostureReport:
+      type: object
+      required: [domain, score, grade, checksPassed, checksTotal, mailHosts, checks]
+      properties:
+        domain: { type: string }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        grade: { type: string, enum: [A+, A, B, C, D, F] }
+        checksPassed: { type: integer }
+        checksTotal: { type: integer }
+        receivesMail: { type: boolean, nullable: true }
+        mailHosts: { type: array, items: { type: string } }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, status, verdict, points, maxPoints]
+            properties:
+              id: { type: string, enum: [spf, dmarc, dnssec, caa, mta_sts, dane, bimi, tls_rpt] }
+              status: { type: string, enum: [pass, warn, fail, not_applicable] }
+              verdict: { type: string }
+              points: { type: integer }
+              maxPoints: { type: integer }
+              record: { type: string, nullable: true }
+              inheritedFrom: { type: string, nullable: true }
+              fix:
+                type: object
+                nullable: true
+                required: [name, type, value]
+                properties:
+                  name: { type: string }
+                  type: { type: string }
+                  value: { type: string }
+                  file: { type: string, nullable: true }
     ScanResult:
       type: object
       properties:
@@ -2386,39 +2419,6 @@ paths:
         '400': { description: Weak or reused password }
         '401': { description: Recent authentication, current password, or 2FA code invalid }
 
-  /auth/sessions:
-    get:
-      summary: List active browser sessions for the current account
-      tags: [Auth]
-      security: [{ cookieAuth: [] }]
-      responses:
-        '200':
-          description: Active sessions ordered with current device first (never raw cookie tokens)
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/ActiveSessionSummary' }
-
-  /auth/sessions/revoke-others:
-    post:
-      summary: Revoke every active browser session except the current one
-      tags: [Auth]
-      security: [{ cookieAuth: [] }]
-      responses:
-        '200':
-          description: Count of terminated sessions
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [revokedCount]
-                properties:
-                  revokedCount: { type: integer, minimum: 0 }
-        '401': { description: Recent authentication required }
-
-  /auth/sessions/{id}:
-    delete:
   /auth/password/forgot:
     post:
       summary: Email a single-use link for choosing a new password
@@ -2471,6 +2471,39 @@ paths:
         '400': { description: Link invalid or expired, or the password is too weak }
         '429': { description: Too many attempts }
 
+  /auth/sessions:
+    get:
+      summary: List active browser sessions for the current account
+      tags: [Auth]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Active sessions ordered with current device first (never raw cookie tokens)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ActiveSessionSummary' }
+
+  /auth/sessions/revoke-others:
+    post:
+      summary: Revoke every active browser session except the current one
+      tags: [Auth]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Count of terminated sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revokedCount]
+                properties:
+                  revokedCount: { type: integer, minimum: 0 }
+        '401': { description: Recent authentication required }
+
+  /auth/sessions/{id}:
+    delete:
       summary: Revoke a specific non-current active session
       tags: [Auth]
       security: [{ cookieAuth: [] }]
@@ -2986,3 +3019,52 @@ paths:
       responses:
         '200': { description: Embeddable SVG security posture badge }
         '400': { description: Invalid or non-public domain name }
+
+  /posture/{domain}:
+    parameters:
+      - { name: domain, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Grade a public domain's DNS security and explain every check
+      description: >-
+        The checks behind the badge: SPF, DMARC, DNSSEC, CAA, MTA-STS, DANE and BIMI, with TLS reporting
+        listed but not graded. Only public DNS records are read. Checks that make no sense for a domain
+        that takes no mail are marked not_applicable and left out of the score.
+      tags: [Scan]
+      security: []
+      responses:
+        '200':
+          description: Posture report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DomainPostureReport' }
+        '400': { description: Invalid or non-public domain name }
+        '404': { description: The domain does not exist in DNS }
+        '429': { description: Rate limit exceeded }
+        '503': { description: The DNS resolver did not answer }
+
+  /tools/password-range:
+    post:
+      summary: List leaked password hashes that share a five-digit prefix
+      description: >-
+        k-anonymity lookup in Have I Been Pwned's password list. Hash the password with SHA-1 on the
+        client, send only the first five hexadecimal digits, and look for the remaining 35 in the answer.
+      tags: [Scan]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefix]
+              properties:
+                prefix: { type: string, pattern: '^[0-9A-Fa-f]{5}$' }
+      responses:
+        '200':
+          description: One SUFFIX:COUNT per line; a count of 0 is padding
+          content:
+            text/plain:
+              schema: { type: string }
+        '400': { description: Not a five-digit prefix }
+        '429': { description: Rate limit exceeded }
+        '503': { description: The password list did not answer }

@@ -117,12 +117,15 @@ enum PluginHTTP {
 private actor HostThrottle {
     static let shared = HostThrottle()
     private var nextAllowed: [String: Date] = [:]
+    /// Four requests a second is polite to a website. A public resolver is built
+    /// for far more, and one domain scan alone makes dozens of lookups.
     private let minInterval: TimeInterval = 0.25
+    private let intervals = ["cloudflare-dns.com": 0.02]
 
     func reserve(_ host: String) -> TimeInterval {
         let now = Date()
         let slot = max(now, nextAllowed[host] ?? now)
-        nextAllowed[host] = slot.addingTimeInterval(minInterval)
+        nextAllowed[host] = slot.addingTimeInterval(intervals[host] ?? minInterval)
         if nextAllowed.count > 512 {
             nextAllowed = nextAllowed.filter { $0.value > now }
         }
