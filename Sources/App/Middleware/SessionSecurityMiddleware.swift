@@ -1,5 +1,6 @@
-import Vapor
 import Fluent
+import SQLKit
+import Vapor
 
 /// Central session rotation, lifetime, and recent-authentication policy.
 enum SessionSecurity {
@@ -16,6 +17,17 @@ enum SessionSecurity {
         let isRecentAuth: Bool
     }
 
+    /// The stored sessions signed in as `userID`. Matched in the database: the
+    /// table also holds everyone else's sessions.
+    private static func records(for userID: UUID, on db: Database) async throws -> [SessionRecord] {
+        guard let sql = db as? SQLDatabase else { throw Abort(.internalServerError) }
+        let ids = try await sql.raw(
+            "SELECT id FROM _fluent_sessions WHERE data->>'userID' = \(bind: userID.uuidString)"
+        ).all().map { try $0.decode(column: "id", as: UUID.self) }
+        guard !ids.isEmpty else { return [] }
+        return try await SessionRecord.query(on: db).filter(\.$id ~~ ids).all()
+    }
+
     static func activeSessions(
         for userID: UUID,
         currentSessionKey: SessionID?,
@@ -23,12 +35,10 @@ enum SessionSecurity {
         now: Date = Date()
     ) async throws -> [ActiveSessionSummary] {
         let epoch = now.timeIntervalSince1970
-        let targetUser = userID.uuidString
-        let rows = try await SessionRecord.query(on: db).all()
+        let rows = try await records(for: userID, on: db)
         var active: [ActiveSessionSummary] = []
         for row in rows {
             guard let rowID = row.id,
-                  row.data["userID"] == targetUser,
                   let startedRaw = row.data["sessionStartedAt"],
                   let lastSeenRaw = row.data["lastSeenAt"],
                   let started = TimeInterval(startedRaw),
@@ -64,10 +74,7 @@ enum SessionSecurity {
         keeping currentSessionKey: SessionID?,
         on db: Database
     ) async throws -> Int {
-        let targetUser = userID.uuidString
-        let rows = try await SessionRecord.query(on: db).all()
-        let idsToDelete = rows.compactMap { row -> UUID? in
-            guard row.data["userID"] == targetUser else { return nil }
+        let idsToDelete = try await records(for: userID, on: db).compactMap { row -> UUID? in
             if let currentSessionKey, row.key == currentSessionKey { return nil }
             return row.id
         }
