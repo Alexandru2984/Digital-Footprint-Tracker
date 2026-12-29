@@ -1,18 +1,20 @@
 import Fluent
+import FluentPostgresDriver
 import FluentSQLiteDriver
+import SQLKit
 import XCTest
 import XCTVapor
 @testable import App
 
-/// Shared by the feature test classes. Every test gets its own in-memory app.
 /// The password of every account `signUp` creates. Written as words so a secret
 /// scanner does not take it for a key.
 let testPassword = ["violet", "harbor", "lantern", "42"].joined(separator: "-")
 
+/// Shared by the feature test classes. Every test gets its own in-memory app.
 extension XCTestCase {
     func bootTestApp() async throws -> Application {
         let app = try await Application.make(.testing)
-        app.databases.use(.sqlite(.memory), as: .psql, isDefault: true)
+        try await useTestDatabase(app)
         app.sessions.use(.fluent)
         app.middleware.use(app.sessions.middleware)
         app.middleware.use(SessionSecurityMiddleware())
@@ -29,6 +31,24 @@ extension XCTestCase {
         try routes(app)
         addTeardownBlock { try await app.asyncShutdown() }
         return app
+    }
+
+    /// In-memory SQLite, or the PostgreSQL server in `TEST_POSTGRES_URL`: production
+    /// runs on PostgreSQL, and some migrations and queries differ there. Every test
+    /// starts by emptying that database, so its name must begin with `swift_test`.
+    /// Run such tests one at a time, not with `--parallel`.
+    private func useTestDatabase(_ app: Application) async throws {
+        guard let url = ProcessInfo.processInfo.environment["TEST_POSTGRES_URL"], !url.isEmpty else {
+            return app.databases.use(.sqlite(.memory), as: .psql, isDefault: true)
+        }
+        let configuration = try SQLPostgresConfiguration(url: url)
+        guard configuration.coreConfiguration.database?.hasPrefix("swift_test") == true else {
+            throw Abort(.internalServerError, reason: "TEST_POSTGRES_URL must name a swift_test database.")
+        }
+        app.databases.use(.postgres(configuration: configuration), as: .psql, isDefault: true)
+        let sql = try XCTUnwrap(app.db as? SQLDatabase)
+        try await sql.raw("DROP SCHEMA public CASCADE").run()
+        try await sql.raw("CREATE SCHEMA public").run()
     }
 
     func signUp(_ app: Application, _ username: String) async throws -> (cookie: String, userID: UUID) {

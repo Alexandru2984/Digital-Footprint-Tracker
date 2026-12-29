@@ -73,6 +73,15 @@ The first run seeds the admin user from `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
 swift test --enable-test-discovery
 ```
 
+The suite uses in-memory SQLite. Production runs on PostgreSQL, so changes to
+migrations or raw SQL should also pass on a disposable server. Each test empties
+the database, whose name must begin with `swift_test`:
+
+```bash
+TEST_POSTGRES_URL='postgres://swift_test@127.0.0.1:5432/swift_test?sslmode=disable' \
+  swift test --filter 'SecurityHardeningTests|PasswordResetTests|DomainPostureReportTests'
+```
+
 The test suite is hermetic — it boots an in-memory SQLite for each test and
 tears down on completion. No `.env`, no PostgreSQL, no network calls. CI runs
 the same command on every push and PR (`.github/workflows/ci.yml`).
