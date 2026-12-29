@@ -123,7 +123,10 @@ details p { margin: 10px 0 0; color: var(--muted); }
 
 .site-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .site-footer .wrap { padding-top: 24px; padding-bottom: 32px; }
-.site-footer nav { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; }
+.site-footer nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px 24px; margin-bottom: 18px; }
+.site-footer nav h2 { margin: 0 0 6px; font-size: 14px; color: var(--text); }
+.site-footer nav a { display: block; width: fit-content; padding: 4px 0; text-decoration: none; }
+.site-footer nav a:hover { text-decoration: underline; }
 .site-footer a { color: var(--muted); }
 
 /* Live OSINT source status dashboard (/status/ & /ro/stare/) */
@@ -304,6 +307,9 @@ details p { margin: 10px 0 0; color: var(--muted); }
 .tool-facts dt { color: var(--muted); font-size: 15px; }
 .tool-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .tool-traits td { overflow-wrap: anywhere; }
+.tool-traits .tool-chip { white-space: nowrap; }
+.tool-traits th:first-child { width: 28%; }
+.tool-traits th:last-child { width: 118px; }
 .tool-traits th[scope="row"] { color: var(--text); }
 .tool-counted::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--brand); }
 .tool-verdict { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--good); border-radius: 10px; padding: 16px 18px; }
@@ -318,6 +324,9 @@ details p { margin: 10px 0 0; color: var(--muted); }
 .tool-signs .tool-sign-bad { border-left-color: var(--bad); }
 .tool-hops li { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
+    .tool-traits th:first-child { width: 31%; }
+    .tool-traits th:last-child { width: 92px; }
+    .tool-traits .tool-chip { padding: 1px 7px; font-size: 12px; }
     .tool-form, .tool-panel { padding: 14px; }
     .tool-gauge { width: 92px; height: 92px; }
     .tool-snippet { flex-direction: column; }

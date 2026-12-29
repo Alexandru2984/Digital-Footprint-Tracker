@@ -29,6 +29,7 @@ export const toolPages = [
         h1: 'Browser fingerprint test',
         lead: 'Sites can recognise a browser without cookies, by the small differences between devices. See what yours gives away, and whether private mode changes it.',
         app: toolScripts('tool-fingerprint'),
+        short: 'Browser fingerprint',
         summary: 'What makes your browser recognisable without cookies.',
         body: `
 <h2>Try this: does private mode hide you?</h2>
@@ -59,6 +60,7 @@ export const toolPages = [
         h1: 'Photo metadata viewer and remover',
         lead: 'A photo can carry the exact place and time it was taken. See what yours says and save a copy that says nothing.',
         app: toolScripts('tool-photo'),
+        short: 'Photo metadata',
         summary: 'The place, time and camera hidden in a picture, and a copy without them.',
         body: `
 <h2>What a photo can give away</h2>
@@ -84,6 +86,7 @@ export const toolPages = [
         h1: 'Email header analyzer',
         lead: 'Find out where an email really came from, whether the sender was confirmed, and what does not add up.',
         app: toolScripts('tool-headers'),
+        short: 'Email headers',
         summary: 'Where a message really came from, and what looks wrong.',
         body: `
 <h2>How to copy the headers</h2>
@@ -110,6 +113,7 @@ export const toolPages = [
         h1: 'Leaked password check',
         lead: 'See whether a password is on the lists attackers use, without revealing it to anyone.',
         app: toolScripts('tool-password'),
+        short: 'Leaked password',
         summary: 'Whether a password is already on attackers’ lists, without revealing it.',
         body: `
 <h2>How it stays private</h2>
@@ -157,6 +161,7 @@ export const roToolPages = [
         h1: 'Test de amprentă a browserului',
         lead: 'Un site poate recunoaște un browser fără cookie-uri, după micile diferențe dintre dispozitive. Vezi ce dezvăluie al tău și dacă modul privat schimbă ceva.',
         app: toolScripts('tool-fingerprint'),
+        short: 'Amprentă browser',
         summary: 'Ce face browserul tău ușor de recunoscut fără cookie-uri.',
         body: `
 <h2>Încearcă: te ascunde modul privat?</h2>
@@ -187,6 +192,7 @@ export const roToolPages = [
         h1: 'Vezi și șterge metadatele din poze',
         lead: 'O poză poate conține locul și ora exacte la care a fost făcută. Vezi ce spune a ta și salvează o copie care nu spune nimic.',
         app: toolScripts('tool-photo'),
+        short: 'Metadate poze',
         summary: 'Locul, ora și aparatul ascunse într-o poză și o copie fără ele.',
         body: `
 <h2>Ce poate dezvălui o poză</h2>
@@ -212,6 +218,7 @@ export const roToolPages = [
         h1: 'Analiză de antet email',
         lead: 'Află de unde a venit de fapt un email, dacă expeditorul a fost confirmat și ce nu se leagă.',
         app: toolScripts('tool-headers'),
+        short: 'Antet email',
         summary: 'De unde a venit de fapt un mesaj și ce pare suspect.',
         body: `
 <h2>Cum copiezi antetul</h2>
@@ -238,6 +245,7 @@ export const roToolPages = [
         h1: 'Verificare de parolă compromisă',
         lead: 'Vezi dacă o parolă e pe listele folosite de atacatori, fără să o dezvălui cuiva.',
         app: toolScripts('tool-password'),
+        short: 'Parolă scursă',
         summary: 'Dacă o parolă e deja pe listele atacatorilor, fără să o dezvălui.',
         body: `
 <h2>Cum rămâne privată</h2>

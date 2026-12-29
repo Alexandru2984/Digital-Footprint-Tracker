@@ -65,11 +65,11 @@
             const btn = document.getElementById('type-filter-btn');
             const label = document.getElementById('type-filter-label');
             if (activeTypeFilter) {
-                label.textContent = activeTypeFilter.replace(/_/g, ' ').toUpperCase();
+                label.textContent = activeTypeFilter.replace(/_/g, ' ');
                 btn.classList.add('text-purple-400', 'border-purple-500/50');
                 btn.classList.remove('text-slate-400');
             } else {
-                label.textContent = 'FILTER TYPE';
+                label.textContent = 'All types';
                 btn.classList.remove('text-purple-400', 'border-purple-500/50');
                 btn.classList.add('text-slate-400');
             }
@@ -84,7 +84,9 @@
             document.getElementById('type-filter-btn').setAttribute('aria-expanded', String(!dd.classList.contains('hidden')));
         });
 
-        document.addEventListener('click', () => {
+        document.addEventListener('click', event => {
+            const exportMenu = document.getElementById('export-menu');
+            if (exportMenu?.open && !exportMenu.querySelector('summary').contains(event.target)) exportMenu.open = false;
             document.getElementById('type-filter-dropdown').classList.add('hidden');
             document.getElementById('type-filter-btn')?.setAttribute('aria-expanded', 'false');
             document.getElementById('sort-dropdown').classList.add('hidden');
@@ -95,11 +97,11 @@
 
         // Sort logic
         const sortLabels = {
-            'default': 'SORT',
-            'confidence-desc': 'CONF ↓',
-            'confidence-asc': 'CONF ↑',
-            'source-asc': 'SOURCE A-Z',
-            'type-asc': 'TYPE A-Z'
+            'default': 'Sort',
+            'confidence-desc': 'Most certain',
+            'confidence-asc': 'Least certain',
+            'source-asc': 'Source A–Z',
+            'type-asc': 'Type A–Z'
         };
 
         function sortResults(results) {
@@ -124,7 +126,7 @@
             btn.addEventListener('click', () => {
                 activeSortMode = btn.dataset.sort;
                 const sortBtnLabel = document.getElementById('sort-label');
-                sortBtnLabel.textContent = sortLabels[activeSortMode] || 'SORT';
+                sortBtnLabel.textContent = sortLabels[activeSortMode] || 'Sort';
                 const sortBtn = document.getElementById('sort-btn');
                 if (activeSortMode !== 'default') {
                     sortBtn.classList.add('text-orange-400', 'border-orange-500/50');
@@ -250,14 +252,14 @@
                 }, 1000);
                 scanBtn.disabled = true;
                 input.disabled = true;
-                btnText.textContent = 'SCANNING...';
+                btnText.textContent = 'Scanning…';
                 btnIcon.classList.add('hidden');
                 loadingIcon.classList.remove('hidden');
                 searchPanel.classList.add('is-scanning');
             } else {
                 scanBtn.disabled = false;
                 input.disabled = false;
-                btnText.textContent = 'INITIATE SCAN';
+                btnText.textContent = 'Scan';
                 loadingIcon.classList.add('hidden');
                 btnIcon.classList.remove('hidden');
                 searchPanel.classList.remove('is-scanning');
@@ -285,11 +287,11 @@
             activeTypeFilter = null;
             activeSortMode = 'default';
             const label = document.getElementById('type-filter-label');
-            if (label) label.textContent = 'FILTER TYPE';
+            if (label) label.textContent = 'All types';
             const tfBtn = document.getElementById('type-filter-btn');
             if (tfBtn) { tfBtn.classList.remove('text-purple-400', 'border-purple-500/50'); tfBtn.classList.add('text-slate-400'); }
             const sortLabel = document.getElementById('sort-label');
-            if (sortLabel) sortLabel.textContent = 'SORT';
+            if (sortLabel) sortLabel.textContent = 'Sort';
             const sortBtn = document.getElementById('sort-btn');
             if (sortBtn) { sortBtn.classList.remove('text-orange-400', 'border-orange-500/50'); sortBtn.classList.add('text-slate-400'); }
             statusTerminal.innerHTML = '';
@@ -342,7 +344,7 @@
                 const plugin = known.find(p => p && p.name === name);
                 return plugin && plugin.description ? `${name} (${plugin.description})` : name;
             });
-            note.className = 'text-[11px] text-yellow-400 border border-yellow-500/30 bg-yellow-500/5 rounded-sm px-3 py-2 mb-2';
+            note.className = 'text-xs text-yellow-400 border border-yellow-500/30 bg-yellow-500/5 rounded-sm px-3 py-2 mb-2';
             note.textContent = `Not checked — source temporarily unavailable: ${described.join(', ')}. `
                 + 'No result from these does not mean no account there; scan again later.';
         }
@@ -369,7 +371,7 @@
                 const plugin = known.find(p => p && p.name === name);
                 return plugin && plugin.description ? `${name} (${plugin.description})` : name;
             });
-            note.className = 'js-skipped-checks text-[11px] text-sky-300 border border-sky-500/30 bg-sky-500/5 rounded-sm px-3 py-2 mb-2';
+            note.className = 'js-skipped-checks text-xs text-sky-300 border border-sky-500/30 bg-sky-500/5 rounded-sm px-3 py-2 mb-2';
             const text = document.createElement('p');
             const action = document.createElement('p');
             action.className = 'mt-1 text-slate-400';
@@ -390,49 +392,34 @@
         // Returns a DOM element; all API values set via textContent/classList — never innerHTML.
         function createResultCard(result) {
             const card = document.createElement('div');
-            card.className = 'bg-dark-800 border border-dark-700 rounded-xl overflow-hidden shadow-lg transition-transform hover:scale-[1.01] hover:border-brand-500/50';
+            card.className = 'bg-dark-800 border border-dark-700 rounded-xl p-4 shadow-lg transition-colors hover:border-brand-500/50';
 
             card.innerHTML = `
-                <div class="px-4 py-3 bg-dark-900 border-b border-dark-700 flex justify-between items-center gap-2">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
-                        <span class="js-source font-bold text-slate-200 truncate"></span>
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="flex flex-wrap items-center gap-x-1.5"><span class="js-source font-bold text-slate-200 wrap-anywhere"></span></p>
+                        <p class="js-type text-xs text-slate-400"></p>
                     </div>
-                    <span class="js-type text-xs px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 border border-dark-600 shrink-0"></span>
+                    <p class="js-score shrink-0 text-sm font-bold rounded-full border border-current px-2.5 py-0.5" title="How certain this finding is"></p>
                 </div>
-                <div class="p-4">
-                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-3">
-                        <div class="shrink-0">
-                            <p class="text-[10px] text-slate-500 mb-0.5 uppercase tracking-wide">CONFIDENCE</p>
-                            <p class="js-score text-xl font-bold"></p>
-                        </div>
-                        <div class="sm:text-right min-w-0">
-                            <p class="text-[10px] text-slate-500 mb-0.5 uppercase tracking-wide">MATCH DATA</p>
-                            <p class="js-raw-data text-sm text-white break-all"></p>
-                        </div>
+                <p class="js-raw-data mt-3 text-sm text-white leading-relaxed wrap-anywhere"></p>
+                <dl class="js-facts hidden mt-3 grid-cols-[minmax(5.5rem,auto)_1fr] gap-x-3 gap-y-1 text-sm"></dl>
+                <div class="js-pivot-bar hidden flex-wrap items-center gap-1.5 mt-3"></div>
+                <details class="mt-3 border-t border-dark-700 pt-2">
+                    <summary class="min-h-6 cursor-pointer select-none text-xs text-slate-400 hover:text-slate-200 py-0.5">Raw data</summary>
+                    <div class="mt-2 bg-dark-900 rounded-lg p-3 text-xs text-brand-400 border border-dark-700">
+                        <button type="button" class="js-copy-json float-right ml-2 mb-1 min-h-6 px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 hover:text-brand-400 text-xs transition-colors inline-flex items-center gap-1" title="Copy JSON" aria-label="Copy finding JSON">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                            <span>Copy</span>
+                        </button>
+                        <pre class="whitespace-pre-wrap wrap-anywhere"><code class="js-json"></code></pre>
                     </div>
-                    <div class="js-pivot-bar hidden flex-wrap items-center gap-1.5 mb-2"></div>
-                    <div class="mt-3 border-t border-dark-700 pt-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10px] text-slate-500 uppercase tracking-wide">Structured Finding</span>
-                            <button type="button" class="js-copy-json min-h-6 px-2 py-0.5 rounded-sm bg-dark-700 text-slate-300 hover:text-brand-400 text-xs transition-colors inline-flex items-center gap-1" title="Copy JSON" aria-label="Copy finding JSON">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                                <span>Copy</span>
-                            </button>
-                        </div>
-                        <details class="mt-1">
-                            <summary class="min-h-6 cursor-pointer select-none text-xs text-slate-400 hover:text-slate-200 py-0.5">Raw JSON payload</summary>
-                            <div class="mt-2 bg-dark-900 rounded-sm p-3 text-xs text-brand-400 border border-dark-700">
-                                <pre class="whitespace-pre-wrap break-all"><code class="js-json"></code></pre>
-                            </div>
-                        </details>
-                    </div>
-                </div>
+                </details>
             `;
 
             // Set all user-controlled values via DOM APIs — never via innerHTML interpolation.
             card.querySelector('.js-source').textContent = result.source;
-            card.querySelector('.js-type').textContent = result.type;
+            card.querySelector('.js-type').textContent = String(result.type || '').replace(/_/g, ' ');
 
             const scoreEl = card.querySelector('.js-score');
             const score = typeof result.confidenceScore === 'number' ? result.confidenceScore : 0;
@@ -458,32 +445,28 @@
             const derived = !!meta.derivedFrom || /^\[via /.test(result.rawData || '');
             if (derived) {
                 const badge = document.createElement('span');
-                badge.className = 'ml-1 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-dark-700 border border-dark-600 text-amber-400 shrink-0';
+                badge.className = 'ml-1 text-xs uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-dark-700 border border-dark-600 text-amber-400 shrink-0';
                 badge.textContent = 'inferred';
                 badge.title = (typeof meta.derivedFrom === 'string') ? meta.derivedFrom : 'Derived from another identifier';
                 card.querySelector('.js-source').insertAdjacentElement('afterend', badge);
             }
 
-            // Metadata chips (theme-aware classes for both Dark and Light WCAG AA contrast).
-            const chipKeys = Object.keys(meta).filter(k => k !== 'derivedFrom');
-            if (chipKeys.length) {
-                const chips = document.createElement('div');
-                chips.className = 'flex flex-wrap gap-1.5 mb-3';
-                chipKeys.slice(0, 8).forEach(k => {
-                    const v = meta[k];
-                    if (v === null || v === undefined || v === '') return;
-                    const chip = document.createElement('span');
-                    chip.className = 'text-[11px] px-2 py-0.5 rounded-sm bg-dark-900 border border-dark-700 text-slate-200 break-all';
-                    const key = document.createElement('span');
-                    key.className = 'text-slate-400';
-                    key.textContent = k + ': ';
-                    chip.appendChild(key);
-                    chip.appendChild(document.createTextNode(String(v).slice(0, 60)));
-                    chips.appendChild(chip);
-                });
-                const body = card.querySelector('.p-4');
-                if (body && chips.childNodes.length) body.insertBefore(chips, body.firstChild);
+            // Facts from the structured metadata, one per row.
+            const facts = card.querySelector('.js-facts');
+            for (const [key, value] of Object.entries(meta).filter(([name]) => name !== 'derivedFrom').slice(0, 10)) {
+                const text = Array.isArray(value) ? value.join(', ')
+                    : value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '').replace(/,(?=\S)/g, ', ');
+                if (!text) continue;
+                const name = document.createElement('dt');
+                name.className = 'text-slate-400';
+                name.textContent = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+                const shown = document.createElement('dd');
+                shown.className = 'min-w-0 text-slate-200 wrap-anywhere';
+                shown.textContent = text.length > 160 ? text.slice(0, 159) + '…' : text;
+                if (text.length > 160) shown.title = text;
+                facts.append(name, shown);
             }
+            if (facts.childNodes.length) facts.classList.replace('hidden', 'grid');
 
             // One-click Pivot buttons for discovered identifiers different from the current scan target.
             const currentTarget = String((lastScanData && lastScanData.input) || input.value || '').trim().toLowerCase();
@@ -503,7 +486,7 @@
                 pivotCandidates.slice(0, 3).forEach(targetVal => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'min-h-6 px-2 py-0.5 rounded-sm bg-dark-900 hover:bg-dark-700 border border-dark-600 text-[10px] text-brand-400 font-mono transition-colors';
+                    btn.className = 'min-h-6 px-2 py-0.5 rounded-sm bg-dark-900 hover:bg-dark-700 border border-dark-600 text-xs text-brand-400 font-mono transition-colors';
                     btn.textContent = 'Pivot: ' + (targetVal.length > 28 ? targetVal.slice(0, 27) + '…' : targetVal) + ' →';
                     btn.title = 'Load ' + targetVal + ' into the scanner';
                     btn.addEventListener('click', () => {
@@ -511,7 +494,7 @@
                         input.dispatchEvent(new Event('input', { bubbles: true }));
                         input.focus();
                         window.scrollTo({ top: 0, behavior: 'smooth' });
-                        showToast('Target loaded: ' + targetVal + ' — press Enter or Initiate Scan');
+                        showToast('Target loaded: ' + targetVal + ' — press Enter or Scan');
                     });
                     pivotBar.appendChild(btn);
                 });
@@ -709,7 +692,7 @@
                 txt.append(strong, document.createTextNode('Instant offline preview for demo.example.com — switch to Surface or Graph to explore, or run any real target above.'));
                 const runReal = document.createElement('button');
                 runReal.type = 'button';
-                runReal.className = 'min-h-6 px-2.5 py-1 text-[11px] bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-sm transition-colors shrink-0';
+                runReal.className = 'min-h-6 px-2.5 py-1 text-xs bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-sm transition-colors shrink-0';
                 runReal.textContent = 'Scan your own target ↑';
                 runReal.addEventListener('click', () => {
                     if (input) { input.value = ''; input.focus(); input.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
@@ -836,13 +819,13 @@
 
             const deltaBadge = document.createElement('span');
             if (delta > 0) {
-                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-red-700/60 text-red-400';
+                deltaBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-red-700/60 text-red-400';
                 deltaBadge.textContent = '↑ +' + delta + ' pts vs previous';
             } else if (delta < 0) {
-                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-brand-500/50 text-brand-400';
+                deltaBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-brand-500/50 text-brand-400';
                 deltaBadge.textContent = '↓ −' + Math.abs(delta) + ' pts vs previous';
             } else {
-                deltaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-dark-600 text-slate-300';
+                deltaBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-sm bg-dark-900 border border-dark-600 text-slate-300';
                 deltaBadge.textContent = '= 0 pts vs previous';
             }
             titleWrap.appendChild(deltaBadge);
@@ -852,7 +835,7 @@
                 const cmpBtn = document.createElement('button');
                 cmpBtn.type = 'button';
                 cmpBtn.id = 'history-compare-prev-btn';
-                cmpBtn.className = 'min-h-6 text-[11px] px-2.5 py-1 bg-dark-700 hover:bg-dark-600 border border-dark-600 text-slate-200 rounded-sm transition-colors font-semibold';
+                cmpBtn.className = 'min-h-6 text-xs px-2.5 py-1 bg-dark-700 hover:bg-dark-600 border border-dark-600 text-slate-200 rounded-sm transition-colors font-semibold';
                 cmpBtn.textContent = '⇄ Compare with previous';
                 cmpBtn.addEventListener('click', () => openDiffModal(String(prevPt.scanID), String(currentPt.scanID)));
                 top.appendChild(cmpBtn);
@@ -927,7 +910,7 @@
                     : 'Scan';
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'min-h-6 text-[10px] font-mono px-2 py-0.5 rounded-sm border transition-colors ' + (
+                btn.className = 'min-h-6 text-xs font-mono px-2 py-0.5 rounded-sm border transition-colors ' + (
                     isCurrent
                         ? 'bg-brand-600 border-brand-500 text-white font-bold cursor-default'
                         : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
@@ -1039,13 +1022,13 @@
                 btn.type = 'button';
                 btn.className = 'js-scorecard text-left bg-dark-800 hover:bg-dark-700 border border-dark-700 rounded-xl p-3 transition-colors';
                 const top = document.createElement('p');
-                top.className = 'text-[10px] text-slate-400 uppercase tracking-wider font-bold';
+                top.className = 'text-xs text-slate-400 uppercase tracking-wider font-bold';
                 top.textContent = c.label;
                 const val = document.createElement('p');
                 val.className = 'text-base sm:text-lg font-bold mt-0.5 truncate ' + c.tone;
                 val.textContent = c.value;
                 const sub = document.createElement('p');
-                sub.className = 'text-[10px] text-slate-500 mt-0.5 truncate';
+                sub.className = 'text-xs text-slate-500 mt-0.5 truncate';
                 sub.textContent = c.sub;
                 btn.append(top, val, sub);
                 btn.addEventListener('click', c.onClick);
@@ -1088,7 +1071,7 @@
             const left = document.createElement('div');
             left.className = 'flex flex-wrap items-center gap-2.5 min-w-0';
             const title = document.createElement('span');
-            title.className = 'text-[10px] font-bold uppercase tracking-wider text-slate-400';
+            title.className = 'text-xs font-bold uppercase tracking-wider text-slate-400';
             title.textContent = 'README BADGE';
             const img = document.createElement('img');
             img.src = badgePath;
@@ -1098,7 +1081,7 @@
             img.loading = 'lazy';
             img.className = 'rounded-xs shrink-0';
             const hint = document.createElement('span');
-            hint.className = 'text-[11px] text-slate-400 truncate';
+            hint.className = 'text-xs text-slate-400 truncate';
             hint.textContent = 'Live SPF · DMARC · DNSSEC · CAA · MTA-STS · BIMI · DANE grade';
             left.append(title, img, hint);
 
@@ -1107,7 +1090,7 @@
             const copyBtn = (label, snippet) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'min-h-6 px-2.5 py-1 text-[10px] font-semibold bg-dark-900 hover:bg-dark-700 border border-dark-600 text-slate-200 rounded-sm transition-colors';
+                btn.className = 'min-h-6 px-2.5 py-1 text-xs font-semibold bg-dark-900 hover:bg-dark-700 border border-dark-600 text-slate-200 rounded-sm transition-colors';
                 btn.textContent = label;
                 btn.addEventListener('click', () => {
                     if (!navigator.clipboard) return;
@@ -1945,11 +1928,11 @@
             if (confidenceFilterActive) {
                 confidenceFilterBtn.classList.add('border-green-500/50', 'text-green-400');
                 confidenceFilterBtn.classList.remove('text-slate-400');
-                confFilterLabel.textContent = 'ALL RESULTS';
+                confFilterLabel.textContent = 'Show all';
             } else {
                 confidenceFilterBtn.classList.remove('border-green-500/50', 'text-green-400');
                 confidenceFilterBtn.classList.add('text-slate-400');
-                confFilterLabel.textContent = 'HIGH CONF';
+                confFilterLabel.textContent = 'Certain only';
             }
             reRenderGrid();
         });
@@ -2066,7 +2049,7 @@
             shareList.replaceChildren();
             if (!Array.isArray(shares) || shares.length === 0) {
                 const empty = document.createElement('p');
-                empty.className = 'text-[10px] text-slate-500 py-1';
+                empty.className = 'text-xs text-slate-500 py-1';
                 empty.textContent = 'No share links for this scan.';
                 shareList.appendChild(empty);
                 return;
@@ -2082,7 +2065,7 @@
                 const hasExpiry = share.expiresAt !== null && share.expiresAt !== undefined && Number.isFinite(expiry);
                 const expired = hasExpiry && expiry * 1000 <= Date.now();
                 const headline = document.createElement('p');
-                headline.className = expired ? 'text-[10px] text-red-400' : hasExpiry ? 'text-[10px] text-slate-300' : 'text-[10px] text-amber-400';
+                headline.className = expired ? 'text-xs text-red-400' : hasExpiry ? 'text-xs text-slate-300' : 'text-xs text-amber-400';
                 headline.textContent = expired
                     ? `Expired ${formatShareDate(expiry)}`
                     : hasExpiry ? `Expires ${formatShareDate(expiry)}` : 'No expiry (legacy link)';
@@ -2104,7 +2087,7 @@
                 if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(shareID)) {
                     const revoke = document.createElement('button');
                     revoke.type = 'button';
-                    revoke.className = 'w-full sm:w-auto flex-shrink-0 text-[10px] px-3 py-1.5 rounded bg-red-900/40 text-red-300 hover:bg-red-800/60 transition-colors';
+                    revoke.className = 'w-full sm:w-auto flex-shrink-0 text-xs px-3 py-1.5 rounded bg-red-900/40 text-red-300 hover:bg-red-800/60 transition-colors';
                     revoke.textContent = 'Revoke';
                     revoke.addEventListener('click', () => revokeShareLink(shareID, revoke));
                     row.appendChild(revoke);
@@ -2249,7 +2232,7 @@
                 availablePlugins.forEach(p => {
                     const label = document.createElement('label');
                     const off = p.available === false;
-                    label.className = 'flex items-center gap-1 text-[10px] select-none '
+                    label.className = 'flex items-center gap-1 text-xs select-none '
                         + (off ? 'text-slate-600 cursor-not-allowed' : 'text-slate-400 cursor-pointer hover:text-slate-200');
                     label.title = off ? `${p.description || ''} (not configured on this server)` : (p.description || '');
                     label.innerHTML = `<input type="checkbox" class="plugin-checkbox" value="${escapeHtml(p.name)}" style="accent-color:#10b981"${off ? ' disabled' : ''}> ${escapeHtml(p.name)}${off ? ' · not configured' : ''}`;
@@ -2303,7 +2286,7 @@
                 const left = document.createElement('div');
                 left.className = 'flex flex-wrap items-center gap-2';
                 const kindBadge = document.createElement('span');
-                kindBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-brand-400';
+                kindBadge.className = 'text-xs font-bold uppercase px-2 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-brand-400';
                 kindBadge.textContent = String(data.targetKind || 'target').toUpperCase();
                 const normSpan = document.createElement('span');
                 normSpan.className = 'font-mono font-bold text-white break-all';
@@ -2311,19 +2294,19 @@
                 left.append(kindBadge, normSpan);
 
                 const statsSpan = document.createElement('span');
-                statsSpan.className = 'text-[11px] text-slate-400 font-mono';
+                statsSpan.className = 'text-xs text-slate-400 font-mono';
                 statsSpan.textContent = `${Number(data.eligiblePluginCount) || 0} modules · ~${Number(data.estimatedDurationSeconds) || 5}s`;
                 header.append(left, statsSpan);
                 card.appendChild(header);
 
                 const notice = document.createElement('p');
-                notice.className = 'text-[11px] text-slate-400 mb-1.5';
+                notice.className = 'text-xs text-slate-400 mb-1.5';
                 notice.textContent = String(data.privacyNotice || '');
                 card.appendChild(notice);
 
                 if (Array.isArray(data.withheldPlugins) && data.withheldPlugins.length) {
                     const wh = document.createElement('p');
-                    wh.className = 'text-[11px] text-amber-400 mb-1.5';
+                    wh.className = 'text-xs text-amber-400 mb-1.5';
                     wh.textContent = `Withheld (${data.skipReason || 'policy'}): ${data.withheldPlugins.join(', ')}`;
                     card.appendChild(wh);
                 }
@@ -2333,7 +2316,7 @@
                 if (data.cachedScanAvailable && data.cachedScanID) {
                     const cachedBtn = document.createElement('button');
                     cachedBtn.type = 'button';
-                    cachedBtn.className = 'min-h-6 px-2.5 py-1 rounded-sm bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold';
+                    cachedBtn.className = 'min-h-6 px-2.5 py-1 rounded-sm bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold';
                     cachedBtn.textContent = 'Open Fresh Cached Scan';
                     cachedBtn.addEventListener('click', () => loadScanByID(String(data.cachedScanID)));
                     actions.appendChild(cachedBtn);
@@ -2342,10 +2325,10 @@
                     const det = document.createElement('details');
                     det.className = 'w-full mt-1';
                     const sum = document.createElement('summary');
-                    sum.className = 'cursor-pointer text-[11px] text-slate-400 hover:text-slate-200';
+                    sum.className = 'cursor-pointer text-xs text-slate-400 hover:text-slate-200';
                     sum.textContent = `Show ${data.eligiblePlugins.length} eligible modules`;
                     const modList = document.createElement('p');
-                    modList.className = 'mt-1 text-[10px] font-mono text-slate-400 break-words';
+                    modList.className = 'mt-1 text-xs font-mono text-slate-400 break-words';
                     modList.textContent = data.eligiblePlugins.join(', ');
                     det.append(sum, modList);
                     actions.appendChild(det);
@@ -2363,6 +2346,8 @@
                 const resp = await fetch('/api/stats');
                 if (!resp.ok) return;
                 const s = await resp.json();
+                // A platform with no scans yet has nothing to show.
+                document.getElementById('stats-panel').classList.toggle('hidden', !s.totalScans);
                 document.getElementById('stat-total').textContent   = s.totalScans   ?? '—';
                 document.getElementById('stat-24h').textContent     = s.scansLast24h ?? '—';
                 document.getElementById('stat-7d').textContent      = s.scansLast7d  ?? '—';
@@ -2543,7 +2528,19 @@
                           .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
                     nodeEl.attr('transform', d => `translate(${d.x},${d.y})`);
                 });
+            settleGraph(graphSimulation);
             svg.on('click', () => document.getElementById('graph-detail-panel').classList.add('hidden'));
+        }
+
+        // Works out most of the layout before the first frame. Left to the
+        // animation, a slow phone watches the nodes drift for many seconds and
+        // cannot tap one. People who ask for less motion get it at rest.
+        function settleGraph(simulation) {
+            const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const deadline = performance.now() + (still ? 1000 : 200);
+            for (let tick = 0; tick < (still ? 300 : 280) && performance.now() < deadline; tick += 1) simulation.tick();
+            if (still) simulation.stop();
+            simulation.on('tick')();
         }
 
         function switchResultsTab(tab) {
@@ -2619,11 +2616,6 @@
                     nextEl?.focus();
                 }
             });
-        });
-
-        document.getElementById('toggle-graph-btn').addEventListener('click', () => {
-            if (resultsPanel.classList.contains('hidden')) return;
-            switchResultsTab(activeResultsTab === 'graph' ? 'results' : 'graph');
         });
 
         // ─── ATTACK SURFACE TAB ──────────────────────────────────────────────────
@@ -3257,6 +3249,7 @@
                         .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
                     nodeEl.attr('transform', d => `translate(${d.x},${d.y})`);
                 });
+            settleGraph(graphSimulation);
 
             // Download as PNG
             document.getElementById('download-graph-btn').onclick = () => {
@@ -3363,7 +3356,7 @@
         function twofaMsg(text, ok) {
             const el = document.getElementById('twofa-msg');
             el.textContent = text; el.classList.remove('hidden');
-            el.className = 'text-[10px] mt-1 ' + (ok ? 'text-brand-400' : 'text-red-400');
+            el.className = 'text-xs mt-1 ' + (ok ? 'text-brand-400' : 'text-red-400');
         }
         function showTwofaBlock(id) {
             ['twofa-enable-block','twofa-setup-block','twofa-recovery-block','twofa-disable-block']
@@ -3717,7 +3710,7 @@
             const el = document.getElementById('change-password-msg');
             if (!el) return;
             el.textContent = text;
-            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.className = 'text-xs mt-1 ' + (cls || 'text-slate-400');
             el.classList.toggle('hidden', !text);
         }
 
@@ -3741,7 +3734,7 @@
             if (!hintEl) return;
             const res = evaluatePasswordHint(e.target.value);
             hintEl.textContent = res.text;
-            hintEl.className = 'text-[10px] ' + res.cls;
+            hintEl.className = 'text-xs ' + res.cls;
         });
 
         document.getElementById('change-password-form')?.addEventListener('submit', async (e) => {
@@ -3811,7 +3804,7 @@
                     const top = document.createElement('div');
                     top.className = 'flex flex-wrap items-center gap-1.5';
                     const idChip = document.createElement('span');
-                    idChip.className = 'font-mono text-[11px] text-slate-200';
+                    idChip.className = 'font-mono text-xs text-slate-200';
                     const shortID = String(sess.id || '').slice(0, 8);
                     idChip.textContent = 'Session ' + (shortID || '—');
                     top.appendChild(idChip);
@@ -3828,7 +3821,7 @@
                         top.appendChild(stepBadge);
                     }
                     const meta = document.createElement('span');
-                    meta.className = 'text-[10px] text-slate-500';
+                    meta.className = 'text-xs text-slate-500';
                     meta.textContent = `Started ${timeAgo(sess.startedAt) || 'recently'} · Active ${timeAgo(sess.lastSeenAt) || 'just now'}`;
                     left.append(top, meta);
                     row.appendChild(left);
@@ -3836,7 +3829,7 @@
                     if (!sess.isCurrent && sess.id) {
                         const revBtn = document.createElement('button');
                         revBtn.type = 'button';
-                        revBtn.className = 'min-h-6 text-[10px] px-2.5 py-0.5 rounded-sm bg-red-700 hover:bg-red-600 text-white font-semibold shrink-0';
+                        revBtn.className = 'min-h-6 text-xs px-2.5 py-0.5 rounded-sm bg-red-700 hover:bg-red-600 text-white font-semibold shrink-0';
                         revBtn.textContent = 'Revoke';
                         revBtn.setAttribute('aria-label', 'Revoke session ' + shortID);
                         revBtn.addEventListener('click', async () => {
@@ -3907,14 +3900,14 @@
                 });
                 if (res.ok) {
                     msg.textContent = '✓ Saved';
-                    msg.className = 'text-[10px] mt-1 text-green-400';
+                    msg.className = 'text-xs mt-1 text-green-400';
                 } else {
                     msg.textContent = '✗ Failed';
-                    msg.className = 'text-[10px] mt-1 text-red-400';
+                    msg.className = 'text-xs mt-1 text-red-400';
                 }
             } catch {
                 msg.textContent = '✗ Error';
-                msg.className = 'text-[10px] mt-1 text-red-400';
+                msg.className = 'text-xs mt-1 text-red-400';
             }
             msg.classList.remove('hidden');
             setTimeout(() => msg.classList.add('hidden'), 3000);
@@ -3931,11 +3924,11 @@
                     text += ' (previous key grace until ' + until + ')';
                 }
                 statusEl.textContent = text;
-                statusEl.className = 'text-[10px] text-green-400';
+                statusEl.className = 'text-xs text-green-400';
                 if (revokeBtn) revokeBtn.classList.remove('hidden');
             } else {
                 statusEl.textContent = 'HMAC-SHA256 signing: not configured';
-                statusEl.className = 'text-[10px] text-slate-400';
+                statusEl.className = 'text-xs text-slate-400';
                 if (revokeBtn) revokeBtn.classList.add('hidden');
             }
         }
@@ -3953,7 +3946,7 @@
                     const err = await res.json().catch(() => ({}));
                     if (msg) {
                         msg.textContent = err.reason || 'Failed to generate signing secret.';
-                        msg.className = 'text-[10px] mt-1 text-red-400';
+                        msg.className = 'text-xs mt-1 text-red-400';
                         msg.classList.remove('hidden');
                     }
                     return;
@@ -3972,13 +3965,13 @@
                     msg.textContent = data.graceUntil
                         ? 'Secret rotated. Previous secret remains accepted for 24 hours.'
                         : 'Webhook signing secret generated.';
-                    msg.className = 'text-[10px] mt-1 text-green-400';
+                    msg.className = 'text-xs mt-1 text-green-400';
                     msg.classList.remove('hidden');
                 }
             } catch {
                 if (msg) {
                     msg.textContent = 'Network error while rotating signing secret.';
-                    msg.className = 'text-[10px] mt-1 text-red-400';
+                    msg.className = 'text-xs mt-1 text-red-400';
                     msg.classList.remove('hidden');
                 }
             }
@@ -4020,7 +4013,7 @@
                     document.getElementById('webhook-secret-created-banner')?.classList.add('hidden');
                     if (msg) {
                         msg.textContent = 'Webhook signing secret revoked.';
-                        msg.className = 'text-[10px] mt-1 text-slate-400';
+                        msg.className = 'text-xs mt-1 text-slate-400';
                         msg.classList.remove('hidden');
                     }
                 }
@@ -4051,12 +4044,12 @@
                 const user = await resp.json();
                 currentUser = user;
                 msg.textContent = '✓ Saved';
-                msg.className = 'text-[10px] mt-1 text-green-400';
+                msg.className = 'text-xs mt-1 text-green-400';
                 msg.classList.remove('hidden');
                 setTimeout(() => msg.classList.add('hidden'), 2500);
             } catch(err) {
                 msg.textContent = '✗ Failed: ' + err.message;
-                msg.className = 'text-[10px] mt-1 text-red-400';
+                msg.className = 'text-xs mt-1 text-red-400';
                 msg.classList.remove('hidden');
             } finally {
                 btn.textContent = 'Save Channels';
@@ -4084,10 +4077,10 @@
                     msg.textContent = 'Several chats found — the latest is filled in; Save to keep it: '
                         + chats.slice(0, 5).map(c => String(c.name || c.id) + ' (' + String(c.id) + ')').join(', ');
                 }
-                msg.className = 'text-[10px] mt-1 text-green-400';
+                msg.className = 'text-xs mt-1 text-green-400';
             } catch (err) {
                 msg.textContent = '✗ ' + err.message;
-                msg.className = 'text-[10px] mt-1 text-red-400';
+                msg.className = 'text-xs mt-1 text-red-400';
             } finally {
                 msg.classList.remove('hidden');
                 btn.textContent = 'Detect';
@@ -4115,7 +4108,7 @@
                 if (failed.length) parts.push('failed: ' + failed.join(', '));
                 if (skipped.length) parts.push('not configured: ' + skipped.join(', '));
                 msg.textContent = (failed.length ? '⚠ ' : succeeded.length ? '✓ ' : '✗ ') + parts.join(' · ');
-                msg.className = 'text-[10px] mt-1 ' + (failed.length ? 'text-amber-400' : succeeded.length ? 'text-green-400' : 'text-red-400');
+                msg.className = 'text-xs mt-1 ' + (failed.length ? 'text-amber-400' : succeeded.length ? 'text-green-400' : 'text-red-400');
                 msg.classList.remove('hidden');
                 setTimeout(() => msg.classList.add('hidden'), 2500);
             } catch(err) {
@@ -4250,24 +4243,24 @@
                     inputEl.className = 'text-slate-300 font-mono text-xs flex-grow truncate';
                     inputEl.textContent = s.input || '';
                     const statusEl = document.createElement('span');
-                    statusEl.className = 'text-[10px] ' + statusColor + ' uppercase flex-shrink-0';
+                    statusEl.className = 'text-xs ' + statusColor + ' uppercase flex-shrink-0';
                     statusEl.textContent = s.status;
                     const hitsEl = document.createElement('span');
-                    hitsEl.className = 'text-[10px] text-brand-500 flex-shrink-0';
+                    hitsEl.className = 'text-xs text-brand-500 flex-shrink-0';
                     hitsEl.textContent = (s.resultCount || 0) + ' hit' + (s.resultCount !== 1 ? 's' : '');
                     const dateEl = document.createElement('span');
-                    dateEl.className = 'text-[10px] text-slate-600 flex-shrink-0';
+                    dateEl.className = 'text-xs text-slate-600 flex-shrink-0';
                     dateEl.textContent = date;
                     div.appendChild(inputEl);
                     if (riskCls) {
                         const riskEl = document.createElement('span');
-                        riskEl.className = `text-[10px] border rounded px-1 flex-shrink-0 ${riskCls}`;
+                        riskEl.className = `text-xs border rounded px-1 flex-shrink-0 ${riskCls}`;
                         riskEl.textContent = s.riskLevel + ' ' + s.riskScore;
                         div.appendChild(riskEl);
                         if (prevSameTarget) {
                             const rDelta = Number(s.riskScore) - Number(prevSameTarget.riskScore);
                             const trendEl = document.createElement('span');
-                            trendEl.className = 'text-[10px] font-mono px-1 rounded flex-shrink-0 ' + (
+                            trendEl.className = 'text-xs font-mono px-1 rounded flex-shrink-0 ' + (
                                 rDelta > 0 ? 'text-red-400' : rDelta < 0 ? 'text-brand-400' : 'text-slate-400'
                             );
                             trendEl.textContent = rDelta > 0 ? ('↑+' + rDelta) : rDelta < 0 ? ('↓−' + Math.abs(rDelta)) : '=0';
@@ -4280,27 +4273,27 @@
                     div.appendChild(dateEl);
                     if (s.scanID) {
                         const viewBtn = document.createElement('button');
-                        viewBtn.className = 'text-[10px] text-brand-400 hover:text-brand-300 flex-shrink-0 underline';
+                        viewBtn.className = 'text-xs text-brand-400 hover:text-brand-300 flex-shrink-0 underline';
                         viewBtn.textContent = 'VIEW';
                         viewBtn.addEventListener('click', () => loadScanByID(s.scanID));
                         div.appendChild(viewBtn);
                         if (s.status === 'completed') {
                             const pdfBtn = document.createElement('a');
-                            pdfBtn.className = 'text-[10px] text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
+                            pdfBtn.className = 'text-xs text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
                             pdfBtn.textContent = 'PDF';
                             pdfBtn.href = '/api/report/' + encodeURIComponent(s.scanID);
                             pdfBtn.target = '_blank';
                             pdfBtn.rel = 'noopener noreferrer';
                             div.appendChild(pdfBtn);
                             const jsonBtn = document.createElement('a');
-                            jsonBtn.className = 'text-[10px] text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
+                            jsonBtn.className = 'text-xs text-slate-400 hover:text-slate-200 flex-shrink-0 underline';
                             jsonBtn.textContent = 'JSON';
                             jsonBtn.href = '/api/export/' + encodeURIComponent(s.scanID);
                             jsonBtn.download = '';
                             div.appendChild(jsonBtn);
                             if (currentUser) {
                                 const tagBtn = document.createElement('button');
-                                tagBtn.className = 'text-[10px] text-slate-400 hover:text-brand-400 flex-shrink-0';
+                                tagBtn.className = 'text-xs text-slate-400 hover:text-brand-400 flex-shrink-0';
                                 tagBtn.textContent = '🏷';
                                 tagBtn.title = 'Manage tags';
                                 tagBtn.addEventListener('click', () => openTagDropdown(s.scanID, tagBtn));
@@ -4308,17 +4301,17 @@
 
                                 // Compare button for diff
                                 const cmpBtn = document.createElement('button');
-                                cmpBtn.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors';
+                                cmpBtn.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors';
                                 const updateCmpBtn = () => {
                                     if (diffSelectA && diffSelectA.scanID === s.scanID) {
                                         cmpBtn.textContent = '✕ A';
-                                        cmpBtn.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-brand-500/60 text-brand-400';
+                                        cmpBtn.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-brand-500/60 text-brand-400';
                                     } else if (diffSelectA) {
                                         cmpBtn.textContent = 'vs B';
-                                        cmpBtn.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-green-600/60 text-green-400';
+                                        cmpBtn.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-green-600/60 text-green-400';
                                     } else {
                                         cmpBtn.textContent = '⇄';
-                                        cmpBtn.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-dark-600 text-slate-500 hover:text-brand-400 hover:border-brand-500/50';
+                                        cmpBtn.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-dark-600 text-slate-500 hover:text-brand-400 hover:border-brand-500/50';
                                     }
                                 };
                                 updateCmpBtn();
@@ -4329,24 +4322,24 @@
                                         // Reset all compare buttons
                                         document.querySelectorAll('[data-cmp-btn]').forEach(b => {
                                             b.textContent = '⇄';
-                                            b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-dark-600 text-slate-500 hover:text-brand-400 hover:border-brand-500/50';
+                                            b.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-dark-600 text-slate-500 hover:text-brand-400 hover:border-brand-500/50';
                                         });
                                     } else if (diffSelectA) {
                                         openDiffModal(diffSelectA.scanID, s.scanID);
                                         diffSelectA = null;
                                         document.querySelectorAll('[data-cmp-btn]').forEach(b => {
                                             b.textContent = '⇄';
-                                            b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-dark-600 text-slate-500 hover:text-brand-400 hover:border-brand-500/50';
+                                            b.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-dark-600 text-slate-500 hover:text-brand-400 hover:border-brand-500/50';
                                         });
                                     } else {
                                         diffSelectA = { scanID: s.scanID };
                                         document.querySelectorAll('[data-cmp-btn]').forEach(b => {
                                             if (b.dataset.cmpBtn === String(s.scanID)) {
                                                 b.textContent = '✕ A';
-                                                b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-brand-500/60 text-brand-400';
+                                                b.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-brand-500/60 text-brand-400';
                                             } else {
                                                 b.textContent = 'vs B';
-                                                b.className = 'text-[10px] flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-green-600/60 text-green-400';
+                                                b.className = 'text-xs flex-shrink-0 px-1.5 py-0.5 rounded border transition-colors border-green-600/60 text-green-400';
                                             }
                                         });
                                     }
@@ -4400,7 +4393,7 @@
             if (!userTags.length) { container.textContent = 'No tags yet.'; return; }
             userTags.forEach(t => {
                 const chip = document.createElement('span');
-                chip.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-white';
+                chip.className = 'flex items-center gap-1 px-2 py-0.5 rounded text-xs text-white';
                 chip.style.background = safeTagColour(t.colour);
                 chip.textContent = t.name;
                 const del = document.createElement('button');
@@ -4516,7 +4509,7 @@
                 el.textContent = '';
                 items.forEach(ss => {
                     const wrap = document.createElement('div');
-                    wrap.className = 'bg-dark-900 rounded px-2 py-1.5 border border-dark-700 text-[10px] flex flex-col gap-1.5';
+                    wrap.className = 'bg-dark-900 rounded px-2 py-1.5 border border-dark-700 text-xs flex flex-col gap-1.5';
 
                     const row = document.createElement('div');
                     row.className = 'flex flex-wrap items-center gap-2';
@@ -4554,7 +4547,7 @@
                     wrap.appendChild(row);
 
                     const editor = document.createElement('div');
-                    editor.className = 'hidden pt-1.5 border-t border-dark-700/70 flex flex-wrap items-center gap-2 text-[10px] text-slate-300';
+                    editor.className = 'hidden pt-1.5 border-t border-dark-700/70 flex flex-wrap items-center gap-2 text-xs text-slate-300';
                     const pol = ss.alertPolicy || { minRiskScore: null, alertOnNewPort: true, alertOnNewCVE: true, alertOnNewBreach: true, alertOnAnyNew: true };
 
                     const minLabel = document.createElement('label');
@@ -4797,7 +4790,7 @@
               <div class="px-3 py-2 hover:bg-dark-700 cursor-pointer flex gap-2 items-start ${n.isRead ? 'opacity-50' : ''}" data-scanid="${escapeHtml(String(n.scanID))}" data-notifid="${escapeHtml(String(n.id))}">
                 <span class="mt-0.5 text-base">${n.isRead ? '🔔' : '🆕'}</span>
                 <div class="flex-1 min-w-0">
-                  <div class="text-[11px] text-slate-200 leading-snug">${escapeHtml(n.message)}</div>
+                  <div class="text-xs text-slate-200 leading-snug">${escapeHtml(n.message)}</div>
                   <div class="text-[9px] text-slate-500 mt-0.5">${timeAgo(n.createdAt)}</div>
                 </div>
               </div>`).join('');
@@ -4828,8 +4821,8 @@
                 el.innerHTML = data.correlations.map(c => `
                   <div class="rounded-sm bg-dark-700 px-2 py-1.5 mb-1">
                     <div class="flex items-center gap-1 flex-wrap">
-                      <span class="text-[10px] font-semibold text-brand-400 uppercase">${escapeHtml(c.entityType)}</span>
-                      <span class="text-[11px] text-slate-200 font-mono">${escapeHtml(c.entity)}</span>
+                      <span class="text-xs font-semibold text-brand-400 uppercase">${escapeHtml(c.entityType)}</span>
+                      <span class="text-xs text-slate-200 font-mono">${escapeHtml(c.entity)}</span>
                     </div>
                     <div class="text-[9px] text-slate-400 mt-0.5">Found in ${c.occurrences.length} scan${c.occurrences.length !== 1 ? 's' : ''}: ${c.occurrences.map(o => escapeHtml(o.input)).join(', ')}</div>
                   </div>`).join('');
@@ -4875,7 +4868,7 @@
             const msg = document.getElementById('verified-targets-msg');
             if (!msg) return;
             msg.textContent = text;
-            msg.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            msg.className = 'text-xs mt-1 ' + (cls || 'text-slate-400');
             msg.classList.toggle('hidden', !text);
         }
         async function apiReason(res) {
@@ -4898,10 +4891,10 @@
             const own = document.createElement('div');
             own.className = 'flex items-center gap-2 bg-dark-900 rounded-sm px-2 py-1 js-verified-target';
             const ownValue = document.createElement('span');
-            ownValue.className = 'text-[11px] text-slate-200 font-mono wrap-anywhere grow';
+            ownValue.className = 'text-xs text-slate-200 font-mono wrap-anywhere grow';
             ownValue.textContent = String(data.accountEmail || '');
             const ownState = document.createElement('span');
-            ownState.className = 'text-[10px] ' + (data.accountEmailVerified ? 'text-green-400' : 'text-amber-400');
+            ownState.className = 'text-xs ' + (data.accountEmailVerified ? 'text-green-400' : 'text-amber-400');
             ownState.textContent = data.accountEmailVerified ? 'account email · verified' : 'account email · verify it first';
             own.append(ownValue, ownState);
             container.appendChild(own);
@@ -4922,17 +4915,17 @@
             const line = document.createElement('div');
             line.className = 'flex items-center gap-2';
             const label = document.createElement('span');
-            label.className = 'text-[11px] text-slate-200 font-mono wrap-anywhere grow';
+            label.className = 'text-xs text-slate-200 font-mono wrap-anywhere grow';
             label.textContent = value;
             const state = document.createElement('span');
-            state.className = 'text-[10px] ' + (target.verified ? 'text-green-400' : 'text-amber-400');
+            state.className = 'text-xs ' + (target.verified ? 'text-green-400' : 'text-amber-400');
             const how = { email_code: 'code by email', dns_txt: 'DNS TXT record', well_known_file: 'file on the site' };
             state.textContent = target.verified
                 ? 'verified · ' + (how[target.method] || String(target.method || ''))
                 : (target.kind === 'email' ? 'waiting for the code' : 'waiting for the token');
             const remove = document.createElement('button');
             remove.type = 'button';
-            remove.className = 'text-red-400 hover:text-red-300 text-[10px] min-h-6 px-1';
+            remove.className = 'text-red-400 hover:text-red-300 text-xs min-h-6 px-1';
             remove.setAttribute('aria-label', 'Remove ' + value);
             remove.textContent = '✕';
             remove.addEventListener('click', async () => {
@@ -4965,7 +4958,7 @@
             };
             if (target.kind === 'email') {
                 const hint = document.createElement('p');
-                hint.className = 'text-[10px] text-slate-500';
+                hint.className = 'text-xs text-slate-500';
                 hint.textContent = 'Enter the 6-digit code we emailed to this address.';
                 const form = document.createElement('div');
                 form.className = 'flex gap-2';
@@ -4993,10 +4986,10 @@
             }
             const steps = target.instructions || {};
             const intro = document.createElement('p');
-            intro.className = 'text-[10px] text-slate-500';
+            intro.className = 'text-xs text-slate-500';
             intro.textContent = 'Publish this token in one of two ways, then press Check:';
             const dns = document.createElement('p');
-            dns.className = 'text-[10px] text-slate-400 wrap-anywhere';
+            dns.className = 'text-xs text-slate-400 wrap-anywhere';
             dns.append(document.createTextNode('DNS: a TXT record named '));
             const dnsName = document.createElement('code');
             dnsName.className = 'bg-dark-800 px-1 rounded-sm text-brand-400 select-all';
@@ -5006,7 +4999,7 @@
             dnsValue.textContent = String(steps.txtValue || '');
             dns.append(dnsName, document.createTextNode(' with the value '), dnsValue);
             const file = document.createElement('p');
-            file.className = 'text-[10px] text-slate-400 wrap-anywhere';
+            file.className = 'text-xs text-slate-400 wrap-anywhere';
             file.append(document.createTextNode('or a file at '));
             const fileURL = document.createElement('code');
             fileURL.className = 'bg-dark-800 px-1 rounded-sm text-brand-400 select-all';
@@ -5050,7 +5043,7 @@
             const el = document.getElementById('api-keys-msg');
             if (!el) return;
             el.textContent = text;
-            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.className = 'text-xs mt-1 ' + (cls || 'text-slate-400');
             el.classList.toggle('hidden', !text);
         }
         async function loadAPIKeys() {
@@ -5058,13 +5051,13 @@
             if (!container) return;
             try {
                 const res = await fetch('/api/auth/api-keys', { credentials: 'include' });
-                if (!res.ok) { container.innerHTML = '<p class="text-[10px] text-slate-500">Not signed in.</p>'; return; }
+                if (!res.ok) { container.innerHTML = '<p class="text-xs text-slate-500">Not signed in.</p>'; return; }
                 const keys = await res.json();
                 renderAPIKeys(keys, container);
-            } catch { container.innerHTML = '<p class="text-[10px] text-red-400">Error loading keys.</p>'; }
+            } catch { container.innerHTML = '<p class="text-xs text-red-400">Error loading keys.</p>'; }
         }
         function renderAPIKeys(keys, container) {
-            if (!keys.length) { container.innerHTML = '<p class="text-[10px] text-slate-500">No API keys yet.</p>'; return; }
+            if (!keys.length) { container.innerHTML = '<p class="text-xs text-slate-500">No API keys yet.</p>'; return; }
             container.replaceChildren();
             for (const key of keys) {
                 const row = document.createElement('div');
@@ -5074,7 +5067,7 @@
                 top.className = 'flex items-center justify-between gap-2';
 
                 const label = document.createElement('span');
-                label.className = 'text-[11px] text-slate-200 font-mono truncate';
+                label.className = 'text-xs text-slate-200 font-mono truncate';
                 label.append(document.createTextNode(String(key.label || 'Unnamed') + ' — '));
                 const preview = document.createElement('code');
                 preview.className = 'text-brand-400';
@@ -5083,7 +5076,7 @@
 
                 const remove = document.createElement('button');
                 remove.type = 'button';
-                remove.className = 'text-red-400 hover:text-red-300 text-[10px] min-h-6 px-1';
+                remove.className = 'text-red-400 hover:text-red-300 text-xs min-h-6 px-1';
                 remove.setAttribute('aria-label', 'Delete API key ' + String(key.label || 'Unnamed'));
                 remove.textContent = '✕';
                 remove.addEventListener('click', () => deleteAPIKey(String(key.id || '')));
@@ -5091,7 +5084,7 @@
                 row.appendChild(top);
 
                 const meta = document.createElement('div');
-                meta.className = 'flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[10px] text-slate-500';
+                meta.className = 'flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-slate-500';
                 const scopes = Array.isArray(key.scopes) && key.scopes.length ? key.scopes.join(', ') : 'full access';
                 const scopeSpan = document.createElement('span');
                 scopeSpan.className = 'font-mono text-slate-400';
@@ -5171,7 +5164,7 @@
             const el = document.getElementById('passkeys-msg');
             if (!el) return;
             el.textContent = text;
-            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.className = 'text-xs mt-1 ' + (cls || 'text-slate-400');
             el.classList.toggle('hidden', !text);
         }
         async function loadPasskeys() {
@@ -5200,7 +5193,7 @@
             container.replaceChildren();
             if (!list.length) {
                 const empty = document.createElement('p');
-                empty.className = 'text-[10px] text-slate-500';
+                empty.className = 'text-xs text-slate-500';
                 empty.textContent = 'No passkeys registered yet.';
                 container.appendChild(empty);
                 return;
@@ -5213,12 +5206,12 @@
                 info.className = 'min-w-0';
 
                 const title = document.createElement('p');
-                title.className = 'text-[11px] text-slate-200 font-semibold truncate';
+                title.className = 'text-xs text-slate-200 font-semibold truncate';
                 title.textContent = String(pk.label || 'Passkey');
                 info.appendChild(title);
 
                 const meta = document.createElement('p');
-                meta.className = 'text-[10px] text-slate-500';
+                meta.className = 'text-xs text-slate-500';
                 const parts = [];
                 if (Array.isArray(pk.transports) && pk.transports.length) {
                     parts.push(pk.transports.join(', '));
@@ -5237,7 +5230,7 @@
 
                 const revokeBtn = document.createElement('button');
                 revokeBtn.type = 'button';
-                revokeBtn.className = 'min-h-6 text-[10px] px-2 py-0.5 bg-red-700/80 hover:bg-red-600 text-white rounded-sm transition-colors';
+                revokeBtn.className = 'min-h-6 text-xs px-2 py-0.5 bg-red-700/80 hover:bg-red-600 text-white rounded-sm transition-colors';
                 revokeBtn.textContent = 'Revoke';
                 revokeBtn.setAttribute('aria-label', 'Revoke passkey ' + String(pk.label || 'Passkey'));
                 revokeBtn.addEventListener('click', () => revokePasskey(String(pk.id || ''), String(pk.label || 'Passkey')));
@@ -5357,7 +5350,7 @@
             const el = document.getElementById('export-jobs-msg');
             if (!el) return;
             el.textContent = text;
-            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.className = 'text-xs mt-1 ' + (cls || 'text-slate-400');
             el.classList.toggle('hidden', !text);
         }
         async function loadExportJobs() {
@@ -5388,15 +5381,15 @@
                 const info = document.createElement('div');
                 info.className = 'flex items-center gap-2 min-w-0';
                 const fmtBadge = document.createElement('span');
-                fmtBadge.className = 'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-sm bg-dark-700 text-brand-400 font-mono';
+                fmtBadge.className = 'text-xs font-bold uppercase px-1.5 py-0.5 rounded-sm bg-dark-700 text-brand-400 font-mono';
                 fmtBadge.textContent = fmt;
                 const statusEl = document.createElement('span');
                 const statusColor = status === 'completed' ? 'text-green-400'
                     : (status === 'failed' || status === 'cancelled' ? 'text-red-400' : 'text-amber-400');
-                statusEl.className = 'text-[10px] uppercase font-mono ' + statusColor;
+                statusEl.className = 'text-xs uppercase font-mono ' + statusColor;
                 statusEl.textContent = status;
                 const scanShort = document.createElement('span');
-                scanShort.className = 'text-[10px] text-slate-500 font-mono truncate';
+                scanShort.className = 'text-xs text-slate-500 font-mono truncate';
                 scanShort.textContent = 'scan ' + String(job.scanID || '').slice(0, 8);
                 info.append(fmtBadge, statusEl, scanShort);
 
@@ -5405,18 +5398,18 @@
                 if (status === 'completed') {
                     const dl = document.createElement('a');
                     dl.href = '/api/export-jobs/' + encodeURIComponent(id) + '/download';
-                    dl.className = 'min-h-6 inline-flex items-center text-[10px] px-2 py-0.5 bg-brand-600 hover:bg-brand-500 text-white rounded-sm';
+                    dl.className = 'min-h-6 inline-flex items-center text-xs px-2 py-0.5 bg-brand-600 hover:bg-brand-500 text-white rounded-sm';
                     dl.textContent = '⬇ Download';
                     const mf = document.createElement('button');
                     mf.type = 'button';
-                    mf.className = 'min-h-6 text-[10px] px-2 py-0.5 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm';
+                    mf.className = 'min-h-6 text-xs px-2 py-0.5 bg-dark-700 hover:bg-dark-600 text-slate-300 rounded-sm';
                     mf.textContent = 'Manifest';
                     mf.addEventListener('click', () => inspectExportManifest(id));
                     actions.append(dl, mf);
                 } else if (status === 'pending' || status === 'processing') {
                     const cancel = document.createElement('button');
                     cancel.type = 'button';
-                    cancel.className = 'min-h-6 text-[10px] px-2 py-0.5 bg-red-900/50 hover:bg-red-800 text-red-200 rounded-sm';
+                    cancel.className = 'min-h-6 text-xs px-2 py-0.5 bg-red-900/50 hover:bg-red-800 text-red-200 rounded-sm';
                     cancel.textContent = 'Cancel';
                     cancel.addEventListener('click', async () => {
                         await fetch('/api/export-jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST', credentials: 'include' });
@@ -5498,7 +5491,7 @@
             const el = document.getElementById('account-gdpr-msg');
             if (!el) return;
             el.textContent = text;
-            el.className = 'text-[10px] mt-1 ' + (cls || 'text-slate-400');
+            el.className = 'text-xs mt-1 ' + (cls || 'text-slate-400');
             el.classList.toggle('hidden', !text);
         }
         document.getElementById('account-export-btn')?.addEventListener('click', async () => {
@@ -5581,9 +5574,9 @@
                 body: JSON.stringify({ retentionDays })
             });
             if (res.ok) {
-                status.textContent = '✓ Saved'; status.className = 'text-[10px] mt-1 text-green-400';
+                status.textContent = '✓ Saved'; status.className = 'text-xs mt-1 text-green-400';
             } else {
-                status.textContent = '✗ Error saving.'; status.className = 'text-[10px] mt-1 text-red-400';
+                status.textContent = '✗ Error saving.'; status.className = 'text-xs mt-1 text-red-400';
             }
             status.classList.remove('hidden');
             setTimeout(() => status.classList.add('hidden'), 3000);
@@ -5610,7 +5603,7 @@
             if (!countEl) return;
             const count = parseUniqueBulkTargets().length;
             countEl.textContent = `${count} / 10`;
-            countEl.className = 'text-[10px] font-mono ' + (count > 10 ? 'text-red-400 font-bold' : 'text-slate-400');
+            countEl.className = 'text-xs font-mono ' + (count > 10 ? 'text-red-400 font-bold' : 'text-slate-400');
         }
         document.getElementById('bulk-targets-textarea')?.addEventListener('input', updateBulkTargetCount);
         document.getElementById('bulk-scan-open-btn').addEventListener('click', () => {
@@ -5678,13 +5671,13 @@
                     const right = document.createElement('div');
                     right.className = 'flex items-center gap-2 shrink-0';
                     const state = document.createElement('span');
-                    state.className = 'text-[10px] uppercase font-mono ' + (item.status === 'started' ? 'text-green-400' : item.status === 'skipped' ? 'text-amber-400' : 'text-red-400');
+                    state.className = 'text-xs uppercase font-mono ' + (item.status === 'started' ? 'text-green-400' : item.status === 'skipped' ? 'text-amber-400' : 'text-red-400');
                     state.textContent = String(item.status || 'unknown');
                     right.appendChild(state);
                     if (item.scanID) {
                         const openBtn = document.createElement('button');
                         openBtn.type = 'button';
-                        openBtn.className = 'min-h-6 text-[10px] px-2 py-0.5 bg-brand-600 hover:bg-brand-500 text-white rounded-sm font-bold';
+                        openBtn.className = 'min-h-6 text-xs px-2 py-0.5 bg-brand-600 hover:bg-brand-500 text-white rounded-sm font-bold';
                         openBtn.textContent = 'Open →';
                         openBtn.addEventListener('click', () => {
                             document.getElementById('bulk-scan-modal').classList.add('hidden');
@@ -5930,14 +5923,14 @@
 
                     if (activeFilter === 'all' || activeFilter === 'surface') {
                         const surfWrap = mkEl('section', 'bg-dark-900 border border-dark-700 rounded-lg p-3 space-y-2.5 js-diff-surface');
-                        surfWrap.appendChild(mkEl('h3', 'text-[11px] uppercase tracking-widest font-bold text-slate-200', 'Side-by-Side Attack Surface (A vs B)'));
+                        surfWrap.appendChild(mkEl('h3', 'text-xs uppercase tracking-widest font-bold text-slate-200', 'Side-by-Side Attack Surface (A vs B)'));
 
                         const grid = mkEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
                         const mkSurfaceCol = (label, info, surf) => {
                             const col = mkEl('div', 'bg-dark-800 border border-dark-700 rounded-sm p-2.5 space-y-1.5');
                             const dateStr = info.scannedAt ? new Date(info.scannedAt * 1000).toLocaleString() : '—';
                             col.appendChild(mkEl('div', 'text-xs font-bold text-white', `${label} · ${info.input || ''}`));
-                            col.appendChild(mkEl('div', 'text-[10px] text-slate-400', `Scanned: ${dateStr} · ${info.resultCount || 0} findings`));
+                            col.appendChild(mkEl('div', 'text-xs text-slate-400', `Scanned: ${dateStr} · ${info.resultCount || 0} findings`));
                             const metrics = mkEl('div', 'grid grid-cols-3 gap-1.5 pt-1');
                             for (const [mLabel, mVal] of [
                                 ['Ports', surf.openPortCount || 0],
@@ -5947,7 +5940,7 @@
                                 const box = mkEl('div', 'bg-dark-900 border border-dark-700 rounded-sm px-2 py-1 text-center');
                                 box.append(
                                     mkEl('div', 'text-xs font-bold text-white font-mono', mVal),
-                                    mkEl('div', 'text-[10px] text-slate-400', mLabel)
+                                    mkEl('div', 'text-xs text-slate-400', mLabel)
                                 );
                                 metrics.appendChild(box);
                             }
@@ -5956,7 +5949,7 @@
                             if (gradeEntries.length) {
                                 col.appendChild(mkEl(
                                     'div',
-                                    'text-[11px] text-slate-300 pt-1 break-words',
+                                    'text-xs text-slate-300 pt-1 break-words',
                                     'Posture: ' + gradeEntries.map(([d, g]) => `${d} (${g})`).join(', ')
                                 ));
                             }
@@ -5988,7 +5981,7 @@
                     const appendFindingsSection = (title, accentBorder, badgeCls, items) => {
                         if (!items.length) return;
                         const sec = mkEl('section', 'space-y-2');
-                        sec.appendChild(mkEl('h3', 'text-[11px] uppercase tracking-widest font-bold ' + badgeCls, `${title} (${items.length})`));
+                        sec.appendChild(mkEl('h3', 'text-xs uppercase tracking-widest font-bold ' + badgeCls, `${title} (${items.length})`));
                         const stack = mkEl('div', 'flex flex-col gap-2');
                         for (const r of items) {
                             const card = mkEl('div', `text-xs bg-dark-900 rounded-sm px-3 py-2 border ${accentBorder}`);
@@ -6027,7 +6020,7 @@
                 ]) {
                     const pill = mkEl(
                         'button',
-                        'min-h-6 text-[11px] px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
+                        'min-h-6 text-xs px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
                             fKey === activeFilter
                                 ? 'bg-brand-600 border-brand-500 text-white'
                                 : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
@@ -6042,7 +6035,7 @@
                         for (const other of filterBar.querySelectorAll('button')) {
                             const on = other.dataset.diffFilter === fKey;
                             other.setAttribute('aria-pressed', on ? 'true' : 'false');
-                            other.className = 'min-h-6 text-[11px] px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
+                            other.className = 'min-h-6 text-xs px-2.5 py-1 rounded-sm border transition-colors font-semibold ' + (
                                 on
                                     ? 'bg-brand-600 border-brand-500 text-white'
                                     : 'bg-dark-900 hover:bg-dark-700 border-dark-700 text-slate-300'
@@ -6228,7 +6221,7 @@
                 lbl.className = 'truncate';
                 lbl.textContent = item.label;
                 const hint = document.createElement('span');
-                hint.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-slate-400 shrink-0';
+                hint.className = 'text-xs font-mono px-1.5 py-0.5 rounded-sm bg-dark-800 border border-dark-600 text-slate-400 shrink-0';
                 hint.textContent = item.hint;
                 btn.append(lbl, hint);
                 btn.addEventListener('mouseenter', () => {

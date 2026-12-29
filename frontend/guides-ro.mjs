@@ -263,6 +263,7 @@ export const roPages = [
         lead: 'Află dacă cineva poate trimite emailuri falsificate de pe domeniul tău și dacă traficul SMTP este protejat prin SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI și DANE TLSA.',
         example: 'exemplu.ro',
         app: domainCheckApp,
+        short: 'Securitate email domeniu',
         summary: domainCheckSummary.ro,
         body: `
 <h2>Ce verifică testul de securitate email</h2>

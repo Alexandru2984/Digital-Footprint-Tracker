@@ -12,6 +12,8 @@
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#0f172a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Digital Footprint Tracker">
 <meta property="og:locale" content="en_US">
@@ -23,7 +25,7 @@
 <meta name="twitter:title" content="Privacy-First OSINT Tool — Comparing Attribution Scoring vs Single-Purpose Tools">
 <meta name="twitter:description" content="How Digital Footprint Tracker compares to single-purpose breach checks, username sweeps and attack-surface scanners: 69 integrated sources, attribution scoring, graphs and zero tracking.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=c0943ba759b8" integrity="sha384-9xAuZf6pMvlDzyXrRc/9j/JUpYWXv9N9IjCGUuyoZuj3nZQtHCpUjVU0LpwE0ks8" crossorigin="anonymous">
+<link rel="stylesheet" href="/content.css?v=ef4f58cf8f4d" integrity="sha384-docZC2xTisy4oMsZuuSZ9sNbda2qX0IQMhABKBo+rgXgjwUiDGebQYOd6rX3Srtz" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -99,12 +101,6 @@
 <a class="brand" href="/">OSINT <span>Footprint Tracker</span></a>
 <nav class="site-nav" aria-label="Guides">
 <a href="/tools/">Tools</a>
-<a href="/email-lookup/">Email</a>
-<a href="/username-search/">Username</a>
-<a href="/domain-osint/">Domain</a>
-<a href="/ip-lookup/">IP</a>
-<a href="/phone-lookup/">Phone</a>
-<a href="/data-breach-check/">Breaches</a>
 <a href="/sources/">Sources</a>
 <a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
@@ -145,25 +141,34 @@
 </main>
 <footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
-<a href="/">Scanner</a>
-<a href="/tools/">Tools</a>
+<div><h2>Free tools</h2>
+<a href="/email-security-check/">Domain email security</a>
+<a href="/browser-fingerprint-test/">Browser fingerprint</a>
+<a href="/photo-metadata-remover/">Photo metadata</a>
+<a href="/email-header-analyzer/">Email headers</a>
+<a href="/leaked-password-check/">Leaked password</a>
+</div>
+<div><h2>Look up</h2>
 <a href="/email-lookup/">Email</a>
 <a href="/username-search/">Username</a>
 <a href="/domain-osint/">Domain</a>
 <a href="/ip-lookup/">IP</a>
 <a href="/phone-lookup/">Phone</a>
 <a href="/data-breach-check/">Breaches</a>
+<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
+<a href="/easm-ci-gate/">EASM CI / SARIF</a>
+</div>
+<div><h2>About</h2>
+<a href="/">Scanner</a>
 <a href="/sources/">Sources</a>
 <a href="/status/">Status</a>
 <a href="/how-it-works/">How it works</a>
 <a href="/faq/">FAQ</a>
-<a href="/email-security-check/">Email Security</a>
-<a href="/rpki-bgp-check/">RPKI &amp; BGP</a>
-<a href="/easm-ci-gate/">EASM CI / SARIF</a>
 <a href="/osint-alternatives/">Alternatives</a>
 <a href="/privacy.html">Privacy</a>
 <a href="/terms.html">Terms</a>
 <a href="/acceptable-use.html">Acceptable use</a>
+</div>
 </nav>
 <p>Digital Footprint Tracker — privacy-first OSINT, no third-party scripts.</p>
 </div></footer>

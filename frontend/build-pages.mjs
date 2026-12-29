@@ -281,6 +281,7 @@ const pages = [
         lead: 'Find out whether anyone can spoof email from your domain and whether inbound mail is protected in transit across SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA, BIMI and DANE TLSA.',
         example: 'example.com',
         app: domainCheckApp,
+        short: 'Domain email security',
         summary: domainCheckSummary.en,
         body: `
 <h2>What the email security check tests</h2>
@@ -509,7 +510,9 @@ const locales = {
         inputLabel: 'Target email, username, domain, IP or phone',
         defaultPlaceholder: 'email, username, domain, IP or +phone',
         submitLabel: 'Scan target →',
-        toolsLabel: 'Free tools', noScript: 'This tool runs in your browser and needs JavaScript.',
+        toolsLabel: 'Free tools', lookupLabel: 'Look up', aboutLabel: 'About',
+        extraNav: [['rpki-bgp-check', 'RPKI & BGP'], ['easm-ci-gate', 'EASM CI / SARIF'], ['osint-alternatives', 'Alternatives']],
+        noScript: 'This tool runs in your browser and needs JavaScript.',
         scanner: 'Scanner', privacy: 'Privacy', terms: 'Terms', acceptable: 'Acceptable use',
         tagline: 'privacy-first OSINT, no third-party scripts.', other: 'ro', otherLabel: 'Română',
     },
@@ -520,7 +523,9 @@ const locales = {
         inputLabel: 'Email, username, domeniu, IP sau telefon de verificat',
         defaultPlaceholder: 'email, username, domeniu, IP sau +telefon',
         submitLabel: 'Verifică acum →',
-        toolsLabel: 'Instrumente gratuite', noScript: 'Instrumentul rulează în browser și are nevoie de JavaScript.',
+        toolsLabel: 'Instrumente gratuite', lookupLabel: 'Caută', aboutLabel: 'Despre',
+        extraNav: [['rpki-bgp-check', 'RPKI / BGP'], ['easm-ci-gate', 'EASM CI / SARIF'], ['osint-alternatives', 'Alternative OSINT']],
+        noScript: 'Instrumentul rulează în browser și are nevoie de JavaScript.',
         scanner: 'Scaner', privacy: 'Confidențialitate', terms: 'Termeni', acceptable: 'Utilizare acceptabilă',
         tagline: 'OSINT cu respect pentru confidențialitate, fără scripturi terțe.', other: 'en', otherLabel: 'English',
     },
@@ -544,37 +549,32 @@ ${toolKeys.filter(key => key !== except).map(key => {
 </div>`;
 }
 
+// The header stays short enough for one or two lines on a phone; every guide
+// is in the footer.
+const headerKeys = ['tools', 'sources', 'status', 'how-it-works', 'faq'];
+
 function header(l, current, otherPath) {
     return `<header class="site-header"><div class="wrap">
 <a class="brand" href="${l.home}">OSINT <span>Footprint Tracker</span></a>
 <nav class="site-nav" aria-label="${l.navLabel}">
-${l.nav.map(([key, label]) => `<a href="${l.path(key)}"${key === current ? ' aria-current="page"' : ''}>${escapeHTML(label)}</a>`).join('\n')}
+${l.nav.filter(([key]) => headerKeys.includes(key)).map(([key, label]) => `<a href="${l.path(key)}"${key === current ? ' aria-current="page"' : ''}>${escapeHTML(label)}</a>`).join('\n')}
 <a href="${otherPath}" hreflang="${l.other}" lang="${l.other}">${l.otherLabel}</a>
 </nav>
 </div></header>`;
 }
 
 function footer(l) {
-    const extraLinks = l.lang === 'ro'
-        ? [
-            ['email-security-check', 'Securitate email'],
-            ['rpki-bgp-check', 'RPKI / BGP'],
-            ['easm-ci-gate', 'EASM CI / SARIF'],
-            ['osint-alternatives', 'Alternative OSINT'],
-        ]
-        : [
-            ['email-security-check', 'Email Security'],
-            ['rpki-bgp-check', 'RPKI & BGP'],
-            ['easm-ci-gate', 'EASM CI / SARIF'],
-            ['osint-alternatives', 'Alternatives'],
-        ];
+    const labels = new Map(l.nav.concat(l.extraNav));
+    const column = (title, links) => `<div><h2>${title}</h2>
+${links.map(([href, label]) => `<a href="${href}">${escapeHTML(label)}</a>`).join('\n')}
+</div>`;
+    const guides = keys => keys.map(key => [l.path(key), labels.get(key)]);
     return `<footer class="site-footer"><div class="wrap">
 <nav aria-label="Site">
-<a href="/">${l.scanner}</a>
-${l.nav.concat(extraLinks).map(([key, label]) => `<a href="${l.path(key)}">${escapeHTML(label)}</a>`).join('\n')}
-<a href="/privacy.html">${l.privacy}</a>
-<a href="/terms.html">${l.terms}</a>
-<a href="/acceptable-use.html">${l.acceptable}</a>
+${column(l.toolsLabel, toolKeys.map(key => [l.path(key), l.page(key).short]))}
+${column(l.lookupLabel, guides(['email-lookup', 'username-search', 'domain-osint', 'ip-lookup', 'phone-lookup', 'data-breach-check', 'rpki-bgp-check', 'easm-ci-gate']))}
+${column(l.aboutLabel, [['/', l.scanner], ...guides(['sources', 'status', 'how-it-works', 'faq', 'osint-alternatives']),
+        ['/privacy.html', l.privacy], ['/terms.html', l.terms], ['/acceptable-use.html', l.acceptable]])}
 </nav>
 <p>${siteName} — ${l.tagline}</p>
 </div></footer>`;
@@ -591,6 +591,8 @@ ${description ? `<meta name="description" content="${escapeHTML(description)}">\
 <meta name="robots" content="${robots}">
 <meta name="theme-color" content="#0f172a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
 ${url ? `<meta property="og:type" content="${type}">
 <meta property="og:site_name" content="${siteName}">
 <meta property="og:locale" content="${l.ogLocale}">
@@ -743,7 +745,7 @@ ${footer(l)}
 `);
 }
 
-const legal = [['privacy.html', '2026-12-02', 'yearly', '0.3'], ['terms.html', '2026-12-02', 'yearly', '0.3'],
+const legal = [['privacy.html', '2026-12-29', 'yearly', '0.3'], ['terms.html', '2026-12-02', 'yearly', '0.3'],
                ['acceptable-use.html', '2026-12-02', 'yearly', '0.3']];
 const entry = (loc, lastmod, freq, priority, alternates = []) => `  <url>
     <loc>${loc}</loc>

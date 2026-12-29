@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { mockAPI } from './fixtures.mjs';
 
+/** With its button where there is one, otherwise with the shortcut. */
+async function openCommandPalette(page) {
+    const button = page.locator('#cmd-palette-open-btn');
+    if (await button.isVisible()) await button.click();
+    else await page.keyboard.press('Control+k');
+}
+
 test('skip navigation and keyboard-help dialog preserve keyboard focus', async ({ page }) => {
     await mockAPI(page);
     await page.goto('/', { waitUntil: 'networkidle' });
@@ -13,8 +20,10 @@ test('skip navigation and keyboard-help dialog preserve keyboard focus', async (
     await expect(page.locator('#main-content')).toBeFocused();
 
     const trigger = page.locator('#kbd-help-trigger');
-    await trigger.focus();
-    await page.keyboard.press('Enter');
+    // Phones have no button for it; the shortcut works everywhere.
+    const hasButton = await trigger.isVisible();
+    if (hasButton) await trigger.focus();
+    await page.keyboard.press(hasButton ? 'Enter' : '?');
     const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
     await expect(dialog).toBeVisible();
     await expect(page.locator('#kbd-help-close')).toBeFocused();
@@ -22,7 +31,7 @@ test('skip navigation and keyboard-help dialog preserve keyboard focus', async (
     await expect(page.locator('#kbd-help-close')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
+    if (hasButton) await expect(trigger).toBeFocused();
 });
 
 test('mobile menu has accurate expanded state and Escape behavior', async ({ page }, testInfo) => {
@@ -505,7 +514,7 @@ test('command palette, quick example chips, and live findings search filter work
     await expect(page.locator('#target-input')).toHaveValue('torvalds');
     await expect(page.locator('#input-type-label')).toHaveText('USERNAME');
 
-    await page.locator('#cmd-palette-open-btn').click();
+    await openCommandPalette(page);
     await expect(page.locator('#cmd-palette-modal')).toBeVisible();
     await page.locator('#cmd-palette-input').fill('surface');
     await expect(page.locator('#cmd-palette-list .js-cmd-option')).toHaveCount(1);
@@ -557,7 +566,7 @@ test('scan preflight, posture scorecards, one-click pivots, session revocation, 
     await expect(page.locator('#input-type-label')).toHaveText('EMAIL');
 
     // Command palette dynamic target preview + ArrowDown + Enter navigation
-    await page.locator('#cmd-palette-open-btn').click();
+    await openCommandPalette(page);
     await expect(page.locator('#cmd-palette-modal')).toBeVisible();
     await page.locator('#cmd-palette-input').fill('example.org');
     await expect(page.locator('#cmd-palette-list .js-cmd-option').nth(0)).toContainText('Scan "example.org" now');
@@ -623,10 +632,11 @@ test('live bilingual source status, passkey management, STIX 2.1 export controls
 
     // 2) Results view renders STIX 2.1 export button, async STIX queue option, and historical risk sparkline
     await page.goto('/?scan=00000000-0000-4000-8000-0000000000bb', { waitUntil: 'networkidle' });
+    await page.locator('#export-menu > summary').click();
     await expect(page.locator('#export-stix-btn')).toBeVisible();
     await page.locator('#async-export-btn').click();
     await expect(page.locator('#async-export-dropdown [data-format="stix"]')).toBeVisible();
-    await page.locator('#async-export-btn').click();
+    await page.locator('#export-menu > summary').click();
 
     const historyCard = page.locator('#risk-history-card');
     await expect(historyCard).toBeVisible();
@@ -668,10 +678,11 @@ test('Phase 3 controls: webhook HMAC secret rotation, SARIF 2.1 export, finding 
 
     // 1) Results view: SARIF 2.1 sync & async export controls + Finding triage bar on remediation fix + burn-after-reading share selector
     await page.goto('/?scan=00000000-0000-4000-8000-0000000000bb', { waitUntil: 'networkidle' });
+    await page.locator('#export-menu > summary').click();
     await expect(page.locator('#export-sarif-btn')).toBeVisible();
     await page.locator('#async-export-btn').click();
     await expect(page.locator('#async-export-dropdown [data-format="sarif"]')).toBeVisible();
-    await page.locator('#async-export-btn').click();
+    await page.locator('#export-menu > summary').click();
 
     await page.locator('#tab-surface').click();
     const firstFix = page.locator('#surface-fixes details.js-fix').first();
