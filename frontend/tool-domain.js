@@ -4,7 +4,7 @@
     'use strict';
     const app = document.getElementById('tool-app');
     if (!app || !window.DFT) return;
-    const { lang, el, svg, snippet, chip, scanLink, copyButton } = window.DFT;
+    const { lang, el, svg, snippet, chip, scanLink, copyButton, domainOf } = window.DFT;
 
     const text = {
         en: {
@@ -107,12 +107,6 @@
                 spellcheck: 'false', maxlength: 253, placeholder: text.placeholder, value,
             }),
         };
-    }
-
-    // People paste addresses and URLs; the domain is what they mean.
-    function domainOf(value) {
-        const bare = value.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^[^@/]*@/, '').split(/[/?#:]/, 1)[0].replace(/\.$/, '');
-        return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(bare) ? bare : null;
     }
 
     async function load(domain) {

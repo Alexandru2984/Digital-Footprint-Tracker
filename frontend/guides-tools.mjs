@@ -3,23 +3,23 @@
 // #tool-app.
 const toolScripts = name => ['/tools.js', `/${name}.js`];
 
-export const toolKeys = ['email-security-check', 'browser-fingerprint-test', 'photo-metadata-remover', 'email-header-analyzer', 'leaked-password-check'];
+export const toolKeys = ['email-security-check', 'browser-fingerprint-test', 'photo-metadata-remover', 'email-header-analyzer', 'leaked-password-check', 'spf-dmarc-generator', 'privacy-checkup'];
 
 export const toolPages = [
     {
         slug: 'tools',
         title: 'Free Privacy & Security Tools — No Account, Nothing Stored',
-        description: 'Check a domain’s email security, see your browser fingerprint, remove photo metadata, analyze email headers and check a password for leaks. Free, no account.',
+        description: 'Check a domain, create SPF and DMARC records, test your browser fingerprint, remove photo metadata, trace an email and check a password. Free, no account.',
         h1: 'Privacy and security tools',
-        lead: 'Five quick checks that need no account. Three of them run entirely in your browser.',
+        lead: 'Seven free tools that need no account. Most of them run entirely in your browser.',
         hub: true,
         body: `
 <h2>What happens to what you enter</h2>
-<p>Photos, email headers and your browser’s fingerprint are read on your own device and never sent. The password check sends five digits of a hash that some thousand other passwords share. The domain check asks this server to read public DNS records.</p>
+<p>Photos, email headers, your browser’s fingerprint and your checkup progress stay on your own device and are never sent. The password check sends five digits of a hash that some thousand other passwords share. The domain check asks this server to read public DNS records, and so does the record generator if you start from what is published now.</p>
 <p>To see everything public about an email, username, domain, IP address or phone number, use the <a href="/">scanner</a>.</p>`,
         faq: [
             ['Do I need an account for these tools?', 'No. They work without signing in and have no hidden limits beyond a few checks per minute.'],
-            ['Is anything I enter stored?', 'No. Three tools never contact the server with your data. The domain check keeps the public DNS answer for a day so the next visitor gets it faster, without recording who asked.'],
+            ['Is anything I enter stored?', 'No. Most tools never contact the server with your data. The domain check keeps the public DNS answer for a day so the next visitor gets it faster, without recording who asked.'],
         ],
     },
     {
@@ -135,6 +135,80 @@ export const toolPages = [
             ['The password was not found. Is it strong?', 'Not necessarily. It only means it is not in the known leaks. Short or predictable passwords can still be guessed.'],
         ],
     },
+    {
+        slug: 'spf-dmarc-generator',
+        title: 'SPF & DMARC Generator — Records Ready to Publish',
+        description: 'Pick the services that send your mail and get the SPF and DMARC records to publish. Starts from your current records, counts DNS lookups, covers domains without mail.',
+        h1: 'SPF and DMARC record generator',
+        lead: 'Say who sends mail as your domain and copy the records that stop everyone else.',
+        app: toolScripts('tool-records'),
+        short: 'SPF & DMARC generator',
+        summary: 'The exact records that stop others from sending mail as your domain.',
+        body: `
+<h2>How to roll it out without losing mail</h2>
+<ol>
+<li><strong>Watch.</strong> Publish the records with the first setting and a report address. Nothing is blocked.</li>
+<li><strong>Fix.</strong> After two or three weeks the reports name every server that sends as your domain. Add the ones that are yours and turn on DKIM at each.</li>
+<li><strong>Tighten.</strong> Move to the spam folder setting, then to reject.</li>
+</ol>
+<h2>What each record does</h2>
+<ul>
+<li><strong>SPF</strong> lists the servers that may send. On its own it does not protect the address people see in the From line.</li>
+<li><strong>DKIM</strong> signs each message with a key that only the sender has. Your mail provider generates it.</li>
+<li><strong>DMARC</strong> ties the two to the From address and says what to do when neither matches.</li>
+</ul>
+<h2>Domains that never send mail</h2>
+<p>Parked and old domains are popular with forgers because nobody watches them. Tick the box for a domain without mail and publish all four records.</p>`,
+        faq: [
+            ['Is my domain sent anywhere?', 'The records are put together in your browser. Only the button that reads what is published now asks our server, which looks up public DNS records.'],
+            ['Can I have two SPF records?', 'No. With two, receivers treat SPF as broken. Put every sender in one record.'],
+            ['Why does SPF have a limit of 10 lookups?', 'Each include makes the receiver ask DNS again, and the standard stops at 10. Past that the record counts as an error. The generator adds up the lookups of the services you choose.'],
+        ],
+    },
+    {
+        slug: 'privacy-checkup',
+        title: 'Privacy Checkup — 15 Steps to Shrink Your Digital Footprint',
+        description: 'A practical checklist for securing your accounts and removing what strangers can find about you, with direct links to the right settings. Progress stays in your browser.',
+        h1: 'Privacy checkup',
+        lead: 'Fifteen steps, the most important first. Tick them off as you go; you can stop and come back.',
+        app: toolScripts('tool-checkup'),
+        short: 'Privacy checkup',
+        summary: 'Fifteen steps to lock your accounts and shrink what is public about you.',
+        body: `
+<h2>Your email account first</h2>
+<p>Whoever controls your email can reset almost every other password.</p>
+<ul class="checkup">
+<li data-step="email-password"><div><strong>Give your email its own password</strong><p>Long, and used nowhere else. <a href="/leaked-password-check/">Check whether the current one has leaked</a>.</p></div></li>
+<li data-step="email-2fa"><div><strong>Turn on a passkey or two-factor authentication</strong><p>Prefer a passkey or an authenticator app to text messages. <a href="https://myaccount.google.com/security-checkup" rel="noopener">Google security checkup</a> · <a href="https://account.microsoft.com/security" rel="noopener">Microsoft security</a> · <a href="https://account.apple.com/" rel="noopener">Apple Account</a>.</p></div></li>
+<li data-step="email-recovery"><div><strong>Check the recovery address and phone number</strong><p>Remove old numbers and addresses you no longer control. They are a way in.</p></div></li>
+<li data-step="email-forwarding"><div><strong>Look for forwarding rules you did not create</strong><p>Someone who was in your account once can keep receiving copies of your mail through a rule or filter.</p></div></li>
+</ul>
+<h2>Passwords and old accounts</h2>
+<ul class="checkup">
+<li data-step="manager"><div><strong>Use a password manager</strong><p>It creates and remembers a different password for each site, so one leak stays one leak.</p></div></li>
+<li data-step="breaches"><div><strong>See which leaks you are in</strong><p>Run a <a href="/data-breach-check/">data breach check</a> on your address and change the passwords of the sites it lists.</p></div></li>
+<li data-step="old-accounts"><div><strong>Delete accounts you no longer use</strong><p>Search your mailbox for “welcome” and “verify your email” to find them. <a href="https://justdeleteme.xyz/" rel="noopener">JustDeleteMe</a> links to the deletion page of many services.</p></div></li>
+<li data-step="connected-apps"><div><strong>Remove apps connected to your accounts</strong><p>Old games and quizzes can still read your data. <a href="https://myaccount.google.com/connections" rel="noopener">Google connections</a>.</p></div></li>
+</ul>
+<h2>What strangers can see</h2>
+<ul class="checkup">
+<li data-step="search-yourself"><div><strong>Search for yourself</strong><p>Put your name, your usual username and your phone number in quotes in a search engine, then <a href="/">scan your username and email here</a>.</p></div></li>
+<li data-step="google-results"><div><strong>Ask Google to remove your contact details</strong><p><a href="https://myactivity.google.com/results-about-you" rel="noopener">Results about you</a> finds pages with your phone, address or email and takes removal requests. It is not available in every country.</p></div></li>
+<li data-step="social-audience"><div><strong>Limit who sees your social profiles</strong><p>Friends list, phone number, email, old posts. <a href="https://www.facebook.com/privacy/checkup" rel="noopener">Facebook</a> · <a href="https://accountscenter.instagram.com/" rel="noopener">Instagram</a> · <a href="https://www.linkedin.com/mypreferences/d/categories/privacy" rel="noopener">LinkedIn</a> · <a href="https://x.com/settings/privacy_and_safety" rel="noopener">X</a>.</p></div></li>
+<li data-step="photos"><div><strong>Clean photos before you send them as files</strong><p>They can contain the place where they were taken. <a href="/photo-metadata-remover/">See and remove it</a>.</p></div></li>
+</ul>
+<h2>Tracking</h2>
+<ul class="checkup">
+<li data-step="activity"><div><strong>Switch off activity history and ad personalisation</strong><p><a href="https://myaccount.google.com/privacycheckup" rel="noopener">Google privacy checkup</a> · <a href="https://myadcenter.google.com/" rel="noopener">Google ads</a> · <a href="https://account.microsoft.com/privacy" rel="noopener">Microsoft privacy</a>.</p></div></li>
+<li data-step="phone-permissions"><div><strong>Review app permissions on your phone</strong><p>Location, microphone, contacts and photos. “Only while using the app” is enough for most.</p></div></li>
+<li data-step="browser"><div><strong>Block trackers in your browser</strong><p>Use strict tracking protection, then <a href="/browser-fingerprint-test/">test your browser’s fingerprint</a>.</p></div></li>
+</ul>`,
+        faq: [
+            ['Who can see my progress?', 'Only you. The ticks are kept in this browser and never sent. Clearing the site’s data removes them.'],
+            ['I only have ten minutes. What matters most?', 'The first two steps: a password used only for your email, and a passkey or two-factor authentication on it.'],
+            ['Can I remove everything about me from the internet?', 'No. Public records, old leaks and copies made by others stay. You can still make yourself much harder to find and to impersonate.'],
+        ],
+    },
 ];
 
 export const roToolPages = [
@@ -143,15 +217,15 @@ export const roToolPages = [
         title: 'Instrumente gratuite de confidențialitate și securitate',
         description: 'Verifică securitatea emailului unui domeniu, vezi amprenta browserului, șterge metadatele din poze, analizează antetul unui email și află dacă o parolă s-a scurs.',
         h1: 'Instrumente de confidențialitate și securitate',
-        lead: 'Cinci verificări rapide, fără cont. Trei dintre ele rulează în întregime în browserul tău.',
+        lead: 'Șapte instrumente gratuite, fără cont. Cele mai multe rulează în întregime în browserul tău.',
         hub: true,
         body: `
 <h2>Ce se întâmplă cu datele introduse</h2>
-<p>Pozele, antetele de email și amprenta browserului sunt citite pe dispozitivul tău și nu sunt trimise nicăieri. Verificarea parolei trimite cinci cifre dintr-un hash, aceleași pentru vreo mie de alte parole. Verificarea domeniului îi cere serverului nostru să citească înregistrări DNS publice.</p>
+<p>Pozele, antetele de email, amprenta browserului și progresul verificării rămân pe dispozitivul tău și nu sunt trimise nicăieri. Verificarea parolei trimite cinci cifre dintr-un hash, aceleași pentru vreo mie de alte parole. Verificarea domeniului îi cere serverului nostru să citească înregistrări DNS publice, la fel și generatorul, dacă pornești de la ce e publicat acum.</p>
 <p>Ca să vezi tot ce e public despre un email, un username, un domeniu, un IP sau un număr de telefon, folosește <a href="/">scanerul</a>.</p>`,
         faq: [
             ['Am nevoie de cont?', 'Nu. Instrumentele merg fără autentificare; singura limită e de câteva verificări pe minut.'],
-            ['Se păstrează ceva din ce introduc?', 'Nu. Trei instrumente nu trimit deloc datele tale la server. Verificarea domeniului păstrează o zi răspunsul DNS public, ca următorul vizitator să îl primească mai repede, fără să noteze cine a întrebat.'],
+            ['Se păstrează ceva din ce introduc?', 'Nu. Cele mai multe instrumente nu trimit deloc datele tale la server. Verificarea domeniului păstrează o zi răspunsul DNS public, ca următorul vizitator să îl primească mai repede, fără să noteze cine a întrebat.'],
         ],
     },
     {
@@ -265,6 +339,80 @@ export const roToolPages = [
         faq: [
             ['E sigur să scriu parola mea reală aici?', 'Parola nu părăsește pagina, iar codul e public. Dacă preferi să nu o scrii nicăieri, un manager de parole poate face aceeași verificare.'],
             ['Parola nu a fost găsită. E puternică?', 'Nu neapărat. Înseamnă doar că nu e în scurgerile cunoscute. Parolele scurte sau previzibile tot pot fi ghicite.'],
+        ],
+    },
+    {
+        key: 'spf-dmarc-generator', slug: 'generator-spf-dmarc',
+        title: 'Generator SPF și DMARC — înregistrări gata de publicat',
+        description: 'Alege serviciile care îți trimit mailul și primești înregistrările SPF și DMARC de publicat. Pornește de la cele actuale și numără căutările DNS.',
+        h1: 'Generator de înregistrări SPF și DMARC',
+        lead: 'Spune cine trimite mail în numele domeniului tău și copiază înregistrările care îi opresc pe toți ceilalți.',
+        app: toolScripts('tool-records'),
+        short: 'Generator SPF și DMARC',
+        summary: 'Înregistrările exacte care îi opresc pe alții să trimită mail în numele domeniului tău.',
+        body: `
+<h2>Cum le introduci fără să pierzi mailuri</h2>
+<ol>
+<li><strong>Observă.</strong> Publică înregistrările cu prima setare și o adresă pentru rapoarte. Nu se blochează nimic.</li>
+<li><strong>Repară.</strong> După două-trei săptămâni, rapoartele arată fiecare server care trimite în numele domeniului. Adaugă-le pe ale tale și activează DKIM la fiecare.</li>
+<li><strong>Strânge.</strong> Treci la setarea cu spam, apoi la respingere.</li>
+</ol>
+<h2>Ce face fiecare înregistrare</h2>
+<ul>
+<li><strong>SPF</strong> enumeră serverele care au voie să trimită. Singur nu protejează adresa pe care oamenii o văd la expeditor.</li>
+<li><strong>DKIM</strong> semnează fiecare mesaj cu o cheie pe care o are doar expeditorul. O generează furnizorul tău de mail.</li>
+<li><strong>DMARC</strong> le leagă pe amândouă de adresa expeditorului și spune ce se întâmplă când niciuna nu se potrivește.</li>
+</ul>
+<h2>Domenii care nu trimit niciodată mail</h2>
+<p>Domeniile vechi sau parcate sunt preferate de falsificatori, pentru că nu le urmărește nimeni. Bifează opțiunea pentru domeniu fără mail și publică toate cele patru înregistrări.</p>`,
+        faq: [
+            ['Domeniul meu e trimis undeva?', 'Înregistrările sunt alcătuite în browserul tău. Doar butonul care citește ce e publicat acum întreabă serverul nostru, care caută înregistrări DNS publice.'],
+            ['Pot avea două înregistrări SPF?', 'Nu. Cu două, destinatarii consideră SPF defect. Pune toți expeditorii într-o singură înregistrare.'],
+            ['De ce are SPF o limită de 10 căutări?', 'Fiecare include îl pune pe destinatar să întrebe din nou DNS-ul, iar standardul se oprește la 10. Peste limită, înregistrarea e tratată ca eroare. Generatorul adună căutările serviciilor alese.'],
+        ],
+    },
+    {
+        key: 'privacy-checkup', slug: 'verificare-confidentialitate',
+        title: 'Verificare de confidențialitate — 15 pași practici',
+        description: 'O listă practică pentru a-ți securiza conturile și a reduce ce pot găsi străinii despre tine, cu linkuri directe la setări. Progresul rămâne în browserul tău.',
+        h1: 'Verificare de confidențialitate',
+        lead: 'Cincisprezece pași, cu cei mai importanți la început. Bifează-i pe rând; te poți opri și reveni.',
+        app: toolScripts('tool-checkup'),
+        short: 'Verificare confidențialitate',
+        summary: 'Cincisprezece pași ca să îți blochezi conturile și să reduci ce e public despre tine.',
+        body: `
+<h2>Întâi contul de email</h2>
+<p>Cine îți controlează emailul poate reseta aproape orice altă parolă.</p>
+<ul class="checkup">
+<li data-step="email-password"><div><strong>Pune la email o parolă doar a lui</strong><p>Lungă și nefolosită în altă parte. <a href="/ro/verificare-parola/">Verifică dacă cea actuală s-a scurs</a>.</p></div></li>
+<li data-step="email-2fa"><div><strong>Activează un passkey sau autentificarea în doi pași</strong><p>Preferă un passkey sau o aplicație de autentificare în locul SMS-ului. <a href="https://myaccount.google.com/security-checkup" rel="noopener">Verificarea securității Google</a> · <a href="https://account.microsoft.com/security" rel="noopener">Securitate Microsoft</a> · <a href="https://account.apple.com/" rel="noopener">Contul Apple</a>.</p></div></li>
+<li data-step="email-recovery"><div><strong>Verifică adresa și telefonul de recuperare</strong><p>Scoate numerele și adresele vechi pe care nu le mai controlezi. Sunt o cale de intrare.</p></div></li>
+<li data-step="email-forwarding"><div><strong>Caută reguli de redirecționare pe care nu le-ai făcut tu</strong><p>Cineva care a intrat o dată în cont poate primi în continuare copii ale mailurilor printr-o regulă sau un filtru.</p></div></li>
+</ul>
+<h2>Parole și conturi vechi</h2>
+<ul class="checkup">
+<li data-step="manager"><div><strong>Folosește un manager de parole</strong><p>Creează și ține minte câte o parolă diferită pentru fiecare site, așa că o scurgere rămâne o singură scurgere.</p></div></li>
+<li data-step="breaches"><div><strong>Vezi în ce scurgeri apari</strong><p>Fă o <a href="/ro/verificare-bresa-date/">verificare a breșelor de date</a> pentru adresa ta și schimbă parolele site-urilor găsite.</p></div></li>
+<li data-step="old-accounts"><div><strong>Șterge conturile pe care nu le mai folosești</strong><p>Caută în mailuri „bun venit” și „confirmă adresa” ca să le găsești. <a href="https://justdeleteme.xyz/" rel="noopener">JustDeleteMe</a> are linkuri către pagina de ștergere a multor servicii.</p></div></li>
+<li data-step="connected-apps"><div><strong>Scoate aplicațiile conectate la conturile tale</strong><p>Jocuri și teste vechi îți pot citi încă datele. <a href="https://myaccount.google.com/connections" rel="noopener">Conexiuni Google</a>.</p></div></li>
+</ul>
+<h2>Ce pot vedea străinii</h2>
+<ul class="checkup">
+<li data-step="search-yourself"><div><strong>Caută-te pe tine</strong><p>Pune numele, username-ul obișnuit și numărul de telefon între ghilimele într-un motor de căutare, apoi <a href="/">scanează-ți aici username-ul și emailul</a>.</p></div></li>
+<li data-step="google-results"><div><strong>Cere-i lui Google să îți scoată datele de contact</strong><p><a href="https://myactivity.google.com/results-about-you" rel="noopener">Rezultate despre tine</a> găsește pagini cu telefonul, adresa sau emailul tău și primește cereri de eliminare. Nu e disponibil în toate țările.</p></div></li>
+<li data-step="social-audience"><div><strong>Limitează cine îți vede profilurile</strong><p>Lista de prieteni, telefonul, emailul, postările vechi. <a href="https://www.facebook.com/privacy/checkup" rel="noopener">Facebook</a> · <a href="https://accountscenter.instagram.com/" rel="noopener">Instagram</a> · <a href="https://www.linkedin.com/mypreferences/d/categories/privacy" rel="noopener">LinkedIn</a> · <a href="https://x.com/settings/privacy_and_safety" rel="noopener">X</a>.</p></div></li>
+<li data-step="photos"><div><strong>Curăță pozele înainte să le trimiți ca fișiere</strong><p>Pot conține locul în care au fost făcute. <a href="/ro/sterge-metadate-poze/">Vezi-l și șterge-l</a>.</p></div></li>
+</ul>
+<h2>Urmărire</h2>
+<ul class="checkup">
+<li data-step="activity"><div><strong>Oprește istoricul activității și reclamele personalizate</strong><p><a href="https://myaccount.google.com/privacycheckup" rel="noopener">Verificarea confidențialității Google</a> · <a href="https://myadcenter.google.com/" rel="noopener">Reclame Google</a> · <a href="https://account.microsoft.com/privacy" rel="noopener">Confidențialitate Microsoft</a>.</p></div></li>
+<li data-step="phone-permissions"><div><strong>Verifică permisiunile aplicațiilor din telefon</strong><p>Locație, microfon, contacte și poze. Pentru cele mai multe ajunge „Doar când folosești aplicația”.</p></div></li>
+<li data-step="browser"><div><strong>Blochează trackerele din browser</strong><p>Pune protecția împotriva urmăririi pe strict, apoi <a href="/ro/test-amprenta-browser/">testează amprenta browserului</a>.</p></div></li>
+</ul>`,
+        faq: [
+            ['Cine îmi vede progresul?', 'Doar tu. Bifele se păstrează în acest browser și nu sunt trimise nicăieri. Dispar dacă ștergi datele site-ului.'],
+            ['Am doar zece minute. Ce contează cel mai mult?', 'Primii doi pași: o parolă folosită doar la email și un passkey sau autentificarea în doi pași pe el.'],
+            ['Pot șterge de pe internet tot ce e despre mine?', 'Nu. Registrele publice, scurgerile vechi și copiile făcute de alții rămân. Poți totuși să fii mult mai greu de găsit și de imitat.'],
         ],
     },
 ];

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generator SPF și DMARC — înregistrări gata de publicat</title>
+<meta name="description" content="Alege serviciile care îți trimit mailul și primești înregistrările SPF și DMARC de publicat. Pornește de la cele actuale și numără căutările DNS.">
+<link rel="canonical" href="https://swift.micutu.com/ro/generator-spf-dmarc/">
+<link rel="alternate" hreflang="en" href="https://swift.micutu.com/spf-dmarc-generator/">
+<link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/generator-spf-dmarc/">
+<link rel="alternate" hreflang="x-default" href="https://swift.micutu.com/spf-dmarc-generator/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Digital Footprint Tracker">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:title" content="Generator SPF și DMARC — înregistrări gata de publicat">
+<meta property="og:description" content="Alege serviciile care îți trimit mailul și primești înregistrările SPF și DMARC de publicat. Pornește de la cele actuale și numără căutările DNS.">
+<meta property="og:url" content="https://swift.micutu.com/ro/generator-spf-dmarc/">
+<meta property="og:image" content="https://swift.micutu.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Generator SPF și DMARC — înregistrări gata de publicat">
+<meta name="twitter:description" content="Alege serviciile care îți trimit mailul și primești înregistrările SPF și DMARC de publicat. Pornește de la cele actuale și numără căutările DNS.">
+<meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
+<link rel="stylesheet" href="/content.css?v=139fb653c5be" integrity="sha384-goQlm+anyNSzi2YEAKtDjbdm5gn0OJsq28Jg+MSeBcPvBJ3j76jhRe8K8InFS+Jv" crossorigin="anonymous">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://swift.micutu.com/ro/generator-spf-dmarc/",
+      "url": "https://swift.micutu.com/ro/generator-spf-dmarc/",
+      "name": "Generator SPF și DMARC — înregistrări gata de publicat",
+      "description": "Alege serviciile care îți trimit mailul și primești înregistrările SPF și DMARC de publicat. Pornește de la cele actuale și numără căutările DNS.",
+      "inLanguage": "ro",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Digital Footprint Tracker",
+        "url": "https://swift.micutu.com/"
+      },
+      "dateModified": "2026-12-30"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Acasă",
+          "item": "https://swift.micutu.com/ro/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Generator de înregistrări SPF și DMARC",
+          "item": "https://swift.micutu.com/ro/generator-spf-dmarc/"
+        }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Generator de înregistrări SPF și DMARC",
+      "url": "https://swift.micutu.com/ro/generator-spf-dmarc/",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Any (modern web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "inLanguage": "ro",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EUR"
+      },
+      "description": "Înregistrările exacte care îi opresc pe alții să trimită mail în numele domeniului tău."
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "ro",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Domeniul meu e trimis undeva?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Înregistrările sunt alcătuite în browserul tău. Doar butonul care citește ce e publicat acum întreabă serverul nostru, care caută înregistrări DNS publice."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Pot avea două înregistrări SPF?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nu. Cu două, destinatarii consideră SPF defect. Pune toți expeditorii într-o singură înregistrare."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "De ce are SPF o limită de 10 căutări?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Fiecare include îl pune pe destinatar să întrebe din nou DNS-ul, iar standardul se oprește la 10. Peste limită, înregistrarea e tratată ca eroare. Generatorul adună căutările serviciilor alese."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Sari la conținut</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/ro/">OSINT <span>Footprint Tracker</span></a>
+<nav class="site-nav" aria-label="Ghiduri">
+<a href="/ro/instrumente/">Instrumente</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/spf-dmarc-generator/" hreflang="en" lang="en">English</a>
+</nav>
+</div></header>
+<main id="main" class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/ro/">Acasă</a> › Generator de înregistrări SPF și DMARC</nav>
+<h1>Generator de înregistrări SPF și DMARC</h1>
+<p class="lead">Spune cine trimite mail în numele domeniului tău și copiază înregistrările care îi opresc pe toți ceilalți.</p>
+<div id="tool-app"><noscript><p class="note">Instrumentul rulează în browser și are nevoie de JavaScript.</p></noscript></div>
+<h2>Cum le introduci fără să pierzi mailuri</h2>
+<ol>
+<li><strong>Observă.</strong> Publică înregistrările cu prima setare și o adresă pentru rapoarte. Nu se blochează nimic.</li>
+<li><strong>Repară.</strong> După două-trei săptămâni, rapoartele arată fiecare server care trimite în numele domeniului. Adaugă-le pe ale tale și activează DKIM la fiecare.</li>
+<li><strong>Strânge.</strong> Treci la setarea cu spam, apoi la respingere.</li>
+</ol>
+<h2>Ce face fiecare înregistrare</h2>
+<ul>
+<li><strong>SPF</strong> enumeră serverele care au voie să trimită. Singur nu protejează adresa pe care oamenii o văd la expeditor.</li>
+<li><strong>DKIM</strong> semnează fiecare mesaj cu o cheie pe care o are doar expeditorul. O generează furnizorul tău de mail.</li>
+<li><strong>DMARC</strong> le leagă pe amândouă de adresa expeditorului și spune ce se întâmplă când niciuna nu se potrivește.</li>
+</ul>
+<h2>Domenii care nu trimit niciodată mail</h2>
+<p>Domeniile vechi sau parcate sunt preferate de falsificatori, pentru că nu le urmărește nimeni. Bifează opțiunea pentru domeniu fără mail și publică toate cele patru înregistrări.</p>
+<h2>Întrebări</h2>
+<details><summary>Domeniul meu e trimis undeva?</summary><p>Înregistrările sunt alcătuite în browserul tău. Doar butonul care citește ce e publicat acum întreabă serverul nostru, care caută înregistrări DNS publice.</p></details>
+<details><summary>Pot avea două înregistrări SPF?</summary><p>Nu. Cu două, destinatarii consideră SPF defect. Pune toți expeditorii într-o singură înregistrare.</p></details>
+<details><summary>De ce are SPF o limită de 10 căutări?</summary><p>Fiecare include îl pune pe destinatar să întrebe din nou DNS-ul, iar standardul se oprește la 10. Peste limită, înregistrarea e tratată ca eroare. Generatorul adună căutările serviciilor alese.</p></details>
+<h2>Instrumente gratuite</h2>
+<div class="cards">
+<div class="card"><h3><a href="/ro/verificare-securitate-email/">Verificare securitate email și DMARC</a></h3><p>Dacă poate trimite cineva mail în numele domeniului tău și înregistrările care opresc asta.</p></div>
+<div class="card"><h3><a href="/ro/test-amprenta-browser/">Test de amprentă a browserului</a></h3><p>Ce face browserul tău ușor de recunoscut fără cookie-uri.</p></div>
+<div class="card"><h3><a href="/ro/sterge-metadate-poze/">Vezi și șterge metadatele din poze</a></h3><p>Locul, ora și aparatul ascunse într-o poză și o copie fără ele.</p></div>
+<div class="card"><h3><a href="/ro/analiza-antet-email/">Analiză de antet email</a></h3><p>De unde a venit de fapt un mesaj și ce pare suspect.</p></div>
+<div class="card"><h3><a href="/ro/verificare-parola/">Verificare de parolă compromisă</a></h3><p>Dacă o parolă e deja pe listele atacatorilor, fără să o dezvălui.</p></div>
+<div class="card"><h3><a href="/ro/verificare-confidentialitate/">Verificare de confidențialitate</a></h3><p>Cincisprezece pași ca să îți blochezi conturile și să reduci ce e public despre tine.</p></div>
+</div>
+<div class="cta"><a class="button secondary" href="/">Deschide scanerul</a></div>
+</main>
+<footer class="site-footer"><div class="wrap">
+<nav aria-label="Site">
+<div><h2>Instrumente gratuite</h2>
+<a href="/ro/verificare-securitate-email/">Securitate email domeniu</a>
+<a href="/ro/test-amprenta-browser/">Amprentă browser</a>
+<a href="/ro/sterge-metadate-poze/">Metadate poze</a>
+<a href="/ro/analiza-antet-email/">Antet email</a>
+<a href="/ro/verificare-parola/">Parolă scursă</a>
+<a href="/ro/generator-spf-dmarc/">Generator SPF și DMARC</a>
+<a href="/ro/verificare-confidentialitate/">Verificare confidențialitate</a>
+</div>
+<div><h2>Caută</h2>
+<a href="/ro/cautare-email/">Email</a>
+<a href="/ro/cautare-username/">Username</a>
+<a href="/ro/osint-domeniu/">Domeniu</a>
+<a href="/ro/cautare-ip/">IP</a>
+<a href="/ro/cautare-telefon/">Telefon</a>
+<a href="/ro/verificare-bresa-date/">Breșe</a>
+<a href="/ro/verificare-rpki-bgp/">RPKI / BGP</a>
+<a href="/ro/easm-ci-cd-sarif/">EASM CI / SARIF</a>
+</div>
+<div><h2>Despre</h2>
+<a href="/">Scaner</a>
+<a href="/ro/surse/">Surse</a>
+<a href="/ro/stare/">Stare</a>
+<a href="/ro/cum-functioneaza/">Cum funcționează</a>
+<a href="/ro/intrebari/">Întrebări</a>
+<a href="/ro/alternative-osint/">Alternative OSINT</a>
+<a href="/privacy.html">Confidențialitate</a>
+<a href="/terms.html">Termeni</a>
+<a href="/acceptable-use.html">Utilizare acceptabilă</a>
+</div>
+</nav>
+<p>Digital Footprint Tracker — OSINT cu respect pentru confidențialitate, fără scripturi terțe.</p>
+</div></footer>
+<script src="/tools.js?v=b279eaeaa4f6" integrity="sha384-i2+vlOYN/etp2onmQ2lWuvYRSOmwVBmOs9HCNIhuXcLvfUqDd5JCXVT0fCGd1QSq" crossorigin="anonymous"></script>
+<script src="/tool-records.js?v=8e6d8ee32a1e" integrity="sha384-fU8vVqQovvs7LJmlw2vQGUwbO4dPcXqmWeu9Q5Wte7S62kjORD0tAJTn5/AM9AlM" crossorigin="anonymous"></script>
+</body>
+</html>

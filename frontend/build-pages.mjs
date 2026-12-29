@@ -15,7 +15,7 @@ const frontendDir = dirname(fileURLToPath(import.meta.url));
 const origin = 'https://swift.micutu.com';
 const siteName = 'Digital Footprint Tracker';
 // Bumped by hand when the guides' content changes; drives <lastmod>.
-const contentDate = '2026-12-29';
+const contentDate = '2026-12-30';
 
 const escapeHTML = text => String(text)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -745,7 +745,7 @@ ${footer(l)}
 `);
 }
 
-const legal = [['privacy.html', '2026-12-29', 'yearly', '0.3'], ['terms.html', '2026-12-02', 'yearly', '0.3'],
+const legal = [['privacy.html', '2026-12-30', 'yearly', '0.3'], ['terms.html', '2026-12-02', 'yearly', '0.3'],
                ['acceptable-use.html', '2026-12-02', 'yearly', '0.3']];
 const entry = (loc, lastmod, freq, priority, alternates = []) => `  <url>
     <loc>${loc}</loc>

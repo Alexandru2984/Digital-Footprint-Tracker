@@ -25,7 +25,7 @@
 <meta name="twitter:title" content="Instrumente gratuite de confidențialitate și securitate">
 <meta name="twitter:description" content="Verifică securitatea emailului unui domeniu, vezi amprenta browserului, șterge metadatele din poze, analizează antetul unui email și află dacă o parolă s-a scurs.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=ef4f58cf8f4d" integrity="sha384-docZC2xTisy4oMsZuuSZ9sNbda2qX0IQMhABKBo+rgXgjwUiDGebQYOd6rX3Srtz" crossorigin="anonymous">
+<link rel="stylesheet" href="/content.css?v=139fb653c5be" integrity="sha384-goQlm+anyNSzi2YEAKtDjbdm5gn0OJsq28Jg+MSeBcPvBJ3j76jhRe8K8InFS+Jv" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -42,7 +42,7 @@
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-12-29"
+      "dateModified": "2026-12-30"
     },
     {
       "@type": "BreadcrumbList",
@@ -93,6 +93,18 @@
           "position": 5,
           "name": "Verificare de parolă compromisă",
           "url": "https://swift.micutu.com/ro/verificare-parola/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "name": "Generator de înregistrări SPF și DMARC",
+          "url": "https://swift.micutu.com/ro/generator-spf-dmarc/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "name": "Verificare de confidențialitate",
+          "url": "https://swift.micutu.com/ro/verificare-confidentialitate/"
         }
       ]
     },
@@ -113,7 +125,7 @@
           "name": "Se păstrează ceva din ce introduc?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Nu. Trei instrumente nu trimit deloc datele tale la server. Verificarea domeniului păstrează o zi răspunsul DNS public, ca următorul vizitator să îl primească mai repede, fără să noteze cine a întrebat."
+            "text": "Nu. Cele mai multe instrumente nu trimit deloc datele tale la server. Verificarea domeniului păstrează o zi răspunsul DNS public, ca următorul vizitator să îl primească mai repede, fără să noteze cine a întrebat."
           }
         }
       ]
@@ -138,20 +150,22 @@
 <main id="main" class="wrap">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/ro/">Acasă</a> › Instrumente de confidențialitate și securitate</nav>
 <h1>Instrumente de confidențialitate și securitate</h1>
-<p class="lead">Cinci verificări rapide, fără cont. Trei dintre ele rulează în întregime în browserul tău.</p>
+<p class="lead">Șapte instrumente gratuite, fără cont. Cele mai multe rulează în întregime în browserul tău.</p>
 <div class="cards">
 <div class="card"><h3><a href="/ro/verificare-securitate-email/">Verificare securitate email și DMARC</a></h3><p>Dacă poate trimite cineva mail în numele domeniului tău și înregistrările care opresc asta.</p></div>
 <div class="card"><h3><a href="/ro/test-amprenta-browser/">Test de amprentă a browserului</a></h3><p>Ce face browserul tău ușor de recunoscut fără cookie-uri.</p></div>
 <div class="card"><h3><a href="/ro/sterge-metadate-poze/">Vezi și șterge metadatele din poze</a></h3><p>Locul, ora și aparatul ascunse într-o poză și o copie fără ele.</p></div>
 <div class="card"><h3><a href="/ro/analiza-antet-email/">Analiză de antet email</a></h3><p>De unde a venit de fapt un mesaj și ce pare suspect.</p></div>
 <div class="card"><h3><a href="/ro/verificare-parola/">Verificare de parolă compromisă</a></h3><p>Dacă o parolă e deja pe listele atacatorilor, fără să o dezvălui.</p></div>
+<div class="card"><h3><a href="/ro/generator-spf-dmarc/">Generator de înregistrări SPF și DMARC</a></h3><p>Înregistrările exacte care îi opresc pe alții să trimită mail în numele domeniului tău.</p></div>
+<div class="card"><h3><a href="/ro/verificare-confidentialitate/">Verificare de confidențialitate</a></h3><p>Cincisprezece pași ca să îți blochezi conturile și să reduci ce e public despre tine.</p></div>
 </div>
 <h2>Ce se întâmplă cu datele introduse</h2>
-<p>Pozele, antetele de email și amprenta browserului sunt citite pe dispozitivul tău și nu sunt trimise nicăieri. Verificarea parolei trimite cinci cifre dintr-un hash, aceleași pentru vreo mie de alte parole. Verificarea domeniului îi cere serverului nostru să citească înregistrări DNS publice.</p>
+<p>Pozele, antetele de email, amprenta browserului și progresul verificării rămân pe dispozitivul tău și nu sunt trimise nicăieri. Verificarea parolei trimite cinci cifre dintr-un hash, aceleași pentru vreo mie de alte parole. Verificarea domeniului îi cere serverului nostru să citească înregistrări DNS publice, la fel și generatorul, dacă pornești de la ce e publicat acum.</p>
 <p>Ca să vezi tot ce e public despre un email, un username, un domeniu, un IP sau un număr de telefon, folosește <a href="/">scanerul</a>.</p>
 <h2>Întrebări</h2>
 <details><summary>Am nevoie de cont?</summary><p>Nu. Instrumentele merg fără autentificare; singura limită e de câteva verificări pe minut.</p></details>
-<details><summary>Se păstrează ceva din ce introduc?</summary><p>Nu. Trei instrumente nu trimit deloc datele tale la server. Verificarea domeniului păstrează o zi răspunsul DNS public, ca următorul vizitator să îl primească mai repede, fără să noteze cine a întrebat.</p></details>
+<details><summary>Se păstrează ceva din ce introduc?</summary><p>Nu. Cele mai multe instrumente nu trimit deloc datele tale la server. Verificarea domeniului păstrează o zi răspunsul DNS public, ca următorul vizitator să îl primească mai repede, fără să noteze cine a întrebat.</p></details>
 
 <div class="cta"><a class="button" href="/">Deschide scanerul</a></div>
 </main>
@@ -163,6 +177,8 @@
 <a href="/ro/sterge-metadate-poze/">Metadate poze</a>
 <a href="/ro/analiza-antet-email/">Antet email</a>
 <a href="/ro/verificare-parola/">Parolă scursă</a>
+<a href="/ro/generator-spf-dmarc/">Generator SPF și DMARC</a>
+<a href="/ro/verificare-confidentialitate/">Verificare confidențialitate</a>
 </div>
 <div><h2>Caută</h2>
 <a href="/ro/cautare-email/">Email</a>

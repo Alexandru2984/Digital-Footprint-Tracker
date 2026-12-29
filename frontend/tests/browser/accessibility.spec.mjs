@@ -16,6 +16,8 @@ const pages = [
     { path: `/reset-password.html#token=${'a'.repeat(64)}`, heading: /OSINT.*TRACKER/i, authenticated: false },
     { path: '/tools/', heading: /Privacy and security tools/i, authenticated: false },
     { path: '/ro/instrumente/', heading: /Instrumente de confidențialitate/i, authenticated: false },
+    { path: '/ro/generator-spf-dmarc/', heading: /Generator de înregistrări SPF/i, authenticated: false },
+    { path: '/ro/verificare-confidentialitate/', heading: /Verificare de confidențialitate/i, authenticated: false },
     { path: '/register.html', heading: /OSINT.*TRACKER/i, authenticated: false },
     { path: '/admin.html', heading: /ADMIN.*DASHBOARD/i, authenticated: true, admin: true },
     { path: '/email-lookup/', heading: /Email OSINT lookup/i, authenticated: false },

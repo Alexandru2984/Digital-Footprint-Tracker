@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Free Privacy &amp; Security Tools — No Account, Nothing Stored</title>
-<meta name="description" content="Check a domain’s email security, see your browser fingerprint, remove photo metadata, analyze email headers and check a password for leaks. Free, no account.">
+<meta name="description" content="Check a domain, create SPF and DMARC records, test your browser fingerprint, remove photo metadata, trace an email and check a password. Free, no account.">
 <link rel="canonical" href="https://swift.micutu.com/tools/">
 <link rel="alternate" hreflang="en" href="https://swift.micutu.com/tools/">
 <link rel="alternate" hreflang="ro" href="https://swift.micutu.com/ro/instrumente/">
@@ -18,14 +18,14 @@
 <meta property="og:site_name" content="Digital Footprint Tracker">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Free Privacy &amp; Security Tools — No Account, Nothing Stored">
-<meta property="og:description" content="Check a domain’s email security, see your browser fingerprint, remove photo metadata, analyze email headers and check a password for leaks. Free, no account.">
+<meta property="og:description" content="Check a domain, create SPF and DMARC records, test your browser fingerprint, remove photo metadata, trace an email and check a password. Free, no account.">
 <meta property="og:url" content="https://swift.micutu.com/tools/">
 <meta property="og:image" content="https://swift.micutu.com/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Free Privacy &amp; Security Tools — No Account, Nothing Stored">
-<meta name="twitter:description" content="Check a domain’s email security, see your browser fingerprint, remove photo metadata, analyze email headers and check a password for leaks. Free, no account.">
+<meta name="twitter:description" content="Check a domain, create SPF and DMARC records, test your browser fingerprint, remove photo metadata, trace an email and check a password. Free, no account.">
 <meta name="twitter:image" content="https://swift.micutu.com/og-image.png">
-<link rel="stylesheet" href="/content.css?v=ef4f58cf8f4d" integrity="sha384-docZC2xTisy4oMsZuuSZ9sNbda2qX0IQMhABKBo+rgXgjwUiDGebQYOd6rX3Srtz" crossorigin="anonymous">
+<link rel="stylesheet" href="/content.css?v=139fb653c5be" integrity="sha384-goQlm+anyNSzi2YEAKtDjbdm5gn0OJsq28Jg+MSeBcPvBJ3j76jhRe8K8InFS+Jv" crossorigin="anonymous">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -35,14 +35,14 @@
       "@id": "https://swift.micutu.com/tools/",
       "url": "https://swift.micutu.com/tools/",
       "name": "Free Privacy & Security Tools — No Account, Nothing Stored",
-      "description": "Check a domain’s email security, see your browser fingerprint, remove photo metadata, analyze email headers and check a password for leaks. Free, no account.",
+      "description": "Check a domain, create SPF and DMARC records, test your browser fingerprint, remove photo metadata, trace an email and check a password. Free, no account.",
       "inLanguage": "en",
       "isPartOf": {
         "@type": "WebSite",
         "name": "Digital Footprint Tracker",
         "url": "https://swift.micutu.com/"
       },
-      "dateModified": "2026-12-29"
+      "dateModified": "2026-12-30"
     },
     {
       "@type": "BreadcrumbList",
@@ -93,6 +93,18 @@
           "position": 5,
           "name": "Leaked password check",
           "url": "https://swift.micutu.com/leaked-password-check/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "name": "SPF and DMARC record generator",
+          "url": "https://swift.micutu.com/spf-dmarc-generator/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "name": "Privacy checkup",
+          "url": "https://swift.micutu.com/privacy-checkup/"
         }
       ]
     },
@@ -113,7 +125,7 @@
           "name": "Is anything I enter stored?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Three tools never contact the server with your data. The domain check keeps the public DNS answer for a day so the next visitor gets it faster, without recording who asked."
+            "text": "No. Most tools never contact the server with your data. The domain check keeps the public DNS answer for a day so the next visitor gets it faster, without recording who asked."
           }
         }
       ]
@@ -138,20 +150,22 @@
 <main id="main" class="wrap">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Privacy and security tools</nav>
 <h1>Privacy and security tools</h1>
-<p class="lead">Five quick checks that need no account. Three of them run entirely in your browser.</p>
+<p class="lead">Seven free tools that need no account. Most of them run entirely in your browser.</p>
 <div class="cards">
 <div class="card"><h3><a href="/email-security-check/">Email security &amp; DMARC checker</a></h3><p>Whether anyone can send mail as your domain, and the records that stop it.</p></div>
 <div class="card"><h3><a href="/browser-fingerprint-test/">Browser fingerprint test</a></h3><p>What makes your browser recognisable without cookies.</p></div>
 <div class="card"><h3><a href="/photo-metadata-remover/">Photo metadata viewer and remover</a></h3><p>The place, time and camera hidden in a picture, and a copy without them.</p></div>
 <div class="card"><h3><a href="/email-header-analyzer/">Email header analyzer</a></h3><p>Where a message really came from, and what looks wrong.</p></div>
 <div class="card"><h3><a href="/leaked-password-check/">Leaked password check</a></h3><p>Whether a password is already on attackers’ lists, without revealing it.</p></div>
+<div class="card"><h3><a href="/spf-dmarc-generator/">SPF and DMARC record generator</a></h3><p>The exact records that stop others from sending mail as your domain.</p></div>
+<div class="card"><h3><a href="/privacy-checkup/">Privacy checkup</a></h3><p>Fifteen steps to lock your accounts and shrink what is public about you.</p></div>
 </div>
 <h2>What happens to what you enter</h2>
-<p>Photos, email headers and your browser’s fingerprint are read on your own device and never sent. The password check sends five digits of a hash that some thousand other passwords share. The domain check asks this server to read public DNS records.</p>
+<p>Photos, email headers, your browser’s fingerprint and your checkup progress stay on your own device and are never sent. The password check sends five digits of a hash that some thousand other passwords share. The domain check asks this server to read public DNS records, and so does the record generator if you start from what is published now.</p>
 <p>To see everything public about an email, username, domain, IP address or phone number, use the <a href="/">scanner</a>.</p>
 <h2>Questions</h2>
 <details><summary>Do I need an account for these tools?</summary><p>No. They work without signing in and have no hidden limits beyond a few checks per minute.</p></details>
-<details><summary>Is anything I enter stored?</summary><p>No. Three tools never contact the server with your data. The domain check keeps the public DNS answer for a day so the next visitor gets it faster, without recording who asked.</p></details>
+<details><summary>Is anything I enter stored?</summary><p>No. Most tools never contact the server with your data. The domain check keeps the public DNS answer for a day so the next visitor gets it faster, without recording who asked.</p></details>
 
 <div class="cta"><a class="button" href="/">Open in scanner</a></div>
 </main>
@@ -163,6 +177,8 @@
 <a href="/photo-metadata-remover/">Photo metadata</a>
 <a href="/email-header-analyzer/">Email headers</a>
 <a href="/leaked-password-check/">Leaked password</a>
+<a href="/spf-dmarc-generator/">SPF &amp; DMARC generator</a>
+<a href="/privacy-checkup/">Privacy checkup</a>
 </div>
 <div><h2>Look up</h2>
 <a href="/email-lookup/">Email</a>
